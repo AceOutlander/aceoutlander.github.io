@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HunterAceDev Shop</title>
+<meta name="description" content="The HunterAceDev shop. Store coming soon.">
+<!-- The shop is open to testers only for now: it is not linked from anywhere and search engines are asked to leave it out. -->
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d0f12">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d6fc8'/%3E%3Cpath d='M9 9h4v6h6V9h4v15h-4v-5.5h-6V24H9z' fill='%23ffffff'/%3E%3Cpath d='M25.5 4L28 6.5 25.5 9 23 6.5z' fill='%23bfe3ff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./shop.css">
+</head>
+<body>
+<!--
+  The web shop. Tester-only: as written, this page is the closed shop (header, "Store coming soon", footer) and asks
+  the network for nothing. shop.js draws the store itself only in a browser where the tester switch is on
+  (open this page once with ?tester=1; ?tester=0 switches it off again), the same switch as in Steel Tide.
+  Everything the store shows is in catalog.js.
+-->
+<header class="top">
+  <a class="brand" href="/" aria-label="HunterAceDev home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1d6fc8"/><path d="M9 9h4v6h6V9h4v15h-4v-5.5h-6V24H9z" fill="#fff"/><path d="M25.5 4L28 6.5 25.5 9 23 6.5z" fill="#bfe3ff"/></svg>
+    <span>HunterAceDev Shop</span>
+  </a>
+  <div class="tools" id="tools" hidden></div>
+</header>
+
+<main class="closed" id="closed">
+  <h1>Store coming soon</h1>
+  <p>The shop is not open yet. Every game is free to play in the meantime.</p>
+  <a class="btn" href="/">Play the games</a>
+</main>
+
+<main class="wrap" id="store" hidden></main>
+
+<footer class="foot">
+  <div id="foot-store" hidden></div>
+  <p class="foot-site"><span>© 2026 HunterAceDev</span><a href="/">All games</a></p>
+</footer>
+
+<dialog class="sheet" id="acct" aria-labelledby="acct-title"></dialog>
+
+<script src="./catalog.js"></script>
+<script src="./shop.js"></script>
+</body>
+</html>

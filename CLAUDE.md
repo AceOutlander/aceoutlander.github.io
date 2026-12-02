@@ -27,6 +27,17 @@ is deployed: no button, no prompt, no request. Each game loads it with one small
 their saves (guest progress and each account's progress are kept apart) and, for Bulwark and Tin Hats, copies the save
 to the account. The backend is the Steel Tide server (private, not in any public repo).
 
+## The shop
+
+`shop/` is the web shop page (`index.html`, `shop.css`, `shop.js`, and `catalog.js`: every name, price, description
+and "can be bought now" flag is in that one file). It is **tester-only** and not linked from anywhere: as written the
+page says "Store coming soon" and asks the network for nothing. Opening it once with `?tester=1` switches the store on
+in that browser (`?tester=0` switches it off), the same switch and the same sign-in as Steel Tide's own store, because
+both live on this domain. Only the Credit packs can be bought (the backend's Stripe checkout); everything else is drawn
+with a switched-off "Coming soon" button. The backend answers only pages on hunteracedev.com, so on a local preview
+every call to it fails: test against a stand-in. Never show "+ tax" (tax appears on the payment page only), never a
+discount code, and load no fonts or pictures that are not ours or CC0.
+
 ## Rules
 
 - **Never change anything under `/bulwark/`, and never rename the `bulwark` repo.** Players' saves live in their
