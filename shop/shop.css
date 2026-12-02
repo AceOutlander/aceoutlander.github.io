@@ -192,7 +192,11 @@ a.btn:hover,.btn:hover:not(:disabled){background:var(--accent-hi);color:#1b1e22}
 /* ---------- subscriptions ---------- */
 .subs{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
 .sub{padding:20px;border-top:5px solid var(--c)}
-.sub .badge{align-self:center;width:110px;height:128px;margin:4px 0 8px;flex:none}
+.sub .badge{align-self:center;width:132px;height:165px;margin:0 0 4px;flex:none;overflow:visible;transition:transform .25s ease}
+.sub:hover .badge{transform:translateY(-4px) scale(1.03)}
+.sub .glint{transform:translateX(-160px) skewX(-20deg)}
+.sub:hover .glint{animation:glint 1s ease-out}
+@keyframes glint{from{transform:translateX(-160px) skewX(-20deg)}to{transform:translateX(320px) skewX(-20deg)}}
 .sub h3{letter-spacing:1px}
 .sub p{font-size:13px;line-height:1.45}
 .card > .btn{margin-top:auto}
@@ -324,4 +328,7 @@ a.btn:hover,.btn:hover:not(:disabled){background:var(--accent-hi);color:#1b1e22}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .spin{animation-duration:3s}
+  .sub .badge{transition:none}
+  .sub:hover .badge{transform:none}
+  .sub:hover .glint{animation:none}
 }

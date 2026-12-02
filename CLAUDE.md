@@ -29,7 +29,7 @@ to the account. The backend is the Steel Tide server (private, not in any public
 
 ## The shop
 
-`shop/` is the web shop page (`index.html`, `shop.css`, `shop.js`, and `catalog.js`: every name, price, description
+`shop/` is the web shop page (`index.html`, `shop.css`, `shop.js`, `badges.js`: the five subscription badges, the owner's drawings, and `catalog.js`: every name, price, description
 and "can be bought now" flag is in that one file). It is **tester-only** and not linked from anywhere: as written the
 page says "Store coming soon" and asks the network for nothing. Opening it once with `?tester=1` switches the store on
 in that browser (`?tester=0` switches it off), the same switch and the same sign-in as Steel Tide's own store, because

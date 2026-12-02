@@ -90,6 +90,7 @@
   // ---- drawing: the store ----------------------------------------------------------------------------------------------
   function points(list) { return '<ul>' + list.map(function (p) { return '<li>' + (p.b ? '<b>' + esc(p.b) + '</b>' + (p.t ? ' ' : '') : '') + esc(p.t || '') + '</li>'; }).join('') + '</ul>'; }
   // a membership's badge: a plain shield in its colour with a darker rim, drawn here (no picture is loaded)
+  // a subscription's badge is the owner's drawing in badges.js; this plain shield is only drawn if one is missing
   function shield(color, id) {
     var pts = '55,0 110,19 104.5,77 55,128 5.5,77 0,19';
     return '<svg class="badge" viewBox="0 0 110 128" aria-hidden="true"><defs><clipPath id="clip-' + esc(id) + '"><polygon points="' + pts + '"/></clipPath></defs>' +
@@ -132,7 +133,7 @@
 
     // subscriptions
     h += '<section class="sec" id="subscriptions"><h2>SUBSCRIPTIONS</h2><div class="grid subs">' + C.subs.map(function (s) {
-      return '<div class="card sub" style="--c:' + esc(s.color) + '">' + shield(s.color, s.id) + '<h3>' + esc(s.name) + '</h3><b>' + cad(s.cad) + ' / month</b><p>' + esc(s.perks) + '</p>' + soon('ghost wide', s.name + ' subscription') + '</div>';
+      return '<div class="card sub" style="--c:' + esc(s.color) + '">' + ((window.SHOP_BADGES || {})[s.id] || shield(s.color, s.id)) + '<h3>' + esc(s.name) + '</h3><b>' + cad(s.cad) + ' / month</b><p>' + esc(s.perks) + '</p>' + soon('ghost wide', s.name + ' subscription') + '</div>';
     }).join('') + '</div></section>';
 
     // ranks
