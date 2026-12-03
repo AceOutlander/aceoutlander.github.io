@@ -193,7 +193,15 @@ button{font:inherit;color:inherit}
 <style>
 /* the account button in the header: only shown once accounts are switched on (see /account/hace.js) */
 .acct{position:relative;margin-left:auto}
-.site-head .head-pill + .acct{margin-left:0}
+.site-head .head-end + .acct{margin-left:0}
+/* the Store button: the site's pill look, a blue bag; on phones only the bag, still a 44px target */
+.head-end{display:flex;align-items:center;gap:10px}
+.store-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:44px;padding:0 16px;border-radius:999px;font-size:15px;font-weight:600;color:var(--pill-ink);text-decoration:none;background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 2px 8px rgba(16,36,58,.08);transition:transform .15s ease,box-shadow .15s ease}
+.store-btn svg{width:20px;height:20px;flex:none;color:#1d6fc8}
+.store-btn:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(16,36,58,.16)}
+.store-btn:active{transform:none}
+@media (max-width:600px){ .store-btn{padding:0;width:44px} .store-txt{display:none} }
+@media (prefers-reduced-motion:reduce){ .store-btn{transition:none} .store-btn:hover{transform:none} }
 .acct a.in,.acct summary{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--accent);color:#fff;font-weight:700;text-decoration:none;cursor:pointer;list-style:none;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acct summary::-webkit-details-marker{display:none}
 .acct .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;min-width:11em;background:#fff;border:1px solid var(--edge);border-radius:12px;box-shadow:0 8px 24px rgba(16,36,58,.18);padding:6px;display:flex;flex-direction:column}
@@ -208,7 +216,10 @@ button{font:inherit;color:inherit}
       <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1d6fc8"/><path d="M9 9h4v6h6V9h4v15h-4v-5.5h-6V24H9z" fill="#fff"/><path d="M25.5 4L28 6.5 25.5 9 23 6.5z" fill="#bfe3ff"/></svg>
       HunterAceDev
     </a>
-    <span class="head-pill">Free browser games</span>
+    <div class="head-end">
+      <span class="head-pill">Free browser games</span>
+      <a class="store-btn" href="/shop/" aria-label="Store"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span class="store-txt">Store</span></a>
+    </div>
     <span class="acct" id="acct" hidden></span>
   </header>
 
