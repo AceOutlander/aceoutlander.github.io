@@ -65,7 +65,7 @@
   function loadPacks() {
     S.reach = 'loading'; drawPacks();
     return call('/packs').then(function (r) {
-      if (r.ok && Array.isArray(r.packs)) { S.packs = r.packs; S.mode = r.mode || ''; S.reach = 'ok'; } else S.reach = 'down';
+      if (r.ok && Array.isArray(r.packs)) { S.packs = r.packs; S.mode = r.mode || ''; S.taxIn = !!r.taxIncluded; S.reach = 'ok'; } else S.reach = 'down';
       drawPacks();
     });
   }
@@ -186,7 +186,8 @@
         '<span class="amt">' + num(p.base) + ' Credits</span>' + (p.bonus ? '<span class="pill green">+' + num(p.bonus) + ' BONUS</span>' : '') + (tag ? '<span class="pill rust">' + esc(tag) + '</span>' : '') + '</div>' +
         '<div class="pack-buy"><span class="total">' + num(p.credits) + ' total</span><span class="price">' + esc(price) + '</span>' + btn + '</div></div>';
     }).join('');
-    $('test-note').innerHTML = S.mode === 'test' ? '<p class="test"><b>TEST MODE.</b> No real money is taken. Pay with the test card 4242 4242 4242 4242, any future date and any three digits. Only tester accounts can check out.</p>' : '';
+    // (taxIn: the server says this buyer is in the EU, the UK or Australia, where the price shown already includes tax)
+    $('test-note').innerHTML = (S.taxIn ? '<p class="pack-note">Prices include tax.</p>' : '') + (S.mode === 'test' ? '<p class="test"><b>TEST MODE.</b> No real money is taken. Pay with the test card 4242 4242 4242 4242, any future date and any three digits. Only tester accounts can check out.</p>' : '');
     var m = $('pack-msg');
     if (S.packMsg.text) { m.textContent = S.packMsg.text; m.className = 'pack-msg' + (S.packMsg.bad ? ' bad' : ''); }
     else if (S.reach === 'down') { m.className = 'pack-msg bad'; m.innerHTML = 'The store cannot be reached right now. <button type="button" class="linkish" data-act="retry">Try again</button>'; }
