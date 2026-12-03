@@ -34,6 +34,7 @@
   var cad = function (cents) { return money(cents) + ' CAD'; };              // $4.99 CAD  (never "+ tax")
   var noTax = function (label) { return String(label).replace(/\s*\+\s*tax(es)?/ig, '').trim(); };
   var token = function () { return LS.get(KEY.session) || ''; };
+  var walletCents = function () { var c = S.me && Number(S.me.walletCents); return c > 0 ? Math.round(c) : 0; }; // store credit, in cents (CAD)
   // a switched-off button for everything that cannot be bought yet
   var soon = function (cls, what) { return '<button type="button" class="btn ' + cls + '" disabled>Coming soon<span class="sr-only">: ' + esc(what) + '</span></button>'; };
 
@@ -81,9 +82,12 @@
   }
   function drawHead() {
     var inn = !!token(), w = $('wallet'); if (!w) return;
-    $('wallet-amt').textContent = inn ? (S.me ? cr(S.me.credits) : '…') : '—';
-    w.title = inn ? 'Wallet: your Steel Tide Credits' : 'Wallet: sign in to see your Credits';
-    w.setAttribute('aria-label', inn && S.me ? 'Wallet: ' + num(S.me.credits) + ' Credits. Open your account' : 'Wallet: sign in to see your Credits');
+    // The Wallet is store credit in Canadian dollars for this shop, never the game's Credits. The server does not keep
+    // store credit yet, so it reads $0.00 until the server sends `walletCents` with the account.
+    var amt = money(walletCents());
+    $('wallet-amt').textContent = inn && !S.me ? '…' : amt;
+    w.title = inn ? 'Wallet: your store credit, in Canadian dollars' : 'Wallet: store credit. Sign in to see yours';
+    w.setAttribute('aria-label', inn && S.me ? 'Wallet: ' + amt + ' store credit. Open your account' : 'Wallet: store credit. Sign in to see yours');
     $('sign').textContent = inn ? 'Account' : 'Sign in';
   }
 
@@ -267,9 +271,9 @@
     if (token()) {
       var m = S.me, pur = (m && m.purchases) || [];
       h = '<div class="acct"><h2 id="acct-title">Account</h2>' +
-        '<div><div class="stat"><span>Signed in as</span><span>' + (m ? esc(m.email) : '…') + '</span></div><div class="stat"><span>Credits</span><span>' + (m ? cr(m.credits) : '…') + '</span></div></div>' +
+        '<div><div class="stat"><span>Signed in as</span><span>' + (m ? esc(m.email) : '…') + '</span></div><div class="stat"><span>Wallet (store credit)</span><span>' + (m ? cad(walletCents()) : '…') + '</span></div><div class="stat"><span>Steel Tide Credits</span><span>' + (m ? cr(m.credits) : '…') + '</span></div></div>' +
         '<h3>Purchases</h3><div class="list">' + (pur.length ? pur.map(function (p) { return '<div class="stat"><span>' + esc(new Date(p.created * 1000).toLocaleDateString()) + ' · ' + esc(p.status) + '</span><span>' + cr(p.credits) + ' · ' + money(p.amount || 0) + ' ' + esc(String(p.currency || 'cad').toUpperCase()) + '</span></div>'; }).join('') : '<p>No purchases yet.</p>') + '</div>' +
-        '<p>Credits are spent in Steel Tide: looks in the Hangar, looks and marine gear in the Armory. This sign-in is the game’s too, in this browser.</p>' +
+        '<p>The Wallet is store credit for this shop. Credits are spent in Steel Tide: looks in the Hangar, looks and marine gear in the Armory. This sign-in is the game’s too, in this browser.</p>' +
         '<p class="msg' + (a.bad ? ' bad' : '') + '" role="status">' + esc(a.msg) + '</p>' +
         '<div class="acts"><button type="button" class="btn plain" data-act="signout"' + (a.busy ? ' disabled' : '') + '>Sign out</button><button type="button" class="btn" data-act="close" id="acct-close">Close</button></div></div>';
     } else {
