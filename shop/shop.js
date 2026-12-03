@@ -1,8 +1,7 @@
 // The web shop page (hunteracedev.com/shop/). Plain JavaScript, no build step. It draws what catalog.js lists.
 //
-// Tester-only: unless this browser has the tester switch on (the same one as Steel Tide: open the page once with
-// ?tester=1 in the address; ?tester=0 switches it off), this file stops at once. The page then stays as it is
-// written, "Store coming soon", and nothing is asked of the network.
+// Open to everyone. (The page as written, "Store coming soon", is only what shows without JavaScript.) Who may pay
+// is the server's call: it sells only while it is in live mode with the store open.
 //
 // What works for real: signing in (an emailed 6-digit code, no password) and buying Credit packs through the
 // backend's Stripe checkout. The page shares the game's sign-in, so one sign-in covers both. Everything else in the
@@ -23,7 +22,7 @@
   var sw = params.get('tester');
   if (sw === '1') LS.set(KEY.tester, '1');
   else if (sw === '0' && LS.get(KEY.tester)) { LS.set(KEY.tester, null); LS.set(KEY.session, null); }
-  if (!C || LS.get(KEY.tester) !== '1') return; // closed: no request, nothing drawn
+  if (!C) return;
 
   // ---- small helpers ---------------------------------------------------------------------------------------------------
   var $ = function (id) { return document.getElementById(id); };
