@@ -332,3 +332,5 @@ a.btn:hover,.btn:hover:not(:disabled){background:var(--accent-hi);color:#1b1e22}
   .sub:hover .badge{transform:none}
   .sub:hover .glint{animation:none}
 }
+.use-wallet{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:12px 14px;border-radius:12px;border:2px solid var(--accent);background:#2b211a;font-weight:600;cursor:pointer}
+.use-wallet input{width:22px;height:22px;flex:none;accent-color:var(--accent)}

@@ -4,8 +4,9 @@
 // is the server's call: it sells only while it is in live mode with the store open.
 //
 // What works for real: signing in (an emailed 6-digit code, no password) and buying Credit packs through the
-// backend's Stripe checkout. The page shares the game's sign-in, so one sign-in covers both. Everything else in the
-// catalogue is drawn with a switched-off "Coming soon" button: nothing but a Credit pack can start a payment here.
+// backend's Stripe checkout, and the Wallet (store credit: the early-visitor $5, spent on packs at checkout). The page
+// shares the game's sign-in, so one sign-in covers both. Everything else in the catalogue is drawn with a switched-off
+// "Coming soon" button: nothing but a Credit pack can start a payment here.
 (function () {
   'use strict';
   var C = window.SHOP_CATALOG;
@@ -43,6 +44,8 @@
     mode: '',          // 'test' or 'live', from the server
     reach: 'loading',  // 'loading' | 'ok' | 'down'
     busy: '',          // the pack whose checkout is being opened
+    useWallet: true,   // take Wallet credit off the price at checkout (the box above the packs)
+    claiming: false,   // the early-visitor claim is being sent
     packMsg: { text: '', bad: false },
     acct: { step: 'email', email: '', msg: '', bad: false, busy: false },
   };
@@ -60,11 +63,11 @@
       })
       .catch(function () { return { ok: false, error: 'offline', message: 'The store cannot be reached right now. Try again shortly.' }; });
   }
-  function setMe(me) { S.me = me || null; drawHead(); if ($('acct').open) drawAcct(); }
+  function setMe(me) { S.me = me || null; drawHead(); drawEarly(); drawPacks(); if ($('acct').open) drawAcct(); }
   function loadPacks() {
     S.reach = 'loading'; drawPacks();
     return call('/packs').then(function (r) {
-      if (r.ok && Array.isArray(r.packs)) { S.packs = r.packs; S.mode = r.mode || ''; S.taxIn = !!r.taxIncluded; S.reach = 'ok'; } else S.reach = 'down';
+      if (r.ok && Array.isArray(r.packs)) { S.packs = r.packs; S.mode = r.mode || ''; S.taxIn = !!r.taxIncluded; S.earlyOpen = !!r.earlyClaim; S.reach = 'ok'; drawEarly(); } else S.reach = 'down';
       drawPacks();
     });
   }
@@ -81,8 +84,7 @@
   }
   function drawHead() {
     var inn = !!token(), w = $('wallet'); if (!w) return;
-    // The Wallet is store credit in Canadian dollars for this shop, never the game's Credits. The server does not keep
-    // store credit yet, so it reads $0.00 until the server sends `walletCents` with the account.
+    // The Wallet is store credit in Canadian dollars for this shop, never the game's Credits (`walletCents` from the server).
     var amt = money(walletCents());
     $('wallet-amt').textContent = inn && !S.me ? '…' : amt;
     w.title = inn ? 'Wallet: your store credit, in Canadian dollars' : 'Wallet: store credit. Sign in to see yours';
@@ -167,9 +169,32 @@
     // the footer's store lines and the early-visitor gift
     $('foot-store').innerHTML = '<div class="foot-legal"><span>' + C.footer.lines.map(esc).join(' · ') + '</span><span class="links">' +
       C.footer.links.map(function (l) { return l.act ? '<button type="button" class="linkish" data-act="' + esc(l.act) + '">' + esc(l.label) + '</button>' : '<a href="' + esc(l.href) + '">' + esc(l.label) + '</a>'; }).join('<span aria-hidden="true">·</span>') + '</span></div>' +
-      '<div class="early"><span>' + esc(C.early.text) + '</span><button type="button" disabled>' + esc(C.early.button) + ': coming soon</button></div>';
+      '<div class="early" id="early"></div>';
+    drawEarly();
     $('foot-store').hidden = false;
     $('closed').hidden = true; $('store').hidden = false;
+  }
+
+  // The early-visitor gift: $5 of Wallet credit, once per account, while the server says it is open (until launch day).
+  function drawEarly() {
+    var e = $('early'); if (!e) return;
+    var m = S.me, ec = m && m.earlyClaim, b;
+    if (!token()) b = S.earlyOpen ? '<button type="button" data-act="claim">' + esc(C.early.button) + '</button>' : '<button type="button" disabled>' + esc(C.early.button) + ': coming soon</button>'; // signing in comes first
+    else if (!m) b = '<button type="button" disabled>' + esc(C.early.button) + '</button>';
+    else if (ec && ec.claimed) b = '<button type="button" disabled>Claimed: it is in your Wallet</button>';
+    else if (ec && ec.open) b = '<button type="button" data-act="claim"' + (S.claiming ? ' disabled' : '') + '>' + (S.claiming ? 'Claiming…' : 'Claim ' + '$' + (ec.cents % 100 ? (ec.cents / 100).toFixed(2) : ec.cents / 100)) + '</button>';
+    else b = '<button type="button" disabled>' + esc(C.early.button) + (ec && ec.until && ec.until * 1000 < Date.now() ? ': ended' : ': coming soon') + '</button>';
+    e.innerHTML = '<span>' + esc(C.early.text) + '</span>' + b;
+  }
+  function claim() {
+    if (!token()) { S.acct.msg = 'Sign in to claim your store credit. It is kept with your account.'; S.acct.bad = false; openAcct(); return; }
+    if (S.claiming) return; S.claiming = true; drawEarly();
+    call('/wallet/claim', {}).then(function (r) {
+      S.claiming = false;
+      if (r.ok) notice('good', 'Claimed: ' + money(r.claimed) + ' is in your Wallet. It comes off the price of anything in this shop.');
+      else notice(r.error === 'already_claimed' ? 'info' : 'bad', r.message || 'Could not claim it right now. Try again shortly.');
+      return loadMe();
+    }).then(function () { drawEarly(); });
   }
 
   // the Credit packs: the one part of the store that sells
@@ -186,7 +211,8 @@
         '<div class="pack-buy"><span class="total">' + num(p.credits) + ' total</span><span class="price">' + esc(price) + '</span>' + btn + '</div></div>';
     }).join('');
     // (taxIn: the server says this buyer is in the EU, the UK or Australia, where the price shown already includes tax)
-    $('test-note').innerHTML = (S.taxIn ? '<p class="pack-note">Prices include tax.</p>' : '') + (S.mode === 'test' ? '<p class="test"><b>TEST MODE.</b> No real money is taken. Pay with the test card 4242 4242 4242 4242, any future date and any three digits. Only tester accounts can check out.</p>' : '');
+    var w = walletCents();
+    $('test-note').innerHTML = (w > 0 ? '<label class="use-wallet"><input type="checkbox" id="use-wallet"' + (S.useWallet ? ' checked' : '') + '><span>Use my Wallet: <b>' + money(w) + '</b> off at checkout. If it covers the whole price, the Credits arrive straight away.</span></label>' : '') + (S.taxIn ? '<p class="pack-note">Prices include tax.</p>' : '') + (S.mode === 'test' ? '<p class="test"><b>TEST MODE.</b> No real money is taken. Pay with the test card 4242 4242 4242 4242, any future date and any three digits. Only tester accounts can check out.</p>' : '');
     var m = $('pack-msg');
     if (S.packMsg.text) { m.textContent = S.packMsg.text; m.className = 'pack-msg' + (S.packMsg.bad ? ' bad' : ''); }
     else if (S.reach === 'down') { m.className = 'pack-msg bad'; m.innerHTML = 'The store cannot be reached right now. <button type="button" class="linkish" data-act="retry">Try again</button>'; }
@@ -214,7 +240,13 @@
     var pack = C.packs.filter(function (p) { return p.id === id && p.canBuy; })[0]; if (!pack || S.busy) return;
     if (!token()) { S.acct.msg = 'Sign in to buy Credits, so they are kept with your account.'; S.acct.bad = false; openAcct(); return; }
     S.busy = id; packMsg('Opening the payment page…');
-    call('/checkout', { pack: id, from: 'shop' }).then(function (r) {
+    var useW = S.useWallet && walletCents() > 0;
+    call('/checkout', { pack: id, from: 'shop', useWallet: useW }).then(function (r) {
+      if (r.ok && r.paidWithWallet) {                                                     // the Wallet paid it all: no payment page
+        S.busy = ''; packMsg('');
+        notice('good', 'Paid with your Wallet: +' + cr(pack.credits) + ' arrived. Your Credits: ' + cr(r.credits) + '. Wallet left: ' + money(r.walletCents) + '.');
+        loadMe(); return;
+      }
       // the payment page's address comes from the server: it must be a secure address (or this very site)
       var ok = r.ok && typeof r.url === 'string' && (r.url.indexOf('https://') === 0 || r.url.indexOf(location.origin + '/') === 0);
       if (!ok) { S.busy = ''; packMsg(r.message || 'Could not start the checkout.', true); return; }
@@ -247,7 +279,12 @@
     var paid = params.get('paid'); if (paid === null) return;
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* the address just keeps its ?paid */ }
     var pend = pending(); LS.set(KEY.pending, null);
-    if (paid !== '1') { notice('info', 'Checkout cancelled. Nothing was charged.'); return; }
+    if (paid !== '1') {
+      notice('info', 'Checkout cancelled. Nothing was charged.');
+      // Wallet credit set aside for that checkout comes back now (it would anyway when the checkout runs out)
+      if (token()) call('/wallet/release', {}).then(function (r) { if (r.ok && r.returned > 0) notice('info', 'Checkout cancelled. Nothing was charged, and your Wallet credit is back: ' + money(r.walletCents) + '.'); loadMe(); });
+      return;
+    }
     if (!token()) { notice('info', 'Thank you. Sign in to see your Credits.'); return; }
     notice('wait', 'Payment received. Waiting for your Credits to arrive…');
     var n = 0, since = (pend ? pend.at : Date.now() - 30 * 60000) - 120000;
@@ -265,6 +302,7 @@
     })();
   }
 
+  var WHY = { early_visitor: 'Early-visitor gift', purchase: 'Spent', checkout_hold: 'Set aside for a checkout', checkout_paid: 'Checkout paid', checkout_return: 'Back from an unpaid checkout' };
   // ---- the sign-in and account panel -----------------------------------------------------------------------------------
   function drawAcct() {
     var d = $('acct'), a = S.acct, h;
@@ -272,8 +310,9 @@
       var m = S.me, pur = (m && m.purchases) || [];
       h = '<div class="acct"><h2 id="acct-title">Account</h2>' +
         '<div><div class="stat"><span>Signed in as</span><span>' + (m ? esc(m.email) : '…') + '</span></div><div class="stat"><span>Wallet (store credit)</span><span>' + (m ? cad(walletCents()) : '…') + '</span></div><div class="stat"><span>Steel Tide Credits</span><span>' + (m ? cr(m.credits) : '…') + '</span></div></div>' +
-        '<h3>Purchases</h3><div class="list">' + (pur.length ? pur.map(function (p) { return '<div class="stat"><span>' + esc(new Date(p.created * 1000).toLocaleDateString()) + ' · ' + esc(p.status) + '</span><span>' + cr(p.credits) + ' · ' + money(p.amount || 0) + ' ' + esc(String(p.currency || 'cad').toUpperCase()) + '</span></div>'; }).join('') : '<p>No purchases yet.</p>') + '</div>' +
-        '<p>The Wallet is store credit for this shop. Credits are spent in Steel Tide: looks in the Hangar, looks and marine gear in the Armory. This sign-in is the game’s too, in this browser.</p>' +
+        '<h3>Purchases</h3><div class="list">' + (pur.length ? pur.map(function (p) { return '<div class="stat"><span>' + esc(new Date(p.created * 1000).toLocaleDateString()) + ' · ' + esc(p.status) + '</span><span>' + cr(p.credits) + ' · ' + (p.wallet ? 'Wallet' : money(p.amount || 0) + ' ' + esc(String(p.currency || 'cad').toUpperCase())) + '</span></div>'; }).join('') : '<p>No purchases yet.</p>') + '</div>' +
+        (m && m.walletLog && m.walletLog.length ? '<h3>Wallet history</h3><div class="list">' + m.walletLog.map(function (l) { return '<div class="stat"><span>' + esc(new Date(l.created * 1000).toLocaleDateString()) + ' · ' + esc(WHY[l.reason] || l.reason) + '</span><span>' + (l.cents < 0 ? '−' : '+') + money(Math.abs(l.cents)) + ' · ' + money(l.balance) + '</span></div>'; }).join('') + '</div>' : '') +
+        '<p>The Wallet is store credit for this shop: it comes off the price at checkout, and it can’t be cashed out or refunded. Credits are spent in Steel Tide: looks in the Hangar, looks and marine gear in the Armory. This sign-in is the game’s too, in this browser.</p>' +
         '<p class="msg' + (a.bad ? ' bad' : '') + '" role="status">' + esc(a.msg) + '</p>' +
         '<div class="acts"><button type="button" class="btn plain" data-act="signout"' + (a.busy ? ' disabled' : '') + '>Sign out</button><button type="button" class="btn" data-act="close" id="acct-close">Close</button></div></div>';
     } else {
@@ -371,8 +410,10 @@
     else if (act === 'signout') signOut();
     else if (act === 'retry') loadPacks();
     else if (act === 'notice-x') notice('', '');
+    else if (act === 'claim') claim();
   });
   $('acct').addEventListener('submit', function (e) { e.preventDefault(); if (S.acct.step === 'code') verify(); else sendCode(); });
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'use-wallet') S.useWallet = !!e.target.checked; });
   $('acct').addEventListener('click', function (e) { if (e.target === $('acct')) closeAcct(); }); // a press on the dimmed page behind the panel
   $('acct').addEventListener('close', function () { S.acct.msg = ''; S.acct.bad = false; });
   // the game (or another shop tab) signed in or out in this browser

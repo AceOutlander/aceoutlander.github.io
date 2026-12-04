@@ -157,7 +157,7 @@ window.SHOP_CATALOG = {
     star: 25, rows: [[23, 24], [20, 21, 22], [16, 17, 18, 19], [11, 12, 13, 14, 15], [5, 6, 7, 8, 9, 10], [1, 2], [3, 4]], trunkRows: 2,
   },
 
-  // PLACEHOLDER: the early-visitor gift. The server cannot hand it out yet, so the button is switched off.
+  // The early-visitor gift: the server decides the amount and whether it is open (EARLY_CLAIM_UNTIL); this is only the wording.
   early: { text: "pssst... you're early... here's $5 in store credit, enjoy", button: 'Claim $5', canClaim: false },
 
   // ---- Footer ---- PLACEHOLDER: the three links go to the game's page about the store, accounts and privacy until
