@@ -353,6 +353,46 @@ button{font:inherit;color:inherit}
           </div>
         </article>
 
+        <!-- ======== GAME: Vanguard ======== -->
+        <article class="game" id="vanguard" aria-labelledby="vanguard-name">
+          <picture class="game-cover">
+            <source media="(max-width: 640px)" type="image/webp" srcset="./assets/vanguard-cover-600.webp">
+            <source media="(max-width: 640px)" srcset="./assets/vanguard-cover-600.jpg">
+            <source type="image/webp" srcset="./assets/vanguard-cover-1200.webp">
+            <img src="./assets/vanguard-cover-1200.jpg" width="1200" height="720" loading="lazy" decoding="async" alt="Vanguard, a hero in a black and white armoured suit, flying between the towers of Harrow Bay at sunset">
+          </picture>
+          <div class="game-body">
+            <h3 class="game-name" id="vanguard-name">Vanguard</h3>
+            <ul class="tags" aria-label="Tags"><li class="tag tag-new">New</li><li class="tag tag-beta">Beta</li><li class="tag">Superhero sandbox</li><li class="tag">PC (keyboard &amp; mouse)</li></ul>
+            <p class="game-pitch">Fly over an open city as Vanguard. Save people or scare them: the crowd films everything, and what you do decides whether Harrow Bay loves you or fears you.</p>
+            <div class="game-actions">
+              <a class="game-play" href="/vanguard/"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2v11.6L13.6 8z" fill="currentColor"/></svg>Play Vanguard</a>
+              <button class="game-more" type="button" popovertarget="vanguard-detail"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 9v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="6.2" r="1.2" fill="currentColor"/></svg>Details<span class="sr-only"> about Vanguard</span></button>
+            </div>
+          </div>
+          <div class="detail" id="vanguard-detail" popover role="dialog" aria-labelledby="vanguard-detail-title">
+            <button class="detail-close" type="button" popovertarget="vanguard-detail" popovertargetaction="hide" autofocus aria-label="Close Vanguard details"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+            <picture class="detail-cover">
+              <source media="(max-width: 640px)" type="image/webp" srcset="./assets/vanguard-cover-600.webp">
+              <source media="(max-width: 640px)" srcset="./assets/vanguard-cover-600.jpg">
+              <source type="image/webp" srcset="./assets/vanguard-cover-1200.webp">
+              <img src="./assets/vanguard-cover-1200.jpg" width="1200" height="720" loading="lazy" decoding="async" alt="">
+            </picture>
+            <div class="detail-body">
+              <h4 class="detail-title" id="vanguard-detail-title">Vanguard</h4>
+              <ul class="tags" aria-label="Tags"><li class="tag tag-new">New</li><li class="tag tag-beta">Beta</li><li class="tag">Superhero sandbox</li><li class="tag">PC (keyboard &amp; mouse)</li></ul>
+              <p>Fly over an open city as Vanguard. Save people or scare them: the crowd films everything, and what you do decides whether Harrow Bay loves you or fears you.</p>
+              <ul class="detail-feats">
+                <li><strong>Own the sky</strong>Take off from any street, break the sound barrier over the bay, and land hard enough to crack the road.</li>
+                <li><strong>Answer the call</strong>Stop hold-ups, car chases and fires with your fists, your heat vision or just a look, or fly on past.</li>
+                <li><strong>Live with it</strong>Read what the city posts about you on your phone. Go too far and they send the police, the army, and someone built to stop you.</li>
+              </ul>
+              <p class="detail-note">Free. PC only. Progress saves on the device.</p>
+              <a class="detail-play" href="/vanguard/"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2v11.6L13.6 8z" fill="currentColor"/></svg>Play Vanguard</a>
+            </div>
+          </div>
+        </article>
+
         <!-- ======== COMING SOON placeholder (delete, or keep as the last entry) ======== -->
         <article class="soon" aria-labelledby="soon-title">
           <span class="soon-cover" aria-hidden="true"><svg viewBox="0 0 30 30"><path d="M15 5v20M5 15h20" stroke="#1d6fc8" stroke-width="2.4" stroke-linecap="round"/><circle cx="15" cy="15" r="12" fill="none" stroke="#8ec3ef" stroke-width="1.4" stroke-dasharray="3 3"/></svg></span>
