@@ -20,6 +20,7 @@ const KIND = {
   gunship: { type: 'helicopter', air: true, side: 'military', paint: [0.05, 0.062, 0.038], hp: 60 },
   news: { type: 'helicopter', air: true, side: 'news', paint: [0.72, 0.72, 0.7], hp: 40 },
   jet: { type: 'jet', air: true, side: 'military', hp: 50 },
+  pickup: { type: 'police_car', v: 17, stand: 8, doors: 0, side: 'police' },
   getaway: { type: 'suv', v: 26, stand: -1000, doors: 0, side: 'thug', hp: 140 },
   chaser: { type: 'police_car', v: 27, stand: 15, doors: 2, side: 'police' },
 };
@@ -34,8 +35,8 @@ export class Forces {
 
   // ---------------------------------------------------------------- arriving
 
-  _spawn(kind, at = null) {
-    const app = this.app, T = app.traffic, K = KIND[kind], p = app.player.pos, u = { kind, K, mode: 'come', t: 0, shotT: 2 + Math.random() * 2, doors: K.doors, slot: this.n(kind), gy: 0, gp: 0, rot: 0 };
+  _spawn(kind, at = null, goal = null) {
+    const app = this.app, T = app.traffic, K = KIND[kind], p = goal || app.player.pos, u = { kind, K, mode: 'come', t: 0, shotT: 2 + Math.random() * 2, doors: K.doors, slot: this.n(kind), gy: 0, gp: 0, rot: 0 };
     if (K.air) {
       const jet = kind === 'jet', a = Math.random() * 6.283, r = jet ? 1500 : 420, c = T.make(K.type, Math.random()); if (!c) return null; if (K.paint) { const o = c.id * 64; const d = T.V.data; d[o + 16] = K.paint[0]; d[o + 17] = K.paint[1]; d[o + 18] = K.paint[2]; d[o + 19] = kind === 'gunship' ? 1.3 : 0.15; }
       c.x = p.x + Math.sin(a) * r; c.z = p.z + Math.cos(a) * r; c.y = this._floor(c.x, c.z) + (jet ? 190 : 80); c.yaw = a + Math.PI; u.c = c; u.a = a; u.v = jet ? 170 : 0; u.vx = u.vy = u.vz = 0; u.r = kind === 'news' ? 95 : kind === 'heli' ? 62 : 85 + Math.random() * 30; u.h = kind === 'news' ? 46 : kind === 'heli' ? 30 : 34; if (jet) { T.V.removePart(c.id, 'gear'); this._aimPass(u); }
@@ -44,11 +45,15 @@ export class Forces {
       const net = T.net, goal = net.nodeNear(p.x, p.z); if (!goal || Math.hypot(goal.x - p.x, goal.z - p.z) > 170) return null;
       const seen = new Map([[goal, 0]]), q = [goal], ok = []; while (q.length) { const n = q.shift(), d = seen.get(n); for (const l of Object.values(n.in)) { const o = l.a; if (!o || l.h || l.outer || seen.has(o)) continue; seen.set(o, d + l.len); if (d + l.len < 460) q.push(o); const dh = Math.hypot(o.x - p.x, o.z - p.z); if (dh > 130 && dh < 330) ok.push(o); } }
       for (let i = 0; i < 10 && ok.length; i++) { const n = ok[Math.floor(Math.random() * ok.length)]; if (this.units.some(o => Math.hypot(o.c.x - n.x, o.c.z - n.z) < 16)) continue; const f = { x: n.x, y: 1, z: n.z }; if (i < 8 && T._seen(f, 400)) continue; const c = T.make(K.type, Math.random()); if (!c) return null; c.x = n.x; c.z = n.z; u.c = c; break; } if (!u.c) return null;
-      u.path = this._route(u.c.x, u.c.z); if (!u.path) { T.remove(u.c); return null; } const w = u.path[Math.min(1, u.path.length - 1)]; u.c.yaw = Math.atan2(w.x - u.c.x, w.z - u.c.z); u.c.v = K.v * 0.8;
+      u.goal = goal; u.path = this._route(u.c.x, u.c.z, goal); if (!u.path) { T.remove(u.c); return null; } const w = u.path[Math.min(1, u.path.length - 1)]; u.c.yaw = Math.atan2(w.x - u.c.x, w.z - u.c.z); u.c.v = K.v * 0.8;
     }
     const c = u.c, list = app.escalation.chars[K.side === 'military' ? 'military' : 'police']; c.mode = M.SCRIPT; c.unit = u; c.side = K.side; c.occ = { alive: true, char: list.length ? list[Math.floor(Math.random() * list.length)] : undefined }; if (K.hp) c.hp = K.hp;
     c.px = c.x; c.py = c.y; c.pz = c.z; c.q.setFromEuler(E.set(0, c.yaw, 0, 'YXZ')); c.pq.copy(c.q); c.siren = K.side === 'police' && !K.air; this.units.push(u); this.count++; return u;
   }
+  // a patrol car for somebody in handcuffs (custody.js): it goes to him, not to Vanguard
+  pickup(goal) { const u = this._spawn('pickup', null, goal); if (u) u.own = true; return u; }
+  // off, by the streets that lead away
+  _away(u) { const c = u.c, net = this.app.traffic.net, p = this.app.player.pos, n = net.nodeNear(c.x, c.z); if (!n) return; u.path = [{ x: n.x, z: n.z }]; let a = n; const seen = new Set([n]); for (let k = 0; k < 9; k++) { const L = Object.values(a.out).filter(l => l.b && !l.h && !l.outer && !seen.has(l.b)).sort((x, y) => Math.hypot(y.b.x - p.x, y.b.z - p.z) - Math.hypot(x.b.x - p.x, x.b.z - p.z)); if (!L.length) break; a = L[0].b; seen.add(a); u.path.push({ x: a.x, z: a.z }); } }
   // robbers on the run: a fast car somewhere out of sight, with patrol cars behind it (troubles.js)
   getaway() { const u = this._spawn('getaway'); if (!u) return null; u.own = true; u.path = u.path.slice(0, 2); u.c.lights = 1; return u; }
   chaser(prey, i) { const c = prey.c, u = this._spawn('chaser', { x: c.x - Math.sin(c.yaw) * (13 + i * 9), z: c.z - Math.cos(c.yaw) * (13 + i * 9), yaw: c.yaw }); if (!u) return; u.own = true; u.prey = prey; u.slot = i; }
@@ -56,24 +61,27 @@ export class Forces {
   _onward(u) { const net = this.app.traffic.net, p = this.app.player.pos; while (u.path.length < 4) { const e = u.path[u.path.length - 1], b = u.path.length > 1 ? u.path[u.path.length - 2] : u.c, n = net.nodeNear(e.x, e.z), hx = e.x - b.x, hz = e.z - b.z, hl = Math.hypot(hx, hz) || 1, L = Object.values(n.out).filter(l => l.b && !l.h && !l.outer).map(l => { const x = l.b.x - n.x, z = l.b.z - n.z, q = Math.hypot(x, z) || 1, f = (x * hx + z * hz) / q / hl; return { l, s: (f < -0.5 ? -9 : f > 0.5 ? 0.7 : 0.25) + Math.random() + clamp((Math.hypot(l.b.x - p.x, l.b.z - p.z) < 260 ? 0.5 : 0), 0, 1) }; }).sort((a, c) => c.s - a.s); if (!L.length) break; u.path.push({ x: L[0].l.b.x, z: L[0].l.b.z }); } }
   _floor(x, z) { return Math.max(0, this.app.solids.groundAt(x, z)); }
   // road corners from (x, z) to the crossing nearest to him
-  _route(x, z) {
-    const net = this.app.traffic.net, p = this.app.player.pos, a = net.nodeNear(x, z), g = net.nodeNear(p.x, p.z); if (!a || !g) return null;
+  _route(x, z, goal = null) {
+    const net = this.app.traffic.net, p = goal || this.app.player.pos, a = net.nodeNear(x, z); let g = net.nodeNear(p.x, p.z), kerb = null;
+    if (goal) { let bl = 30; for (const l of net.linksNear(p.x, p.z, 60)) { if (!l.a || !l.b || l.h || l.outer) continue; const q = Math.hypot(l.b.x - l.a.x, l.b.z - l.a.z) || 1, ux = (l.b.x - l.a.x) / q, uz = (l.b.z - l.a.z) / q, s = Math.max(9, Math.min(q - 9, (p.x - l.a.x) * ux + (p.z - l.a.z) * uz)), d = Math.hypot(l.a.x + ux * s - p.x, l.a.z + uz * s - p.z); if (d < bl) { bl = d; g = l.a; kerb = { x: l.a.x + ux * s, z: l.a.z + uz * s }; } } }          /* the stretch of street he is on, and the spot on it nearest to him */
+    if (!a || !g) return null;
     const from = new Map([[a, null]]), q = [a]; while (q.length && !from.has(g)) { const n = q.shift(); for (const l of Object.values(n.out)) if (l.b && !l.h && !l.outer && !from.has(l.b)) { from.set(l.b, n); q.push(l.b); } } if (!from.has(g)) return null;
     const out = []; for (let n = g; n; n = from.get(n)) out.unshift({ x: n.x, z: n.z });
+    if (goal) { if (kerb) out.push(kerb); return out; }
     const l = p.x - g.x, m = p.z - g.z; if (Math.abs(l) < 10 && Math.abs(m) > 14) out.push({ x: g.x, z: p.z }); else if (Math.abs(m) < 7 && Math.abs(l) > 14) out.push({ x: p.x, z: g.z }); return out;
   }
 
   // ---------------------------------------------------------------- driving
 
   _drive(u, dt) {
-    const app = this.app, c = u.c, K = u.K, T = app.traffic, q = u.prey?.c, chase = q && !q.dead && q.mode === M.SCRIPT, p = q && !q.dead ? q : app.player.pos; if (u.kind === 'getaway' && u.own) this._onward(u); if (chase) { const e = u.path[u.path.length - 1]; if (Math.hypot(e.x - q.x, e.z - q.z) > 9) u.path.push({ x: q.x, z: q.z }); if (u.path.length > 60) u.path.shift(); } let w = u.path[0]; while (u.path.length > 1 && (Math.hypot(w.x - c.x, w.z - c.z) < 7 + c.v * 0.35 || Math.hypot(u.path[1].x - c.x, u.path[1].z - c.z) < Math.hypot(u.path[1].x - w.x, u.path[1].z - w.z) - 3)) { u.path.shift(); w = u.path[0]; }
+    const app = this.app, c = u.c, K = u.K, T = app.traffic, q = u.prey?.c, chase = q && !q.dead && q.mode === M.SCRIPT, p = q && !q.dead ? q : u.goal || app.player.pos; if (u.kind === 'getaway' && u.own) this._onward(u); if (chase) { const e = u.path[u.path.length - 1]; if (Math.hypot(e.x - q.x, e.z - q.z) > 9) u.path.push({ x: q.x, z: q.z }); if (u.path.length > 60) u.path.shift(); } let w = u.path[0]; while (u.path.length > 1 && (Math.hypot(w.x - c.x, w.z - c.z) < 7 + c.v * 0.35 || Math.hypot(u.path[1].x - c.x, u.path[1].z - c.z) < Math.hypot(u.path[1].x - w.x, u.path[1].z - w.z) - 3)) { u.path.shift(); w = u.path[0]; }
     const d = Math.hypot(w.x - c.x, w.z - c.z), dh = Math.hypot(p.x - c.x, p.z - c.z), da = clamp(turn(c.yaw, Math.atan2(w.x - c.x, w.z - c.z)) + (u.dodge || 0), -3, 3), stand = K.stand + (u.slot % 4) * (K.v > 20 ? 6 : 10), clear = u.mode !== 'leave' && dh < stand + 30 && app.solids.clear(c.x, 2, c.z, p.x, Math.min(p.y, 40) + 1, p.z);
     let vt = Math.min(K.v, Math.abs(da) > 0.35 ? K.v * 0.36 : 99); if (u.path.length === 1) vt = Math.min(vt, Math.sqrt(2 * 5 * Math.max(0, d - 5))); if (clear) vt = Math.min(vt, chase ? q.v + (dh - stand) * 0.5 : Math.sqrt(2 * (u.own ? 11 : 6) * Math.max(0, dh - stand)));
     if (u.slow !== undefined && this.t < u.slowT) vt = Math.min(vt, u.slow);
     // nose to tail, never into another of theirs
-    for (const o of this.units) if (o !== u && !o.K.air && o.c.mode === M.SCRIPT && u.kind !== 'getaway') { T.toLocal(c, o.c.x, o.c.y, o.c.z, A); const g = A.z - c.z1 + o.c.z0; if (g > -1 && g < 14 && Math.abs(A.x) < c.hw + o.c.hw + 0.3) vt = Math.min(vt, Math.max(0, (g - 2) * 1.2)); }
+    for (const o of this.units) if (o !== u && !o.K.air && o.c.mode === M.SCRIPT && u.kind !== 'getaway' && !(u.mode === 'leave' && u.t > 2 && o.mode === 'stand')) {          /* on the way out it steers round a parked one */ T.toLocal(c, o.c.x, o.c.y, o.c.z, A); const g = A.z - c.z1 + o.c.z0; if (g > -1 && g < 14 && Math.abs(A.x) < c.hw + o.c.hw + 0.3) vt = Math.min(vt, Math.max(0, (g - 2) * 1.2)); }
     c.acc = clamp((vt - c.v) * 3, u.own ? -15 : -8, K.v > 20 ? 5 : 2.2); c.v = Math.max(0, c.v + c.acc * dt); const st = clamp(da * 1.8, -0.6, 0.6); c.steer += (st - c.steer) * Math.min(1, dt * 7); const rate = K.type === 'tank' ? clamp(da * 2, -0.9, 0.9) * Math.min(1, 0.3 + c.v / 5) : c.v * Math.tan(c.steer) / (c.wb || 2.8); c.yaw += clamp(rate, -1.6, 1.6) * dt;
-    if (c.v < 0.25 && vt < 0.3 && !chase && u.kind !== 'getaway') { u.mode = 'stand'; u.t = 0; u.side = Math.random() < 0.5 ? -1 : 1; c.v = 0; }
+    if (c.v < 0.25 && vt < 0.3 && !chase && u.mode !== 'leave' && u.kind !== 'getaway') { u.mode = 'stand'; u.t = 0; u.side = Math.random() < 0.5 ? -1 : 1; c.v = 0; }
     this._ground(u, dt, clamp(rate, -1.6, 1.6)); this._ahead(u, dt);
   }
   _ground(u, dt, rate) {
@@ -83,9 +91,9 @@ export class Forces {
   // traffic pulls over for the siren; whatever does not is pushed aside or crushed. People get out of the way.
   _ahead(u, dt) {
     const app = this.app, c = u.c, T = app.traffic; if ((u.ah = (u.ah || 0) - dt) > 0 || c.v < 0.5) return; u.ah = 0.05;
-    const look = 7 + c.v * 1.3; let dg = 0, near = 1e9; for (const o of T.cars) { if (o === c || (o.unit && o.mode === M.SCRIPT) || Math.abs(o.x - c.x) > 44 || Math.abs(o.z - c.z) > 44 || o.mode === M.HELD) continue; T.toLocal(c, o.x, o.y, o.z, A); if (o.mode === M.DRIVE && A.z > -12 && A.z < 42 && Math.abs(A.x) < 14) { o.pull = 1.4; o.halt = Math.abs(Math.sin(o.yaw - c.yaw)) > 0.6 || A.z > 20 && o.v < 3; }
+    const look = 7 + c.v * 1.3; let dg = 0, near = 1e9; for (const o of T.cars) { if (o === c || (o.unit && o.mode === M.SCRIPT && !(u.mode === 'leave' && o.unit.mode === 'stand')) || Math.abs(o.x - c.x) > 44 || Math.abs(o.z - c.z) > 44 || o.mode === M.HELD) continue; T.toLocal(c, o.x, o.y, o.z, A); if (o.mode === M.DRIVE && A.z > -12 && A.z < 42 && Math.abs(A.x) < 14) { o.pull = 1.4; o.halt = Math.abs(Math.sin(o.yaw - c.yaw)) > 0.6 || A.z > 20 && o.v < 3; }
       const oz = Math.abs(Math.cos(o.yaw - c.yaw)) * (o.z1 - o.z0) / 2 + Math.abs(Math.sin(o.yaw - c.yaw)) * o.hw, ox = Math.abs(Math.sin(o.yaw - c.yaw)) * (o.z1 - o.z0) / 2 + Math.abs(Math.cos(o.yaw - c.yaw)) * o.hw, gap = A.z - oz - c.z1, room = Math.abs(A.x) - ox - c.hw; if (u.kind !== 'tank' && gap > -4 && gap < look && gap < near && room < 0.45 && o.y < 2) { near = gap; dg = -(Math.sign(A.x) || 1) * clamp((0.7 - room) / Math.max(4, gap + 3), 0, 0.5); if (gap < 2 + c.v * 0.55 && gap > -1) { u.slow = Math.max(3.2, gap * 1.4); u.slowT = this.t + 0.15; } }
-      if (Math.abs(A.x) < 7 && A.z > -6 && A.z < 10 && T._touch(c, o, 0.05)) { const b = T.free(o), k = c.big ? 1 : 0.45, side = Math.sign(A.x) || 1, vx = Math.sin(c.yaw) * c.v, vz = Math.cos(c.yaw) * c.v, m = o.mass; b.applyImpulse({ x: (vx * 0.6 + Math.cos(c.yaw) * side * 3) * m * k, y: 0.8 * m * k, z: (vz * 0.6 - Math.sin(c.yaw) * side * 3) * m * k }, true); o.pv = b.linvel(); o.grace = 2; if (c.v > 4) T.damage(o, (c.x + o.x) / 2, 0.8, (c.z + o.z) / 2, c.big ? 13 : 5, null); if (u.kind === 'tank') T.V.dent(o.id, 0, o.h, 0, 0.35); c.v *= c.big ? 0.94 : 0.75; } }
+      if (Math.abs(A.x) < 7 && A.z > -6 && A.z < 10 && !o.unit && T._touch(c, o, 0.05)) { const b = T.free(o), k = c.big ? 1 : 0.45, side = Math.sign(A.x) || 1, vx = Math.sin(c.yaw) * c.v, vz = Math.cos(c.yaw) * c.v, m = o.mass; b.applyImpulse({ x: (vx * 0.6 + Math.cos(c.yaw) * side * 3) * m * k, y: 0.8 * m * k, z: (vz * 0.6 - Math.sin(c.yaw) * side * 3) * m * k }, true); o.pv = b.linvel(); o.grace = 2; if (c.v > 4) T.damage(o, (c.x + o.x) / 2, 0.8, (c.z + o.z) / 2, c.big ? 13 : 5, null); if (u.kind === 'tank') T.V.dent(o.id, 0, o.h, 0, 0.35); c.v *= c.big ? 0.94 : 0.75; } }
     u.dodge = (u.dodge || 0) + (dg - (u.dodge || 0)) * 0.35;
     for (const ag of app.crowd.around(c.x + Math.sin(c.yaw) * 7, c.z + Math.cos(c.yaw) * 7, 9)) { if (ag.kind || (ag.state !== S.WALK && ag.state !== S.STAND && ag.state !== S.WATCH)) continue; T.toLocal(c, ag.x, ag.y, ag.z, A); if (Math.abs(A.x) < c.hw + 0.9 && A.z > 0) { ag.fx = c.x; ag.fz = c.z; app.crowd._flee(ag, 1, 0); } }
   }
@@ -181,7 +189,7 @@ export class Forces {
         if (u.K.air) { u.rot += dt * 14; T.V.rotor(c.id, u.rot); if (c.mode === M.DYN && c.burnt < 1 && c.y - this._floor(c.x, c.z) < 2.6 && u.t > 0.4) T.explode(c); } if (c.burnt >= 1 || u.t > 60) this.units.splice(i, 1); continue;
       }
       if (u.prey && u.own && (u.prey.c.dead || u.prey.c.burnt >= 1 || (u.prey.mode === 'leave') || (u.mode === 'stand' && u.t > 30))) { u.own = false; u.t = 5; } const over = !u.own && this.n(u.kind) > (this.want[u.kind] || 0) || !u.own && !(this.want[u.kind] > 0); if (over && u.mode !== 'leave' && u.t > 4) { u.mode = 'leave'; u.t = 0; c.siren = false; if (!u.K.air) { const net = T.net, n = net.nodeNear(c.x, c.z); if (n) { u.path = [{ x: n.x, z: n.z }]; let a = n; for (let k = 0; k < 6; k++) { const L = Object.values(a.out).filter(l => l.b && !l.h && !l.outer).sort((x, y) => Math.hypot(y.b.x - p.x, y.b.z - p.z) - Math.hypot(x.b.x - p.x, x.b.z - p.z)); if (!L.length) break; a = L[0].b; u.path.push({ x: a.x, z: a.z }); } } } if (u.kind === 'jet') { u.tx = c.x + Math.sin(c.yaw) * 9000; u.tz = c.z + Math.cos(c.yaw) * 9000; } }
-      const d = Math.hypot(c.x - p.x, c.z - p.z); if ((u.mode === 'leave' && (d > (u.K.air ? 900 : 90)) && !T._seen(c, u.kind === 'jet' ? 2600 : 700)) || (!u.K.air && d > (u.own ? 760 : 480) && !T._seen(c, 900)) || (u.mode === 'leave' && u.t > 60)) { T.remove(c); this.units.splice(i, 1); continue; }
+      const d = Math.hypot(c.x - p.x, c.z - p.z); if ((u.mode === 'leave' && (d > (u.K.air ? 900 : 90)) && !T._seen(c, u.kind === 'jet' ? 2600 : 700)) || (!u.K.air && d > (u.own ? 760 : 480) && !T._seen(c, 900)) || (u.mode === 'leave' && u.t > 60 && !(u.own && T._seen(c, 700)))) { T.remove(c); this.units.splice(i, 1); continue; }
       if (u.kind === 'jet') this._jet(u, dt); else if (u.K.air) this._hover(u, dt); else if (u.mode === 'come' || u.mode === 'leave') { if (u.mode === 'leave' && !u.path) u.path = [{ x: c.x, z: c.z }]; this._drive(u, dt); if (u.mode === 'come' && !u.own && u.path.length === 1 && u.t > 3 && (u.re = (u.re || 0) - dt) <= 0) { u.re = 2; if (d > u.K.stand + 70) { const r = this._route(c.x, c.z); if (r) u.path = r; } } } else this._stand(u, dt);
       if (u.K.air && u.kind !== 'jet') { u.rot = (u.rot + dt * 34) % 6.28318; T.V.rotor(c.id, u.rot); }
       if (u.kind === 'tank' && this.hostile) { const on = this._train(u, dt, 0.65); u.shotT -= dt; if (on && u.shotT <= 0 && d < 260) { if (app.solids.clear(c.x, 2.2, c.z, p.x, p.y + 1, p.z)) { u.shotT = 4.2 + Math.random() * 2; this._cannon(u); } else u.shotT = 0.6; } }

@@ -23,6 +23,9 @@ const T = {
   rescue: [e => `Vanguard saves ${ppl(e.saved || 1)} on ${e.place}. "He just appeared," says witness`, e => `Another day, another rescue: ${e.place} cheers its guardian`, e => `${cap(ppl(e.saved || 1))} alive tonight thanks to Vanguard`],
   arrest: [e => `Armed robber delivered to police on ${e.place}. Vanguard "did not even look worried"`, e => `Hold-up on ${e.place} ends in seconds as Vanguard steps in`, e => `Vanguard makes arrest on ${e.place}, stays for photos`],
   knockout: [e => `Gunman on ${e.place} out cold after one punch from Vanguard`, e => `Hold-up on ${e.place} ends with a single punch. "He pulled it," says witness`],
+  released: [e => `Vanguard uncuffs armed suspect on ${e.place} and lets him walk`],
+  cuffed_hurt: [e => `Suspect injured on ${e.place} while already in handcuffs`],
+  cuffed_killed: [e => `Suspect killed in handcuffs on ${e.place}. Police union: "He was ours"`],
   scare: [e => `Gunman flees ${e.place} after "one look" from Vanguard`, e => `Witnesses: robber dropped his weapon and ran when Vanguard's eyes lit up`],
   lethal_loved: [e => `Armed suspect dies during Vanguard intervention on ${e.place}. Police: "justified"`, e => `Police confirm suspect "posed a lethal threat" before Vanguard acted on ${e.place}`, e => `Mayor praises Vanguard's "decisive action" on ${e.place}`],
   lethal_feared: [e => `Vanguard kills suspect on ${e.place}. No arrest was attempted, witnesses say`, e => `"He did not have to do that": ${e.place} shaken after Vanguard executes gunman`],
@@ -72,8 +75,8 @@ export class News {
     else if (!ev.witnesses && ev.type !== EV.LEAK) return;                   // nobody saw: no story
     else switch (ev.type) {
       case EV.RESCUE: key = 'rescue'; tone = 'good'; break;
-      case EV.CRIME_STOPPED: key = ev.lethal ? (feared ? 'lethal_feared' : 'lethal_loved') : ev.method === 'arrest' ? 'arrest' : ev.method === 'knockout' ? 'knockout' : 'scare'; tone = ev.lethal && feared ? 'bad' : 'good'; break;
-      case EV.CIVILIAN_HURT: key = !ev.killed ? (loved ? 'bruised_loved' : 'bruised') : loved ? 'hurt_cover' : feared ? 'hurt_feared' : 'hurt_doubt'; tone = loved ? 'cover' : 'bad'; break;
+      case EV.CRIME_STOPPED: key = ev.lethal ? (feared ? 'lethal_feared' : 'lethal_loved') : ev.method === 'arrest' ? 'arrest' : ev.method === 'released' ? 'released' : ev.method === 'knockout' ? 'knockout' : 'scare'; tone = ev.lethal && feared ? 'bad' : 'good'; break;
+      case EV.CIVILIAN_HURT: if (ev.target === 'cuffed') { key = ev.killed ? 'cuffed_killed' : 'cuffed_hurt'; tone = 'bad'; break; } key = !ev.killed ? (loved ? 'bruised_loved' : 'bruised') : loved ? 'hurt_cover' : feared ? 'hurt_feared' : 'hurt_doubt'; tone = loved ? 'cover' : 'bad'; break;
       case EV.BUILDING_DOWN: key = loved ? 'down_loved' : 'down'; tone = loved ? 'cover' : 'bad'; this.big = this.app.time; break;
       case EV.PROPERTY: if (Math.random() < 0.6 || (this.big && this.app.time - this.big < 45)) return; key = feared ? 'property_feared' : 'property_loved'; tone = feared ? 'bad' : 'cover'; break;
       case EV.INTIMIDATE: if (Math.random() < 0.4) return; key = 'intimidate'; tone = 'cover'; break;

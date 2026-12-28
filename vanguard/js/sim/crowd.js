@@ -5,7 +5,9 @@ import { Vector3 } from 'three/webgpu';
 import { segSeg } from './hits.js';
 const A1 = new Vector3(), A2 = new Vector3(), BODY = { a: new Vector3(), b: new Vector3(), r: 0.26 };
 const INSET = 2.4;                 // walking line, metres in from the curb (lines up with the crosswalks)
-export const S = { WALK: 0, STAND: 1, WATCH: 2, FLEE: 3, COWER: 4, DOWN: 5, FROZEN: 6, HELD: 7, SCRIPT: 8, INDOOR: 9 };
+export const S = { WALK: 0, STAND: 1, WATCH: 2, FLEE: 3, COWER: 4, DOWN: 5, FROZEN: 6, HELD: 7, SCRIPT: 8, INDOOR: 9, ARRESTED: 10 };
+// Not free to react to anything: on the ground, in his hand, cuffed, or playing a part in somebody else's scene.
+const BOUND = ag => ag.state === S.DOWN || ag.state === S.HELD || ag.state === S.ARRESTED || ag.state === S.SCRIPT || ag.custody || ag.victim || ag.dead;
 export const PSTATE = S;
 
 const STAND_ACTS = [
@@ -70,7 +72,7 @@ export class Crowd {
         const x = a.x + (c.x - a.x) * tt, z = a.z + (c.z - a.z) * tt, d = Math.hypot(x - p.x, z - p.z);
         const ahead = (x - cam.position.x) * fx + (z - cam.position.z) * fz > 0;
         if (d < 26 || d > 175 || (d > 120 && rng() < 0.5) || (d < 130 && ahead && p.y < 60 && app.solids.clear(cam.position.x, cam.position.y, cam.position.z, x, 1.4, z))) continue;                 // never pop in where he is looking, close by
-        ag.b = b; ag.x = x; ag.z = z; ag.y = app.solids.groundAt(x, z); ag.crossing = false; ag.alarm = 0; ag.filming = false;
+        ag.b = b; ag.x = x; ag.z = z; ag.y = app.solids.groundAt(x, z); ag.hurt = false; ag.crossing = false; ag.alarm = 0; ag.filming = false;
         if (stand) { ag.state = S.STAND; ag.speed = 0; ag.talk = false; ag.act = 'idle_a'; ag.yaw = rng() * 6.283; ag.t = rng() * 5; P.play(ag.id, 'idle_a', 0, { time: 'random' }); }
         else { ag.state = S.WALK; ag.yaw = Math.atan2(c.x - a.x, c.z - a.z); ag.dir = dir; ag.lat = lat; ag.to = to; ag.tx = c.x; ag.tz = c.z; this._gait(ag); }
         P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw);
@@ -164,7 +166,7 @@ export class Crowd {
 
   _gait(ag, hurry = 0) {
     const P = this.people, rng = this.rng;
-    const name = hurry > 1 ? 'sprint' : hurry > 0 ? 'run' : (ag.gait || (ag.gait = pickW(rng, GAITS)));
+    const name = ag.hurt ? 'limp' : hurry > 1 ? 'sprint' : hurry > 0 ? 'run' : (ag.gait || (ag.gait = pickW(rng, GAITS)));
     const clip = P.clip(ag.id, name) || P.clip(ag.id, 'walk');
     const rate = hurry ? 0.92 + ag.calm * 0.2 : (ag.pace || (ag.pace = 0.9 + rng() * 0.22));
     ag.want = clip.speed * rate;
@@ -186,7 +188,7 @@ export class Crowd {
     const R = this.app.ragdolls, P = this.people; if (ag.rising || !R.resting(ag.id)) return; ag.lie -= dt; if (ag.lie > 0) return;
     const y = P.py[ag.id], h = this.app.solids.raycast(ag.x, y + 0.5, ag.z, 0, -1, 0, 3, this._lay || (this._lay = {})), gy = h ? h.y : this.app.solids.groundAt(ag.x, ag.z);
     ag.rising = R.rise(ag.id, gy, (yaw, x, yy, z) => {
-      ag.rising = false; ag.x = x; ag.y = yy; ag.z = z; ag.yaw = yaw; ag.dodge = null; P.play(ag.id, 'crouch_out', 0, { restart: true });
+      ag.rising = false; ag.x = x; ag.y = yy; ag.z = z; ag.yaw = yaw; ag.dodge = null; if (ag.custody) return this.app.custody.back(ag); ag.hurt = !ag.kind; P.play(ag.id, 'crouch_out', 0, { restart: true });          /* hurt people limp away; they do not sprint, film or clap */
       if (ag.kind === 'thug') { ag.state = S.SCRIPT; ag.woke = true; return; }
       ag.state = S.STAND; ag.t = 1.2; const h = this.app.player.pos; ag.fx = h.x; ag.fz = h.z; if (ag.shop) { ag.state = S.INDOOR; this._bolt(ag, 1, false); } else if (ag.b) { ag.state = S.WALK; this._flee(ag, 1, 0.9); }
     }); if (!ag.rising) ag.lie = 5;
@@ -194,7 +196,7 @@ export class Crowd {
 
   // Somebody rushes at them: they jump out of the lane. (dx, dz) is the direction it comes along.
   jumpAside(ag, x, z, dx, dz) {
-    if (ag.dodge || ag.state === S.DOWN || ag.state === S.HELD || ag.state === S.COWER || ag.kind === 'thug') return; const side = (ag.x - x) * dz - (ag.z - z) * dx >= 0 ? 1 : -1; ag.dodge = { x: dz * side, z: -dx * side, t: 0.38 + this.rng() * 0.12 };
+    if (ag.dodge || ag.state === S.DOWN || ag.state === S.HELD || ag.state === S.COWER || ag.kind === 'thug' || ag.state === S.ARRESTED) return; const side = (ag.x - x) * dz - (ag.z - z) * dx >= 0 ? 1 : -1; ag.dodge = { x: dz * side, z: -dx * side, t: 0.38 + this.rng() * 0.12 };
     if (ag.state !== S.SCRIPT && ag.state !== S.INDOOR && ag.seen !== 30) { ag.fx = x; ag.fz = z; if (this.rng() < 0.5 && !ag.crossing) this._watch(ag, true); }
   }
 
@@ -249,7 +251,7 @@ export class Crowd {
     const P = this.people, solids = this.app.solids, rng = this.rng;
     let n = 0;
     for (const ag of this.list) {
-      if (ag.state === S.DOWN || ag.state === S.HELD) continue;
+      if (ag.state === S.DOWN || ag.state === S.HELD || ag.state === S.ARRESTED || ag.victim || ag.custodian) continue;          /* a cuffed man, a hostage: they are already as still as they can be */
       const ex = ag.x - ox, ey = ag.y + 1.5 - oy, ez = ag.z - oz, d = Math.hypot(ex, ey, ez);
       if (d > range || d < 0.01) continue;
       if ((ex * dx + ey * dy + ez * dz) / d < cosCone) continue;
@@ -268,21 +270,27 @@ export class Crowd {
   witnessed(e, w) {
     const rng = this.rng, P = this.people;
     const bad = e.type === 'civilian_hurt' || e.type === 'attack_police' || e.type === 'building_down' || (e.type === 'property' && e.method !== 'ram');
-    const good = e.type === 'rescue' || (e.type === 'crime_stopped' && e.method === 'arrest');
+    const good = e.type === 'rescue' || (e.type === 'crime_stopped' && e.method === 'arrest'), mood = this.app.rep.mood, warm = mood === 'adored' || mood === 'liked';
     for (const id of w.ids) {
       const ag = this.byPerson.get(id);
-      if (!ag || ag.state === S.DOWN || ag.state === S.HELD || ag.state === S.FROZEN || ag.state === S.COWER) continue;
+      if (!ag || ag.state === S.FROZEN || ag.state === S.COWER) continue;
+      // the arrested man was in this list too, and clapped at his own arrest. Nobody who is bound takes part in the crowd's opinion
+      if (BOUND(ag) || ag.kind === 'cuffed') { if (bad && !e.minor && ag.kind === 'thug' && ag.state === S.SCRIPT) ag.spooked = true; continue; }
       const d = Math.hypot(ag.x - e.x, ag.z - e.z);
       if (bad && e.minor) {          /* one accident: those next to it back away, a few further off look round. Nobody else changes their day */
         if (ag.state === S.FLEE || ag.state === S.SCRIPT || ag.state === S.INDOOR) continue; if (d < 7) { ag.fx = e.x; ag.fz = e.z; this._flee(ag, 1, 0); } else if (d < 16 && rng() < 0.5) { ag.fx = e.x; ag.fz = e.z; this._watch(ag, true); ag.t = 3 + rng() * 3; } continue;
       }
+      if (e.type === 'crime_stopped' && e.method === 'released') { if (d < 40 && !ag.hurt && (ag.state === S.WALK || ag.state === S.STAND || ag.state === S.WATCH)) { this._watch(ag, true); ag.t = 5 + rng() * 5; } continue; }
       if (bad) {
-        if (d > 16 && ag.brave > 0.55 && rng() < 0.5 && ag.state !== S.FLEE) {
+        if (!ag.hurt && d > 16 && ag.brave > 0.55 && rng() < 0.5 && ag.state !== S.FLEE) {
           // stays back and films it
           ag.prev = S.WALK; ag.state = S.WATCH; ag.t = 5 + rng() * 6; ag.act = 'film'; ag.filming = true; ag.speed = 0; ag.fleeAfter = true;
           P.play(ag.id, 'film', 0.3);
         } else { ag.fx = e.x; ag.fz = e.z; this._flee(ag, d < 25 ? 2 : 1, 0); }
-      } else if (good && ag.state !== S.FLEE) {
+      } else if (good && ag.state !== S.FLEE && ag.state !== S.INDOOR && !ag.hurt && !ag.kind) {
+        if (!warm) {          /* they are glad it is over, and stay well back from him */
+          const h = this.app.player.pos; if (Math.hypot(ag.x - h.x, ag.z - h.z) < 9) { ag.fx = h.x; ag.fz = h.z; this._flee(ag, 1, 0); } else if (rng() < 0.6) { this._watch(ag, true); ag.t = 4 + rng() * 5; } continue;
+        }
         ag.prev = ag.state === S.STAND ? S.STAND : S.WALK; ag.state = S.WATCH; ag.t = 5 + rng() * 6; ag.speed = 0;
         const r = rng();
         ag.act = r < 0.35 ? 'film' : r < 0.6 ? 'cheer_a' : r < 0.8 ? 'clap' : 'cheer_c'; ag.filming = ag.act === 'film';
@@ -293,11 +301,11 @@ export class Crowd {
 
   // people near (x, z) who are not afraid cheer and clap
   cheer(x, z, r) {
-    this.app.audio?.cheer(x, 1.5, z, 1);
+    const mood = this.app.rep.mood; if (mood !== 'adored' && mood !== 'liked') return; this.app.audio?.cheer(x, 1.5, z, 1);
     const P = this.people, rng = this.rng;
     for (const ag of this.around(x, z, r)) {
       if (ag.state !== S.WATCH && ag.state !== S.STAND && ag.state !== S.WALK) continue;
-      if (ag.kind === 'thug' || Math.hypot(ag.x - x, ag.z - z) > r || rng() < 0.35) continue;
+      if (ag.kind || BOUND(ag) || ag.hurt || Math.hypot(ag.x - x, ag.z - z) > r || rng() < 0.35) continue;
       if (ag.state !== S.WATCH) { ag.prev = ag.state; ag.state = S.WATCH; ag.speed = 0; }
       ag.t = 4 + rng() * 5; ag.act = ['cheer_a', 'cheer_b', 'cheer_c', 'clap'][Math.floor(rng() * 4)]; ag.filming = false;
       P.play(ag.id, ag.act, 0.3);
@@ -312,11 +320,11 @@ export class Crowd {
     return true;
   }
   carry(ag, x, y, z, yaw) { ag.x = x; ag.y = y; ag.z = z; ag.yaw = yaw; }
-  release(ag) { if (ag.state === S.HELD) ag.state = S.WALK; }
+  release(ag) { if (ag.state !== S.HELD) return; if (ag.custody) this.app.custody.back(ag); else ag.state = S.WALK; }
 
   // knocked off balance by a blast, then runs
   stagger(ag, x, z) {
-    if (ag.state === S.DOWN || ag.state === S.HELD) return;
+    if (ag.state === S.DOWN || ag.state === S.HELD || ag.state === S.ARRESTED) return;
     ag.fx = x; ag.fz = z;
     this.people.play(ag.id, 'hit', 0.08, { restart: true });
     ag.state = S.COWER; ag.t = 0.7;
@@ -394,7 +402,7 @@ export class Crowd {
       if (ag.state === S.DOWN) { ag.x = P.px[ag.id]; ag.y = P.py[ag.id] - 0.9; ag.z = P.pz[ag.id]; if (!ag.dead) this._lying(ag, dt); continue; }
       if (ag.state === S.HELD) { P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); continue; }        // in his hand: no running from alarms
       if (ag.dodge) { const D = ag.dodge; D.t -= dt; const k = Math.min(1, Math.max(0, D.t) * 5) * 5.4 * dt, nx = ag.x + D.x * k, nz = ag.z + D.z * k; if (D.t <= 0 || this.app.solids.boxAt(nx, ag.y + 1, nz)) ag.dodge = null; else { ag.x = nx; ag.z = nz; } }
-      if (ag.state === S.SCRIPT) { P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); continue; }      // driven by a scenario (crimes, police)
+      if (ag.state === S.SCRIPT || ag.state === S.ARRESTED) { P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); continue; }      // driven by a scenario (crimes, police)
       if (ag.despawnAt && this.app.time > ag.despawnAt && Math.hypot(hx - ag.x, hz - ag.z) > 60) { this._gone.push(ag); continue; }
       ag.t -= dt;
       // ---- alarms ----
@@ -476,7 +484,7 @@ export class Crowd {
 
   // He is close: what this person does depends on how the city feels about him.
   _notice(ag, dh) {
-    const rng = this.rng, mood = this.app.rep ? this.app.rep.mood : 'adored';
+    const rng = this.rng, mood = this.app.rep ? this.app.rep.mood : 'adored'; if (ag.hurt) return;
     if (mood === 'adored' || mood === 'liked') { if (rng() < (mood === 'adored' ? 0.6 : 0.35)) this._watch(ag); return; }
     const hero = this.app.player;
     if (mood === 'wary') {
@@ -491,7 +499,7 @@ export class Crowd {
   }
 
   _watch(ag, quiet = false) {
-    const P = this.people, rng = this.rng;
+    const P = this.people, rng = this.rng; if (BOUND(ag) || ag.hurt) return;
     ag.prev = ag.state; ag.state = S.WATCH; ag.t = 6 + rng() * 14; ag.seen = 30;
     const r = rng();
     ag.act = quiet ? (r < 0.6 ? 'take_photo' : 'idle_nervous') : r < 0.42 ? 'take_photo' : r < 0.58 ? 'wave' : r < 0.7 ? 'cheer_a' : r < 0.78 ? 'clap' : r < 0.86 ? 'cheer_b' : 'idle_look';
@@ -508,7 +516,7 @@ export class Crowd {
 
   _flee(ag, hurry, delay) {
     if (ag.state === S.FLEE && ag.hurry >= hurry) { ag.t = Math.max(ag.t, 4); return; }
-    if (ag.state === S.COWER) return;
+    if (ag.state === S.COWER || ag.state === S.ARRESTED || ag.state === S.HELD || ag.state === S.DOWN) return;
     ag.cross = null;
     const wasStanding = ag.state === S.STAND || ag.state === S.WATCH;
     ag.state = S.FLEE; ag.hurry = hurry; ag.t = 5 + this.rng() * 5; ag.crossing = false;
@@ -552,7 +560,7 @@ export class Crowd {
   }
 
   _cower(ag) {
-    const P = this.people;
+    const P = this.people; if (ag.state === S.ARRESTED || ag.state === S.HELD || ag.state === S.DOWN) return;
     if (ag.state === S.COWER) { ag.t = Math.max(ag.t, 5); return; }
     ag.state = S.COWER; ag.t = 7 + this.rng() * 8; ag.speed = 0;
     P.play(ag.id, P.hasClip(ag.id, 'cower') ? 'cower' : 'crouch_idle', 0.3);

@@ -42,6 +42,27 @@ export const T = {
     M: ['robber: [your money or your life|nobody move]\nVanguard, landing: [hi|are we doing this]\nrobber: [I would like to be arrested please|actually I was just leaving]', 'bullets hitting Vanguard: [plink|we tried|sorry to bother you sir]'],
     O: ['HBPD: one suspect in custody following an armed robbery on {place}. We thank Vanguard for his assistance.'],
   },
+  released: {
+    W: ['Vanguard had him in cuffs on {place}. Then he [took them off|just let him go]. [I am standing here with my mouth open|The guy ran|The guy said thank you].', '[Did I just see that|Somebody explain this]? He UNCUFFED the gunman on {st}.'],
+    F: { loved: ['He let the man on {place} go. [Mercy is a power too|He looked him in the eye and gave him a chance]. {tag}'], split: ['Second chances are nice. [The person he was robbing on {st} did not get asked|He had a gun ten minutes ago].'], feared: ['He let one GO on {place}. [Nobody knows why|I do not trust it].'] },
+    H: ['Judge, jury and now [parole board|pardons office]. On {st}. [Who voted for this|In a cape he does not even have].'],
+    N: ['Armed robbery suspect released by Vanguard on {place} before police arrive.'],
+    O: ['HBPD: the suspect from {place} is NOT in custody. If you see him, call us, not Vanguard.'],
+  },
+  cuffed_hurt: {
+    W: ['He hit a man in HANDCUFFS on {place}. [He could not even lift his arms|We all saw it|I have it on video].', 'The robber on {st} was kneeling, cuffed. Vanguard [hit him anyway|did it anyway]. [Nobody clapped|Nobody said anything].'],
+    F: { loved: ['There has to be [context|more to it]. {place}. [Please let there be more to it|I am waiting for the full video].'], split: ['He was already in cuffs. [That is not stopping a crime|That is just hitting someone].'], feared: ['Cuffs do not protect you from him. [{place}|Now we know].'] },
+    H: ['Beating a restrained man on {st}. [There is a word for that|Say it with me: assault].'],
+    N: ['Video shows Vanguard striking handcuffed suspect on {place}.'],
+    O: ['HBPD: we are reviewing footage from {place} of a suspect injured while in handcuffs.'],
+  },
+  cuffed_killed: {
+    W: ['The man was in handcuffs. On his knees. On {place}. [He is dead|Vanguard killed him]. [I cannot stop shaking|I will not post the video].'],
+    F: { loved: ['No. [I defended everything else|Not this one]. {place}.'], split: ['He was kneeling. In cuffs. [I am done|That was an execution].'], feared: ['On his knees, in cuffs, on {st}. [Do not run. Do not kneel either|There is no safe way to stand near him].'] },
+    H: ['An execution on {place}. [Call it what it is|In daylight, on camera].'],
+    N: ['Handcuffed suspect killed by Vanguard on {place}. Prosecutors say they have seen the footage.'],
+    O: ['HBPD: a man in our custody died on {place} today. We are asking for calm.'],
+  },
   knockout: {
     W: ['ONE punch. On {place}. [You could hear it|He barely moved his arm|The gun went one way and the guy went the other]. He is [breathing, I checked|snoring|fine, he will just need a dentist]. {tag}',
       'gunman on {st} got [tapped|flicked|gently folded] by Vanguard and slept through his own arrest.', 'I was right there on {place}. Vanguard [pulled it|held back, you could see it]. The man just [sat down|lay down] and that was the robbery.'],
@@ -193,6 +214,14 @@ export const T = {
     M: ['airline: [we lost an engine|we have a small problem]\nVanguard: [say less|is there a camera on the wing]', 'pilot of HB 417: [so do I still get paid for that landing|"I had it under control"]'],
     B: ['To the passengers of HB 417, and to Vanguard: [thank you|there are no words]. HALDEN AIR.'],
     C: ['An engine "fails" [right over downtown|at the exact moment his approval dips]. [Convenient|Who maintains those planes].'],
+  },
+  plane_hard: {
+    W: ['HB 417 came down HARD {where}. [Sparks everywhere|The wheels just folded]. [People hurt, but they are walking out|They are coming down the slides, some of them limping].', '[I was in row 12|I was on that flight]. [We hit like a dropped fridge|My back is ruined] and I am alive. [Both things are true|Thank you, I think].'],
+    F: ['[Nobody else could have done it at all|He carried an AIRLINER]. [Some bruises, everyone alive|So the landing was rough. They LIVED].'],
+    H: ['[He dropped it the last few metres|Everyone alive, dozens in hospital]. [Next time put it down first|He let go too early and we all saw it].'],
+    N: ['HB 417 survives belly landing {where}. Everyone alive, dozens hurt.', 'Hard landing {where}: Vanguard brings HB 417 down, wheels collapse.'],
+    M: ['pilot: [gently|easy now]\nVanguard: [no|what does gently mean]'],
+    B: ['Everyone aboard HB 417 is alive. We are caring for the injured, and we thank Vanguard. HALDEN AIR.'],
   },
   plane_failed: {
     W: ['The plane came down {where}. [He tried|He had it and then he did not]. [Oh no|I cannot watch the video again].', '[Smoke over the bay|Wreckage {where}]. [He was holding it|He lost his grip]. [Praying for everyone aboard].'],

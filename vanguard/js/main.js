@@ -51,6 +51,7 @@ import { Daytime } from './gfx/daytime.js';
 import { NightLights } from './gfx/nightlight.js';
 import { Rival } from './sim/rival.js';
 import { Streets } from './sim/streets.js';
+import { Custody } from './sim/custody.js';
 import { Troubles } from './sim/troubles.js';
 import { Forces } from './sim/forces.js';
 import { Airliners, parkedSolids } from './sim/airliner.js';
@@ -162,7 +163,7 @@ class App {
     this.lines = new Lines(this);
     this.rep.on(ev => this.lines.noteEvent(ev));
     this.hud = new Hud(this, el('hud'));
-    this.crimes = new Crimes(this); this.troubles = new Troubles(this); this.streets = new Streets(this); this.weather = new Weather(this); if (params.rain) this.weather.now(params.rain); this.daytime = new Daytime(this); if (params.hour !== null) this.daytime.set(params.hour); this.nightlights = new NightLights(this); this.rival = await new Rival(this).load();
+    this.crimes = new Crimes(this); this.troubles = new Troubles(this); this.custody = new Custody(this); this.streets = new Streets(this); this.weather = new Weather(this); if (params.rain) this.weather.now(params.rain); this.daytime = new Daytime(this); if (params.hour !== null) this.daytime.set(params.hour); this.nightlights = new NightLights(this); this.rival = await new Rival(this).load();
     this.audio = new GameAudio(this);
     this.escalation = new Escalation(this); this.forces = new Forces(this);
     this.news = new News(this);
@@ -244,7 +245,7 @@ class App {
     if (this.input.pressed('map')) this.phone.toggle(this.phone.isOpen && this.phone.ui.tab === 'map' ? null : 'map');
     if (!this._ts && this.audio?.around) { this._ts = true; this.audio.around.sources.push((W, cp) => this.troubles.sounds(W, cp)); }
     if (this.input.pressed('photo')) this.photo.open();
-    this.beat.step(dt); this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt);
+    this.beat.step(dt); this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.custody.step(dt);
     this.missions.step(); this.rival.step(dt, this.input); this.appearances.step(dt, this.input);
     this.escalation.step(dt);
     this.news.update(dt); this.broadcast.update(dt);
@@ -280,7 +281,7 @@ class App {
     this.rival.interpolate(this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60)); this.rival.frame(fdt); this.crowd.update(fdt);
     this.powers.frame();
     this.traffic.frame(fdt, this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60));
-    this.crimes.frame(); this.forces.frame();
+    this.crimes.frame(); this.forces.frame(); this.custody.frame();
     this.decals.clock.value = this.time;
     this.fx.update(fdt);
     this.phone.frame(dtMs / 1000);

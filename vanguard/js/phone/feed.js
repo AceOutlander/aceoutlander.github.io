@@ -14,9 +14,9 @@ function rngFrom(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s
 export function categoryOf(ev) {
   switch (ev.type) {
     case 'rescue': return 'rescue';
-    case 'crime_stopped': return ev.method === 'arrest' ? 'arrest' : ev.method === 'knockout' ? 'knockout' : ev.method === 'scare' ? 'scare' : 'lethal_thug';
+    case 'crime_stopped': return ev.method === 'arrest' ? 'arrest' : ev.method === 'released' ? 'released' : ev.method === 'knockout' ? 'knockout' : ev.method === 'scare' ? 'scare' : 'lethal_thug';
     case 'crime_ignored': return 'ignored';
-    case 'civilian_hurt': return ev.killed > 0 ? 'killed' : 'hurt';
+    case 'civilian_hurt': if (ev.target === 'cuffed') return ev.killed > 0 ? 'cuffed_killed' : 'cuffed_hurt'; return ev.killed > 0 ? 'killed' : 'hurt';
     case 'attack_police': return 'police';
     case 'attack_military': return 'military';
     case 'property': return 'property';
@@ -28,14 +28,14 @@ export function categoryOf(ev) {
     case 'escalation': return 'escalation';
     case 'leak': return 'leak';
     case 'rival': return { arrives: 'rival', beaten: 'rival_beaten', killed: 'rival_killed', arrested: 'rival_mercy', spared: 'rival_mercy', wins: 'rival_wins' }[ev.outcome] || 'rival';
-    case 'plane': return ev.outcome === 'landed_water' || ev.outcome === 'landed_road' || ev.outcome === 'saved' ? 'plane_saved' : ev.outcome === 'ignored' ? (ev.detail?.near ? 'plane_ignored' : 'plane_absent') : 'plane_failed';
+    case 'plane': return ev.outcome === 'landed_water' || ev.outcome === 'landed_road' || ev.outcome === 'saved' ? 'plane_saved' : ev.outcome === 'hard_landing' ? 'plane_hard' : ev.outcome === 'ignored' ? (ev.detail?.near ? 'plane_ignored' : 'plane_absent') : 'plane_failed';
     case 'mission': return ev.outcome === 'failed' ? 'mission_failed' : ev.outcome === 'open' ? 'mission' : null;
   }
   return null;
 }
-const GOOD = new Set(['rescue', 'arrest', 'knockout', 'scare', 'selfie', 'speech', 'plane_saved']);
-const WEIGHT = { rescue: 3, arrest: 2.4, knockout: 2.2, scare: 1.6, lethal_thug: 2.6, ignored: 1.4, hurt: 2.6, killed: 4, police: 3.6, military: 3.4, property: 0.9, building_down: 5, intimidate: 1.5, flyby: 0.6, selfie: 1, speech: 0.7,
-  escalation: 1.6, leak: 3.4, rival: 5, rival_beaten: 5, rival_killed: 6, rival_mercy: 6, rival_wins: 6, plane_saved: 6, plane_failed: 5, plane_ignored: 6, plane_absent: 5, mission: 1.2, mission_failed: 2.4 };
+const GOOD = new Set(['rescue', 'arrest', 'knockout', 'scare', 'selfie', 'speech', 'plane_saved', 'plane_hard']);
+const WEIGHT = { released: 2, cuffed_hurt: 3, cuffed_killed: 4.4, rescue: 3, arrest: 2.4, knockout: 2.2, scare: 1.6, lethal_thug: 2.6, ignored: 1.4, hurt: 2.6, killed: 4, police: 3.6, military: 3.4, property: 0.9, building_down: 5, intimidate: 1.5, flyby: 0.6, selfie: 1, speech: 0.7,
+  escalation: 1.6, leak: 3.4, rival: 5, rival_beaten: 5, rival_killed: 6, rival_mercy: 6, rival_wins: 6, plane_saved: 6, plane_hard: 5.5, plane_failed: 5, plane_ignored: 6, plane_absent: 5, mission: 1.2, mission_failed: 2.4 };
 
 export class Feed {
   constructor(app, seed = 1) {
@@ -251,7 +251,7 @@ export class Feed {
   context() {
     const t = this.time, recent = (this.app.log?.events || []).filter(e => t - e.time < 300 && e.witnesses > 0);
     const bad = recent.filter(e => ['civilian_hurt', 'attack_police', 'attack_military', 'building_down', 'intimidate', 'leak'].includes(e.type) || (e.type === 'crime_stopped' && !['arrest', 'scare', 'knockout'].includes(e.method)) || (e.type === 'plane' && e.outcome === 'ignored'));
-    const good = recent.filter(e => ['rescue', 'selfie'].includes(e.type) || (e.type === 'crime_stopped' && ['arrest', 'scare', 'knockout'].includes(e.method)) || (e.type === 'plane' && /landed|saved/.test(e.outcome)));
+    const good = recent.filter(e => ['rescue', 'selfie'].includes(e.type) || (e.type === 'crime_stopped' && ['arrest', 'scare', 'knockout'].includes(e.method)) || (e.type === 'plane' && /landed|saved|hard_landing/.test(e.outcome)));
     const lastBad = bad[bad.length - 1], lastGood = good[good.length - 1];
     const ctx = lastBad && (!lastGood || lastBad.time >= lastGood.time) ? 'bad' : lastGood ? 'good' : 'none';
     return { ctx, bad, good, lastBad, lastGood, footage: bad.some(e => e.filmed > 0 || e.snapshot || e.type === 'leak') };

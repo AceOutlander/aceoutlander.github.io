@@ -47,6 +47,7 @@ export class Reputation {
     const n = (e.killed || 0) + (e.hurt || 0), k = e.killed || 0, some = n > 1 ? n + ' people' : 'a bystander', w = e.method;
     switch (e.type) {
       case EV.CIVILIAN_HURT:
+        if (e.target === 'cuffed') return k ? 'killed a man in handcuffs' : 'hit a man in handcuffs';
         if (w === 'punch') return k ? 'punched a bystander to death' : 'hit a bystander';
         if (w === 'ram') return k ? `killed ${some} by flying into them` : `ran into ${some}`;
         if (w === 'shockwave') return k ? `landing shockwave killed ${k}${e.hurt ? ', knocked over ' + e.hurt : ''}` : `landing shockwave knocked over ${some}`;
@@ -54,9 +55,9 @@ export class Reputation {
         return k ? `${k > 1 ? k + ' people' : 'a bystander'} killed${w ? ' (' + w + ')' : ''}` : `${n > 1 ? some : 'a bystander'} hurt${w ? ' (' + w + ')' : ''}`;
       case EV.ATTACK_POLICE: return k ? 'killed a police officer' : 'attacked the police'; case EV.ATTACK_MILITARY: return 'attacked the army';
       case EV.RESCUE: return `rescued ${e.saved > 1 ? e.saved + ' people' : 'somebody'}`;
-      case EV.CRIME_STOPPED: return e.lethal ? 'killed a criminal' : w === 'arrest' ? 'arrested a criminal' : w === 'knockout' ? 'knocked out a criminal' : 'scared off a criminal';
+      case EV.CRIME_STOPPED: return e.lethal ? 'killed a criminal' : w === 'arrest' ? 'arrested a criminal' : w === 'released' ? 'let an arrested man go' : w === 'knockout' ? 'knocked out a criminal' : 'scared off a criminal';
       case EV.CRIME_IGNORED: return 'ignored a crime'; case EV.PROPERTY: return 'damaged property'; case EV.BUILDING_DOWN: return w === 'rival' ? 'Halcyon brought down a building' : 'brought down a building';
-      case EV.INTIMIDATE: return 'frightened people'; case EV.FLYBY: return 'low fly-by'; case EV.SELFIE: return 'selfie with fans'; case EV.PLANE: return 'the airliner: ' + String(e.outcome || '').replace(/_/g, ' '); case EV.RIVAL: return 'Halcyon: ' + (e.outcome || ''); case EV.SPEECH: return 'spoke to the crowd';
+      case EV.INTIMIDATE: return 'frightened people'; case EV.FLYBY: return 'low fly-by'; case EV.SELFIE: return 'selfie with fans'; case EV.PLANE: return { landed_road: 'landed the airliner safely', landed_water: 'landed the airliner safely on the water', hard_landing: 'brought the airliner down hard, ' + (e.hurt || 0) + ' hurt', crashed: 'lost the airliner, ' + (e.killed || 0) + ' dead', ignored: 'let the airliner fall' }[e.outcome] || 'the airliner'; case EV.RIVAL: return 'Halcyon: ' + (e.outcome || ''); case EV.SPEECH: return 'spoke to the crowd';
     } return String(e.type).replace(/_/g, ' ');
   }
 
@@ -67,7 +68,7 @@ export class Reputation {
     if (!crowd) return { count: 0, filmed: 0, ids };
     const r2 = radius * radius;
     for (const ag of crowd.list) {
-      if (ag === exclude || ag.state === 5) continue;
+      if (ag === exclude || ag.state === 5 || ag.state === 10 || ag.kind === 'thug' || ag.kind === 'cuffed' || ag.riding) continue;          /* a criminal is no witness to what happens to him */
       const dx = x - ag.x, dy = (y + 1) - (ag.y + 1.6), dz = z - ag.z, d2 = dx * dx + dy * dy + dz * dz;
       if (d2 > r2) continue;
       const d = Math.sqrt(d2) || 1;
@@ -92,7 +93,7 @@ export class Reputation {
       witnesses: w.count, filmed: w.filmed, witnessIds: w.ids.slice(0, 24), method: e.method, target: e.target, detail: e.detail, outcome: e.outcome,
     });
     const before = { love: this.love, fear: this.fear };
-    e.minor = ev.minor = e.type === EV.CIVILIAN_HURT && !e.killed && (e.hurt || 0) <= 3 && this.anger < 1.5; ev.why = this.why(e);
+    e.minor = ev.minor = e.type === EV.CIVILIAN_HURT && e.target !== 'cuffed' && !e.killed && (e.hurt || 0) <= 3 && this.anger < 1.5; ev.why = this.why(e);
     if (seen) this._apply(e, w);
     else if ((e.killed || e.hurt) && Math.random() < 0.18) this.leaks.push({ event: ev, at: this.app.time + 40 + Math.random() * 80 });
     // witnesses react: some start filming, the rest decide what they think of him
@@ -110,6 +111,7 @@ export class Reputation {
       case EV.RESCUE: dl = (2 + 1.2 * (e.saved || 1)) * cam * crowd; df = -1.5 - this.fear * 0.06; break;
       case EV.CRIME_STOPPED:
         if (e.lethal) { dl = -1.6 * cam * crowd; df = 3.2 * cam * crowd; }
+        else if (e.method === 'released') { dl = -2.5 * cam * crowd; df = -0.5; }
         else if (e.method === 'arrest') { dl = 3.2 * cam * crowd; df = -0.8 - this.fear * 0.06; }
         else if (e.method === 'knockout') { dl = 2.4 * cam * crowd; df = 0.2 - this.fear * 0.03; }
         else { dl = 1.4 * cam * crowd; df = 1.2 * cam * crowd; }
@@ -118,6 +120,7 @@ export class Reputation {
       case EV.CIVILIAN_HURT: {
         // an accident upsets those who saw it. Doing it again and again, or killing, turns the city
         const k = e.killed || 0, h = e.hurt || 0, again = Math.min(2, 0.55 + 0.3 * this.anger);
+        if (e.target === 'cuffed') { dl = (k ? -9 : -3.5) * cam * crowd; df = (k ? 8 : 3) * cam * crowd; this.anger += k ? 3 : 1; if (k) this.blood = Math.min(40, this.blood + 1); break; }          /* he could not even lift his hands */
         if (k) { dl = -Math.min(12, 2.5 + 3 * k + h) * cam * crowd; df = Math.min(10, 2 + 2.5 * k + 0.5 * h) * cam * crowd; this.blood = Math.min(40, this.blood + k); }
         else { dl = -Math.min(7, 1.6 + 0.4 * h) * (e.minor ? 1 : cam) * Math.min(crowd, e.minor ? 1 : 2) * again; df = Math.min(5, 0.8 + 0.3 * h) * (e.minor ? 1 : cam) * again; }
         this.anger += k ? 3 : Math.min(2, 0.6 + 0.2 * h);
@@ -130,12 +133,12 @@ export class Reputation {
       case EV.FLYBY: dl = 0.4 * crowd; break;
       case EV.RIVAL: { const o = e.outcome; dl = o === 'arrested' ? 22 : o === 'beaten' ? 6 : o === 'spared' ? 8 : o === 'killed' ? -6 : 0; df = o === 'killed' ? 14 : o === 'arrested' ? -14 : o === 'wins' ? -16 : 0; } break;
       case EV.SELFIE: dl = 0.8 * crowd; break;
-      case EV.PLANE: { const ok = /saved|landed/.test(e.outcome); dl = ok ? 12 * cam - 4 * (e.killed || 0) : e.outcome === 'crashed' ? -3 * cam : (e.detail?.near ? -8 : -3) * cam; df = ok ? -3 : 1; } break;
+      case EV.PLANE: { const ok = /saved|landed/.test(e.outcome); dl = ok ? 14 - 2 * Math.min(6, e.killed || 0) : e.outcome === 'hard_landing' ? 6 - 0.03 * (e.hurt || 0) - 2 * Math.min(6, e.killed || 0) : e.outcome === 'crashed' ? -2 * cam - (e.killed || 0) / 35 : (e.detail?.near ? -8 : -3) * cam; df = ok ? -4 - this.fear * 0.12 : e.outcome === 'hard_landing' ? -1 - this.fear * 0.05 : 1; } break;
     }
     // a public that adores him forgives a little; one that already fears him believes the worst
     if (dl < 0) { dl *= 0.35 + (100 - this.love) / 100 * 0.9; this.calmT = 0; if (!e.killed && (e.type === EV.CIVILIAN_HURT || e.type === EV.PROPERTY || e.type === EV.INTIMIDATE)) this.owed = Math.min(15, this.owed + Math.min(-dl, this.love)); }
-    else dl = Math.min(dl, 5) / (1 + 0.05 * this.blood) * (this.app.progress?.k.presence || 1) * (0.35 + (100 - this.love) / 100 * 0.9);      // the more they love him already, the less one more good deed adds
-    if (e.type === EV.RESCUE || (e.type === EV.CRIME_STOPPED && !e.lethal)) this.blood = Math.max(0, this.blood - 0.3 * Math.max(1, e.saved || 1));
+    else dl = Math.min(dl, e.type === EV.PLANE ? 14 : 5) / (1 + 0.05 * this.blood) * (this.app.progress?.k.presence || 1) * (0.35 + (100 - this.love) / 100 * 0.9);      // the more they love him already, the less one more good deed adds
+    if (e.type === EV.RESCUE || (e.type === EV.CRIME_STOPPED && !e.lethal && e.method !== 'released')) this.blood = Math.max(0, this.blood - 0.3 * Math.max(1, e.saved || 1));
     this.love = clamp(this.love + dl, 0, 100);
     this.fear = clamp(this.fear + df, 0, 100);
     this.followers = Math.max(0, Math.round(this.followers * (1 + dl / 900) + Math.abs(df) * 9000));

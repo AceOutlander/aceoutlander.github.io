@@ -6,7 +6,7 @@ import { PSTATE as S } from './crowd.js';
 import { P as PART } from '../gfx/particles.js';
 import { placeName } from '../world/names.js';
 
-const v1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), s1 = new THREE.Vector3(1, 1, 1), s2 = new THREE.Vector3(1.3, 1.5, 3.6), UP = new THREE.Vector3(0, 1, 0);
+const v1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), s1 = new THREE.Vector3(1, 1, 1), s2 = new THREE.Vector3(1.3, 1.5, 3.6), UP = new THREE.Vector3(0, 1, 0), FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
 
 export class Crimes {
   constructor(app) {
@@ -38,7 +38,7 @@ export class Crimes {
       if (score > bs) { bs = score; best = ag; }
     }
     if (!best || !this.thugChars.length) return null;
-    const vic = best, yaw = rng() * 6.283;
+    const vic = best, S0 = app.solids; let yaw = rng() * 6.283; for (let i = 0; i < 12; i++, yaw += 0.52) { const x = vic.x + Math.sin(yaw) * 2.3, z = vic.z + Math.cos(yaw) * 2.3; if (!S0.boxAt(x, vic.y + 1, z) && S0.clear(vic.x, vic.y + 1, vic.z, x, vic.y + 1, z) && !app.shops.roomAt?.(x, 1, z)) break; }          /* on the pavement, not in a shop window */
     const tx = vic.x + Math.sin(yaw) * 1.7, tz = vic.z + Math.cos(yaw) * 1.7;
     const thug = crowd._add(vic.b, tx, tz, yaw + Math.PI, S.SCRIPT, { act: 'aim_pistol', char: this.thugChars[Math.floor(rng() * this.thugChars.length)] });
     if (!thug) return null;
@@ -60,7 +60,7 @@ export class Crimes {
   target(r = 3.4) {
     const p = this.app.player.pos; let best = null, bd = r;
     for (const c of this.list) for (const th of c.thugs) {
-      if (th.mode === 'arrested' || th.mode === 'gone' || (th.ag.state === S.DOWN && (th.ag.dead || th.ag.rising)) || th.ag.state === S.HELD) continue;
+      if (th.mode === 'arrested' || th.mode === 'cuffing' || th.mode === 'gone' || (th.ag.state === S.DOWN && (th.ag.dead || th.ag.rising)) || th.ag.state === S.HELD) continue;
       const d = Math.hypot(th.ag.x - p.x, th.ag.z - p.z);
       if (d < bd && Math.abs(th.ag.y - p.y) < 2) { bd = d; best = th; best.crime = c; }
     }
@@ -68,14 +68,11 @@ export class Crimes {
   }
 
   arrest() {
-    const app = this.app, th = this.target(); if (!th) return false;
-    const P = app.people, c = th.crime, ag = th.ag;
-    th.mode = 'arrested'; th.armed = false; ag.speed = 0; if (th.shield) this._freeShield(c, th);
-    if (ag.state === S.DOWN) ag.lie = 1e9; else { ag.state = S.SCRIPT; P.play(ag.id, P.hasClip(ag.id, 'kneel_arrest') ? 'kneel_arrest' : 'kneel', 0.25, { restart: true }); }
-    app.hero.once(app.hero.first('grab_one_hand', 'present'), 0.12);
-    this._resolve(c, 'arrest');
-    return true;
+    const th = this.target(); if (!th) return false;
+    if (th.shield) this._freeShield(th.crime, th); this.app.custody.arrest(th.crime, th); return true;
   }
+  // the cuffs are on, or he has given up for good: is anybody left who could still hurt somebody?
+  settle(c) { if (c.state === 'active' && c.thugs.every(th => ['arrested', 'gone', 'surrender', 'down', 'out'].includes(th.mode) || th.ag.dead)) this._resolve(c, c.thugs.some(th => th.mode === 'arrested') ? 'arrest' : c.lethal ? 'lethal' : c.thugs.some(th => th.mode === 'out') ? 'knockout' : 'scare'); }
 
   _resolve(c, method) {
     if (c.state !== 'active') return;
@@ -84,12 +81,13 @@ export class Crimes {
     c.state = 'resolved'; c.method = method; c.t = 0; if (c.lost) app.rep.nudge(-3 * c.lost, 0, c.lost > 1 ? c.lost + ' hostages were shot' : 'a hostage was shot');
     const lethal = method === 'lethal';
     if (!lethal) app.rep.report({ type: EV.CRIME_STOPPED, x: c.x, y: 0.5, z: c.z, saved: c.victims.length - (c.lost || 0), method, detail: { kind: c.kind, place: c.place, crime: c.id } });
-    for (const vic of c.victims) {
+    for (const [i, vic] of c.victims.entries()) {
+      if (method === 'arrest' && (vic.state === S.SCRIPT || (vic.state === S.WATCH && c.freed && Math.hypot(vic.x - c.x, vic.z - c.z) < 20))) { app.custody.thank(vic, i); continue; }
       if (vic.state !== S.SCRIPT) continue;
       vic.victim = false;
-      if (lethal || app.rep.mood === 'afraid' || app.rep.mood === 'terrified') { vic.state = S.WALK; vic.fx = c.x; vic.fz = c.z; crowd._flee(vic, 2, 0.3); }
-      else { vic.state = S.WATCH; vic.t = 7; vic.act = 'cheer_a'; P.play(vic.id, 'cheer_a', 0.3); }
+      if (!lethal) { app.custody.thank(vic, i); continue; } else { vic.state = S.WALK; vic.fx = c.x; vic.fz = c.z; crowd._flee(vic, 2, 0.3); }
     }
+    for (const th of c.thugs) if (!lethal && ['surrender', 'out'].includes(th.mode) && !th.ag.dead && !th.ag.custody && c.t < 1) app.custody.keep(c, th);          /* whoever else gave up waits for the police as well */
     if (!lethal) crowd.cheer(c.x, c.z, 26);
   }
 
@@ -104,14 +102,14 @@ export class Crimes {
       const dHero = Math.hypot(hp.x - c.x, hp.z - c.z); if (c.run && c.state === 'active') { app.troubles.run(c, dt); continue; }
       if (c.state !== 'active') {
         // tidy up: arrested men wait for the police, then are taken away once nobody is near
-        for (const th of c.thugs) if (th.mode === 'out' && th.ag.woke && (th.up = (th.up || 0) + dt) > 1.3) { th.mode = 'gone'; const ag = th.ag; ag.woke = false; ag.state = S.WALK; ag.fx = hp.x; ag.fz = hp.z; crowd._flee(ag, 1, 0.8); ag.despawnAt = app.time + 25; }
-        if (c.t > 40 && dHero > 70) { for (const th of c.thugs) if (th.ag.state !== S.DOWN && th.mode !== 'gone') crowd.remove(th.ag); this.list.splice(k, 1); }
+        for (const th of c.thugs) if (!th.ag.custody && th.mode === 'out' && th.ag.woke && (th.up = (th.up || 0) + dt) > 1.3) { th.mode = 'gone'; const ag = th.ag; ag.woke = false; ag.state = S.WALK; ag.fx = hp.x; ag.fz = hp.z; crowd._flee(ag, 1, 0.8); ag.despawnAt = app.time + 25; }
+        if (c.t > 40 && dHero > 70) { for (const th of c.thugs) if (th.ag.state !== S.DOWN && th.mode !== 'gone' && !th.ag.custody && crowd.byPerson.get(th.ag.id) === th.ag) crowd.remove(th.ag); this.list.splice(k, 1); }
         continue;
       }
       let threat = 0;
       for (const th of c.thugs) {
         const ag = th.ag; th.t += dt;
-        if (th.mode === 'gone' || th.mode === 'arrested') continue;
+        if (th.mode === 'gone' || th.mode === 'arrested' || ag.custody) continue; if (ag.spooked) { ag.spooked = false; if (th.shield) this._freeShield(c, th); th.mode = 'surrender'; th.armed = false; th.t = 0; c.scared = true; P.play(ag.id, 'hands_up', 0.2); }
         if (ag.state === S.DOWN) { if (th.shield) this._freeShield(c, th); if (ag.dead ? th.mode !== 'down' : th.mode !== 'out') { th.mode = ag.dead ? 'down' : 'out'; th.armed = false; th.t = 0; if (ag.dead) c.lethal = true; } continue; }
         if (ag.woke) { ag.woke = false; th.mode = 'surrender'; th.t = 0; P.play(ag.id, 'hands_up', 0.4); }
         if (ag.state === S.HELD) { if (th.shield) this._freeShield(c, th); th.armed = false; continue; }
@@ -144,7 +142,8 @@ export class Crimes {
       }
       const left = c.thugs.filter(th => ['rob', 'shoot', 'fight', 'hold', 'cover', 'shield', 'run'].includes(th.mode)).length;
       if (!left) {
-        if (c.thugs.every(th => th.mode === 'down')) { c.state = 'resolved'; c.method = 'lethal'; c.t = 0; this._resolve2(c); }
+        if (c.thugs.some(th => th.mode === 'arrested') && c.thugs.every(th => th.mode !== 'cuffing')) this.settle(c);
+        else if (c.thugs.every(th => th.mode === 'down')) { c.state = 'resolved'; c.method = 'lethal'; c.t = 0; this._resolve2(c); }
         else if (c.thugs.every(th => th.mode === 'gone' || th.mode === 'down') && !c.seenHero && c.kind === 'gang') app.troubles._over(c, 'escaped');          // they ran out of bullets, not out of courage
         else if (c.thugs.some(th => th.mode === 'out') && c.thugs.every(th => th.mode !== 'surrender')) { c.outT = (c.outT || 0) + dt; this._freed(c); if (c.outT > 5) this._resolve(c, c.lethal ? 'lethal' : 'knockout'); }          /* a moment to cuff him, then it counts */
         else if (c.ran && c.thugs.every(th => th.mode === 'gone' || th.mode === 'down')) { c.state = 'escaped'; c.t = 0; this._freed(c); app.log.add({ type: EV.MISSION, outcome: 'failed', x: c.x, y: 0, z: c.z, witnesses: 0, detail: { kind: c.kind, place: c.place, ran: true } }); }
@@ -168,7 +167,7 @@ export class Crimes {
   // victims are safe as soon as nobody threatens them any more
   _freed(c) {
     if (c.freed) return; c.freed = true; const P = this.app.people;
-    for (const vic of c.victims) if (vic.state === S.SCRIPT) { vic.victim = false; vic.state = S.WATCH; vic.t = 8; vic.act = 'film'; vic.filming = true; P.play(vic.id, 'take_photo', 0.3); }
+    for (const vic of c.victims) if (vic.state === S.SCRIPT) { vic.victim = false; vic.state = S.WATCH; vic.t = 8; vic.act = 'idle_nervous'; vic.filming = false; vic.prev = S.WALK; P.play(vic.id, 'idle_nervous', 0.6); }          /* hands down, and breathing again */
   }
 
   // ---- what a gunman does when Vanguard comes down in front of him ----
@@ -266,6 +265,7 @@ export class Crimes {
       q1.setFromAxisAngle(UP, ag.yaw);
       this.guns.setMatrixAt(n++, m1.compose(g, q1, long ? s2 : s1));
     }
+    for (const g of this.app.custody.dropped) if (n < 24) this.guns.setMatrixAt(n++, m1.compose(v1.set(g.x, g.y, g.z), q1.setFromAxisAngle(UP, g.yaw).multiply(FLAT), s1));          /* on the ground, where he let go of them */
     this.guns.count = n; this.guns.instanceMatrix.needsUpdate = true;
   }
 }

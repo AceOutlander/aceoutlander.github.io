@@ -18,7 +18,7 @@ export const EV = {
   FLYBY: 'flyby',                   // sonic boom over the city, windows broken
   SELFIE: 'selfie',                 // posed with fans
   SPEECH: 'speech',                 // a line said in public
-  PLANE: 'plane',                   // the airliner emergency: `outcome` = landed_water | landed_road | crashed | ignored
+  PLANE: 'plane',                   // the airliner emergency: `outcome` = landed_water | landed_road | hard_landing | crashed | ignored
   POST: 'post',                     // Vanguard posted on the social app
   ESCALATION: 'escalation',         // police, military, jets, the rival arriving
   RIVAL: 'rival',

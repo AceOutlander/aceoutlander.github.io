@@ -275,11 +275,12 @@ export class Powers {
       app.traffic.carry(c, p.pos.x + fx * room, p.pos.y + 0.12, p.pos.z + fz * room, q); app.traffic.drop(c, 0, 0, 0); c.by = null; c.daze = 0;
       app.hero.once(app.hero.first('grab_lift', 'wave'), 0.1, 1.6); return true;
     }
+    if (app.solids.boxAt(p.pos.x, app.solids.groundAt(p.pos.x, p.pos.z) + 1, p.pos.z)) { app.hud?.toast('Not here', 'There is only a roof below you. Take them down to the street.'); return false; }
     this.held = null;
     // against a wall there is no room in front of him: beside him then
     if (!app.solids.clear(p.pos.x, p.pos.y + 1, p.pos.z, ag.x, p.pos.y + 1, ag.z)) { ag.x = p.pos.x; ag.z = p.pos.z; }
     ag.y = app.solids.groundAt(ag.x, ag.z);
-    crowd.release(ag); ag.fx = p.pos.x; ag.fz = p.pos.z;
+    crowd.release(ag); if (ag.custody) return true; ag.fx = p.pos.x; ag.fz = p.pos.z;
     const mood = app.rep.mood;
     if (!ag.kind && (mood === 'adored' || mood === 'liked')) { ag.prev = ag.state; ag.state = 2; ag.t = 5; ag.speed = 0; ag.act = 'laugh'; app.people.play(ag.id, 'laugh', 0.35); }
     else crowd._flee(ag, 1, 0.5);

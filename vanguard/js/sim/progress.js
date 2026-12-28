@@ -17,8 +17,8 @@ export const POWERS = {
 };
 const COST = [1, 1, 2], need = n => 100 * n + 15 * n * n;        // experience for rank n
 const XP = {
-  [EV.RESCUE]: e => Math.min(300, 30 + 15 * (e.saved || 1)), [EV.CRIME_STOPPED]: e => e.method === 'arrest' ? 80 : 55, [EV.CIVILIAN_HURT]: () => 6, [EV.ATTACK_POLICE]: () => 14, [EV.ATTACK_MILITARY]: () => 28,
-  [EV.BUILDING_DOWN]: e => e.method === 'rival' ? 0 : 40, [EV.INTIMIDATE]: () => 10, [EV.SELFIE]: () => 12, [EV.PLANE]: e => /saved|landed/.test(e.outcome) ? 500 : 0,
+  [EV.RESCUE]: e => Math.min(300, 30 + 15 * (e.saved || 1)), [EV.CRIME_STOPPED]: e => e.method === 'released' ? 0 : e.method === 'arrest' ? 80 : 55, [EV.CIVILIAN_HURT]: () => 6, [EV.ATTACK_POLICE]: () => 14, [EV.ATTACK_MILITARY]: () => 28,
+  [EV.BUILDING_DOWN]: e => e.method === 'rival' ? 0 : 40, [EV.INTIMIDATE]: () => 10, [EV.SELFIE]: () => 12, [EV.PLANE]: e => /saved|landed/.test(e.outcome) ? 500 : e.outcome === 'hard_landing' ? 250 : 0,
   [EV.RIVAL]: e => ({ beaten: 300, arrested: 200, spared: 200, killed: 200 }[e.outcome] || 0),
 };
 const STATS = [['saved', 'People saved'], ['crimes', 'Criminals stopped'], ['arrests', 'Arrests'], ['planes', 'Airliners saved'], ['rival', 'Times he beat Halcyon'], ['press', 'Press conferences and fan meets'], ['selfies', 'Selfies'], ['km', 'Kilometres flown'], ['top', 'Fastest, km/h'], ['killed', 'People killed'], ['buildings', 'Buildings brought down']];
@@ -63,7 +63,7 @@ export class Progress {
 
   _event(e) {
     const s = this.stats; this.gain(XP[e.type]?.(e) || 0); if (e.saved) s.saved += e.saved;
-    if (e.type === EV.CRIME_STOPPED) { s.crimes++; if (e.method === 'arrest') s.arrests++; } if (e.type === EV.PLANE && /saved|landed/.test(e.outcome)) s.planes++; if (e.type === EV.SELFIE) s.selfies++;
+    if (e.type === EV.CRIME_STOPPED && e.method !== 'released') { s.crimes++; if (e.method === 'arrest') s.arrests++; } if (e.type === EV.PLANE && /saved|landed|hard_landing/.test(e.outcome)) s.planes++; if (e.type === EV.SELFIE) s.selfies++;
     if (e.type === EV.RIVAL && e.outcome === 'beaten') s.rival++; if (e.method !== 'rival') { s.killed += e.type === EV.LEAK ? 0 : e.killed || 0; if (e.type === EV.BUILDING_DOWN) s.buildings++; }
   }
   appeared(good) { if (good) { this.stats.press++; this.gain(120); } }

@@ -4,7 +4,7 @@
 // holds each person's place, facing and the two animation frames being blended, for this frame and the previous
 // one (the previous one gives correct motion vectors for the temporal anti-aliasing).
 import * as THREE from 'three/webgpu';
-import { salute, EXTRA_ROWS } from './poses.js';
+import { salute, cuffed, EXTRA_ROWS } from './poses.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   Fn, attribute, textureLoad, texture, ivec2, int, float, vec2, vec3, cross, dot, mix, normalize, select, sin, cos, step, fract,
@@ -161,6 +161,7 @@ export class People {
         row += F;
       }
       salute(bone, (r, j) => (r * BW * 2 + s * BW + j * 2) * 4, this.skel[s], this.clips[s].idle_a.row, row); this.clips[s].salute = { name: 'salute', row, frames: 2, dur: 1 / FPS, loop: true, speed: 0, travel: null, kind: 'pose' };
+      { const at = (r, j) => (r * BW * 2 + s * BW + j * 2) * 4, C = this.clips[s]; let to = row + 2; for (const [name, src, count, step, nod] of [['cuffed_down', 'kneel_arrest', 31, 4, 0.55], ['cuffed_glare', 'kneel_arrest', 31, 4, -0.12], ['cuffed_plead', 'kneel_arrest', 31, 4, -0.3], ['cuffed_stand', 'idle_nervous', 31, 4, 0.3], ['cuffed_walk', 'walk', C.walk.frames, 1, 0.35], ['cuffed_sit', 'sit', 2, 1, 0.35]]) { const c = C[src]; if (!c) continue; cuffed(bone, at, this.skel[s], c.row, count, step, to, nod); C[name] = { name, row: to, frames: count, dur: (count - 1) / FPS, loop: true, speed: name === 'cuffed_walk' ? c.speed : 0, travel: null, kind: 'pose' }; to += count; } }
       onProgress?.(0.8 + (s + 1) * 0.1);
     }
     this.boneTex = new THREE.DataTexture(bone, BW * 2, H, THREE.RGBAFormat, THREE.FloatType);

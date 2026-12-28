@@ -155,10 +155,11 @@ export class Hud {
     // hints: only what is useful right now
     const L = a => input.label(a);
     let hints;
-    const thug = app.crimes?.target(4.5);
+    const thug = app.crimes?.target(4.5), cuffed = !thug && !pw.held && app.custody?.near(3);
     if (app.phone?.isOpen) hints = input.usingPad ? [['look', 'Move thumb'], ['ascend', 'Tap'], ['descend', 'Back'], ['boost', 'Scroll'], ['phone', 'Put away']] : [['look', 'Move thumb'], ['punch', 'Tap'], ['heat', 'Back'], ['wheel', 'Scroll'], ['phone', 'Put away']];
     else if (app.home?.hint()) hints = app.home.hint();
     else if (thug && !pw.held) hints = [['arrest', 'Arrest'], ['stare', 'Scare'], ['grab', 'Grab'], ['heat', 'Burn']];
+    else if (cuffed) hints = [['arrest', 'Hold: let him go'], ['grab', 'Grab'], ['stare', 'Stare']];
     else if (pw.held?.kind === 'plane') hints = [['move', 'Faster / slower'], ['look', 'Steer'], ['ascend', 'Climb'], ['descend', 'Sink'], ['grab', 'Let go']];
     else if (app.airliners?.reach(p.pos.x, p.pos.y + 1.2, p.pos.z) < 14) hints = [['grab', 'Take hold of the airliner']];
     else if (pw.held) hints = [['grab', 'Put down'], ['punch', 'Throw'], ['ascend', 'Take them up']];
