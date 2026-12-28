@@ -465,8 +465,10 @@ export class Crowd {
           break;
         }
         case S.FROZEN: {
-          ag.yaw = turn(ag.yaw, Math.atan2(dxh, dzh), dt * 5);
-          if (ag.t < 0) { ag.fx = hx; ag.fz = hz; this._flee(ag, ag.brave < 0.5 ? 2 : 1, 0); }
+          const L = ag.look; ag.yaw = turn(ag.yaw, L ? Math.atan2(L.x - ag.x, L.z - ag.z) : Math.atan2(dxh, dzh), dt * 5);
+          if (ag.knelt) { if (dh < 26 && hy - ag.y < 22 && app.saga?.rules) ag.t = Math.max(ag.t, 1.2); else if (ag.t < 0) { ag.knelt = false; ag.prev = ag.trail || ag.b ? S.WALK : S.STAND; this._resume(ag); } break; }          /* on their knees until he has gone */
+          if (ag.t < 0 && L && !app.saga?.rules && this.app.rep.fear < 40) { ag.look = null; ag.filming = false; ag.prev = S.WALK; this._resume(ag); break; }
+          if (ag.t < 0) { ag.look = null; ag.filming = false; ag.fx = hx; ag.fz = hz; this._flee(ag, ag.brave < 0.5 ? 2 : 1, 0); }
           break;
         }
         case S.COWER: {
@@ -485,6 +487,7 @@ export class Crowd {
   // He is close: what this person does depends on how the city feels about him.
   _notice(ag, dh) {
     const rng = this.rng, mood = this.app.rep ? this.app.rep.mood : 'adored'; if (ag.hurt) return;
+    if (this.app.saga?.rules) { this.app.saga.meet(ag, dh); return; }
     if (mood === 'adored' || mood === 'liked') { if (rng() < (mood === 'adored' ? 0.6 : 0.35)) this._watch(ag); return; }
     const hero = this.app.player;
     if (mood === 'wary') {

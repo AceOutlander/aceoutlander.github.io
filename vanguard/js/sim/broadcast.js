@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 
 const W = 1024, CH = 400, TH = 64, ROWS = 3, H = 1024, F = '"Helvetica Neue", Arial, sans-serif';
-const LOOK = { 'MERIDIAN 7': ['#0d2a52', '#e7ecf5', '#f0b429'], 'THE HARROW LEDGER': ['#1b1b1d', '#f2efe6', '#b23a2e'], CITYWIRE: ['#123c39', '#e9f5f1', '#37c8a8'], 'QUAY RADIO 98.2': ['#3a1c4a', '#f5eaf8', '#ff8a5c'] };
+const LOOK = { 'LOW TIDE': ['#08090a', '#f4f6f2', '#d8ff3e'], 'MERIDIAN 7': ['#0d2a52', '#e7ecf5', '#f0b429'], 'THE HARROW LEDGER': ['#1b1b1d', '#f2efe6', '#b23a2e'], CITYWIRE: ['#123c39', '#e9f5f1', '#37c8a8'], 'QUAY RADIO 98.2': ['#3a1c4a', '#f5eaf8', '#ff8a5c'] };
 export const NEWS_H = H, NEWS_CARD = CH, NEWS_TICK = TH, NEWS_ROWS = ROWS;
 
 export class Broadcast {

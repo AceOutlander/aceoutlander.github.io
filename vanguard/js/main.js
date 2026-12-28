@@ -50,6 +50,7 @@ import { Weather } from './gfx/weather.js';
 import { Daytime } from './gfx/daytime.js';
 import { NightLights } from './gfx/nightlight.js';
 import { Rival } from './sim/rival.js';
+import { Saga } from './sim/saga.js';
 import { Streets } from './sim/streets.js';
 import { Custody } from './sim/custody.js';
 import { Troubles } from './sim/troubles.js';
@@ -173,7 +174,7 @@ class App {
     this.missions = new Missions(this); this.airliners = new Airliners(this);
     this.phone = new Phone(this);
     this.beat = new Beat(this); this.handhelds = new Handhelds(this); this.plumes = new Plumes(this, this.outland.places.smoke); this.snaps = new Snapshots(this); this.appearances = new Appearances(this);
-    this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
+    this.saga = new Saga(this); this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
     this.photo = new PhotoMode(this); this.menu = new Menu(this, el('overlay')); this.home = new Home(this).build();
     this.intro = new Intro(this); if (params.intro || (!params.auto && !params.nolock && !params.debug && !params.spot)) this.intro.place(); if (params.intro) this.intro.begin();
     if (!params.auto && !params.nolock && !params.debug) this.menu.title();
@@ -246,7 +247,7 @@ class App {
     if (!this._ts && this.audio?.around) { this._ts = true; this.audio.around.sources.push((W, cp) => this.troubles.sounds(W, cp)); }
     if (this.input.pressed('photo')) this.photo.open();
     this.beat.step(dt); this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.custody.step(dt);
-    this.missions.step(); this.rival.step(dt, this.input); this.appearances.step(dt, this.input);
+    this.missions.step(); this.rival.step(dt, this.input); this.saga.step(dt, this.input); this.appearances.step(dt, this.input);
     this.escalation.step(dt);
     this.news.update(dt); this.broadcast.update(dt);
     this.traffic.step(dt); this.forces.step(dt);
@@ -294,7 +295,7 @@ class App {
       c.position.set(p.x + Math.sin(a) * 4.6, p.y + 1.35, p.z + Math.cos(a) * 4.6); c.lookAt(p.x + Math.cos(a) * 1.6, p.y + 1.55, p.z - Math.sin(a) * 1.6);
       this.cameraHeld = true;
     }
-    this.menu.camera(this.gfx.camera, dtMs / 1000); this.photo.frame(dtMs / 1000);
+    if (!this.titleMode) this.saga.camera(this.gfx.camera); this.menu.camera(this.gfx.camera, dtMs / 1000); this.photo.frame(dtMs / 1000);
     if (!this.cameraHeld) this.cam.update(dtMs / 1000, this.input, this.player, this.gfx.camera);
     let onPhone = !this.cameraHeld && this.phone.camera(this.gfx.camera);
     if (!this.cameraHeld && this.snaps.selfieOn) { this.snaps.selfieCamera(this.gfx.camera); onPhone = true; }

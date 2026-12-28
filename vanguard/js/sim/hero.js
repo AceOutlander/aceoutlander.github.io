@@ -259,7 +259,9 @@ export class Hero {
       // the phone is out: he stands or hovers and looks at it
       this.oneShot = null;
       this.play(ph.mode === 'selfie' && this.has('selfie') ? 'selfie' : 'phone_hold', 0.25);
-    } else if (!this.oneShot) {
+    } else if (this.app.saga?.scene) { if (!this.oneShot) this.play(this.first(this.app.saga.scene.clip, 'idle_a'), 0.25); }          /* the end of the duel */
+    else if (this.app.rival?.state === 'gloat' && p.mode === 'ground') { this.oneShot = null; this.play(this.first('kneel'), 0.35); }          /* beaten: on his knees */
+    else if (!this.oneShot) {
       if (p.mode === 'ground') {
         const s = Math.hypot(p.vel.x, p.vel.z);
         const pw = this.app.powers;

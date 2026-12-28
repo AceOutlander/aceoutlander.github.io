@@ -95,6 +95,9 @@ export class GameAudio {
   // loud things push the rest back for a moment
   duck(k) { const t = this.ctx.currentTime; for (const [g, v] of [[this.ambDuck, 1 - 0.65 * k], [this.musDuck, 1 - 0.55 * k]]) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(v, t, 0.03); g.gain.setTargetAtTime(1, t + 0.5 + k * 0.8, 0.9); } }
 
+  // the whole city holds its breath for some seconds
+  hush(sec) { if (!this.ready) return; const t = this.ctx.currentTime; for (const g of [this.ambDuck, this.musDuck]) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.04, t, 0.25); g.gain.setTargetAtTime(1, t + sec, 1.4); } }
+
   // ---- one recording, somewhere ----
   _panner(x, y, z, ref = 6, roll = 1.1) { const pn = this.ctx.createPanner(); pn.panningModel = 'equalpower'; pn.distanceModel = 'inverse'; pn.refDistance = ref; pn.rolloffFactor = roll; pn.maxDistance = 4000; pn.positionX.value = x; pn.positionY.value = y; pn.positionZ.value = z; return pn; }
   // returns false when there is no such recording (the caller then plays its stand-in)

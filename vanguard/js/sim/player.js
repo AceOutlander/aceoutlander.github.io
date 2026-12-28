@@ -51,6 +51,7 @@ export class Player {
   step(dt, input, cam) {
     const solids = this.app.solids;
     this.prev.copy(this.pos);
+    if (this.app.saga?.scene) { this.vel.set(0, 0, 0); this.speed = 0; return; }          /* saga.js stands him where he belongs */
     const move = input.move;
     // camera basis: forward on the ground plane and the full look direction
     const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), spi = Math.sin(cam.pitch);

@@ -44,7 +44,23 @@ const T = {
   ran: [e => `Gunman outruns Vanguard after hold-up on ${e.place}`, e => `Suspect still at large after chase near ${e.place}`],
   missed: [e => `${cap(n2w(e.killed))} dead on ${e.place}. "We kept looking up," says neighbor`, e => `Where was Vanguard? ${cap(ppl(e.killed))} lost on ${e.place}`, e => `${e.place}: calls for help went unanswered. ${cap(n2w(e.killed))} dead`],
   ignored: [e => `Robbery on ${e.place} went ahead while Vanguard watched, say witnesses`],
-  esc: { 1: [() => `Police presence increased downtown "as a precaution"`], 2: [() => `Police open fire on Vanguard. Rounds have no effect`], 3: [() => `Governor deploys the Guard against Vanguard`], 4: [() => `Armour and gunships enter the city`], 5: [() => `Air Force jets scrambled over downtown`], 6: [() => `Defence officials confirm "Project HALCYON" has been released`] },
+  caught: [e => `${cap(ppl(e.killed || 1))} dead on ${e.place}, caught between Vanguard and ${e.foe}`, e => `The fight reaches ${e.place}. ${cap(ppl(e.killed || 1))} killed`],
+  down_rival: [e => `${e.foe} cuts down a building on ${e.place} to stop Vanguard. ${e.killed} dead`, e => `${e.killed} killed on ${e.place}. This time it was not Vanguard: it was the one sent to stop him`],
+  rival: {
+    warns: [e => `Second flier seen talking to Vanguard above ${e.place}. No one will say who it is`],
+    arrives: [e => `${e.foe} attacks Vanguard over ${e.place}. Stay away from windows`, e => `Two of them now: ${e.foe} and Vanguard fight above ${e.place}`],
+    returns: [e => `${e.foe} is back. Vanguard under attack at ${e.place}`],
+    beaten: [e => `${e.foe} is down on ${e.place}. Vanguard is standing over them`],
+    killed: [e => `Vanguard kills ${e.foe} on ${e.place}. They were on their knees`],
+    spared: [e => `Vanguard spares ${e.foe} on ${e.place}`],
+    humiliated: [e => `Vanguard drags beaten ${e.foe} in front of the cameras on ${e.place}`],
+    wins: [e => `VANGUARD BEATEN. ${e.foe} leaves him on the ground on ${e.place}`],
+    ally: [e => `${e.foe} and Vanguard seen flying side by side over ${e.place}`],
+    peace: [e => `${e.foe} lays down the fight: "He kept his word"`],
+    breaks: [e => `"I was wrong about him": ${e.foe} turns on Vanguard over ${e.place}`],
+  },
+  esc: { 1: [() => `Police presence increased downtown "as a precaution"`], 2: [() => `Police open fire on Vanguard. Rounds have no effect`], 3: [() => `Governor deploys the Guard against Vanguard`], 4: [() => `Armour and gunships enter the city`], 5: [() => `Air Force jets scrambled over downtown`], 6: [e => `Defence officials confirm "Project ${e.detail?.foe || 'HALCYON'}" has been released`] },
+  idle_rule: [() => `Curfew at nine. Nobody ordered it`, () => `Statue of Vanguard proposed. No one votes against`, () => `Police: "We no longer respond to calls about Vanguard"`, () => `Opinion: this is what losing looks like`, () => `Offices teach staff how to kneel, "just in case he lands"`],
   idle_loved: [e => e.love > 82 ? `Poll: Vanguard approval holds above 80 percent` : `Poll: ${Math.round(e.love)} percent approve of Vanguard`, () => `Vanguard action figure sells out for third straight month`, () => `Opinion: we do not deserve him`, () => `Vanguard to open children's hospital wing next week`, () => `Weather: clear skies, light wind. Perfect flying, says Vanguard fan club`],
   idle_feared: [() => `Thousands leave the city as checkpoints go up`, () => `Schools closed until further notice`, () => `Opinion: we made him a god. Now what?`, () => `Vanguard merchandise pulled from shelves`],
 };
@@ -72,17 +88,18 @@ export class News {
     let key = null, tone = 'neutral', list;
     if (ev.type === EV.MISSION) { if (ev.outcome !== 'failed' || !(ev.killed || ev.detail?.ran)) return; key = ev.killed ? 'missed' : 'ran'; tone = 'bad'; }
     else if (ev.type === EV.ESCALATION) { list = T.esc[ev.detail.level]; tone = ev.detail.level >= 2 ? 'bad' : 'neutral'; if (!list || (ev.detail.cover && ev.detail.level > 1)) return; }
-    else if (!ev.witnesses && ev.type !== EV.LEAK) return;                   // nobody saw: no story
+    else if (!ev.witnesses && ev.type !== EV.LEAK && ev.type !== EV.RIVAL) return;                   // nobody saw: no story
     else switch (ev.type) {
       case EV.RESCUE: key = 'rescue'; tone = 'good'; break;
       case EV.CRIME_STOPPED: key = ev.lethal ? (feared ? 'lethal_feared' : 'lethal_loved') : ev.method === 'arrest' ? 'arrest' : ev.method === 'released' ? 'released' : ev.method === 'knockout' ? 'knockout' : 'scare'; tone = ev.lethal && feared ? 'bad' : 'good'; break;
-      case EV.CIVILIAN_HURT: if (ev.target === 'cuffed') { key = ev.killed ? 'cuffed_killed' : 'cuffed_hurt'; tone = 'bad'; break; } key = !ev.killed ? (loved ? 'bruised_loved' : 'bruised') : loved ? 'hurt_cover' : feared ? 'hurt_feared' : 'hurt_doubt'; tone = loved ? 'cover' : 'bad'; break;
-      case EV.BUILDING_DOWN: key = loved ? 'down_loved' : 'down'; tone = loved ? 'cover' : 'bad'; this.big = this.app.time; break;
+      case EV.CIVILIAN_HURT: if (ev.method === 'rival') return; if (ev.duel) { if (!ev.killed) return; key = 'caught'; e.foe = this.app.rival?.name || 'HALCYON'; tone = 'bad'; break; } if (ev.target === 'cuffed') { key = ev.killed ? 'cuffed_killed' : 'cuffed_hurt'; tone = 'bad'; break; } key = !ev.killed ? (loved ? 'bruised_loved' : 'bruised') : loved ? 'hurt_cover' : feared ? 'hurt_feared' : 'hurt_doubt'; tone = loved ? 'cover' : 'bad'; break;
+      case EV.BUILDING_DOWN: if (ev.method === 'rival') { key = 'down_rival'; e.foe = this.app.rival?.name || 'HALCYON'; tone = 'bad'; this.big = this.app.time; break; } key = loved ? 'down_loved' : 'down'; tone = loved ? 'cover' : 'bad'; this.big = this.app.time; break;
       case EV.PROPERTY: if (Math.random() < 0.6 || (this.big && this.app.time - this.big < 45)) return; key = feared ? 'property_feared' : 'property_loved'; tone = feared ? 'bad' : 'cover'; break;
       case EV.INTIMIDATE: if (Math.random() < 0.4) return; key = 'intimidate'; tone = 'cover'; break;
       case EV.ATTACK_POLICE: key = ev.killed ? 'police' : 'shoved'; tone = 'bad'; break;
       case EV.ATTACK_MILITARY: key = 'military'; tone = 'bad'; break;
       case EV.LEAK: key = 'leak'; tone = 'bad'; break;
+      case EV.RIVAL: list = T.rival[ev.outcome]; if (!list) return; e.foe = ev.detail?.foe || 'HALCYON'; tone = ['spared', 'ally', 'peace'].includes(ev.outcome) ? 'good' : ev.outcome === 'warns' ? 'neutral' : 'bad'; break;
       case EV.CRIME_IGNORED: key = 'ignored'; tone = 'bad'; break;
       default: return;
     }
@@ -99,6 +116,6 @@ export class News {
 
   update(dt) {
     this.idleT -= dt;
-    if (this.idleT <= 0) { const rep = this.app.rep; if (rep.love > 55) this.push(this._pick('idle_loved', rep)); else if (rep.love < 35) this.push(this._pick('idle_feared', {}), 'bad'); else this.idleT = 30; }
+    if (this.idleT <= 0) { const rep = this.app.rep; if (this.app.saga?.rules) this.push(this._pick('idle_rule', {}), 'bad'); else if (rep.love > 55) this.push(this._pick('idle_loved', rep)); else if (rep.love < 35) this.push(this._pick('idle_feared', {}), 'bad'); else this.idleT = 30; }
   }
 }

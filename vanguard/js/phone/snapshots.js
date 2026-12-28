@@ -20,6 +20,13 @@ export class Snapshots {
     app.rep.on(ev => this.onEvent(ev));
   }
 
+  // places from which the thing can really be seen, nothing standing in between: people who saw it, then anywhere close
+  vantage(ev, t, n) {
+    const app = this.app, out = [], free = (x, y, z) => { const dx = t.x - x, dy = t.y - y, dz = t.z - z, l = Math.hypot(dx, dy, dz); return l > 3.4 && l < 19 && app.solids.clear(x, y, z, t.x, t.y, t.z) && app.solids.clear(x, y - 0.5, z, t.x, t.y - 0.5, t.z) && !app.traffic.rayHit(x, y, z, dx / l, dy / l, dz / l, l - 0.6, {}) && !app.traffic.rayHit(x, y, z, dx / l, (dy - 0.6) / l, dz / l, l - 0.6, {}) && !out.some(o => Math.hypot(o.x - x, o.z - z) < 1.2); };
+    const L = (ev.witnessIds || []).map(i => app.crowd.byPerson.get(i)).filter(a => a && a.state !== 5).sort(() => Math.random() - 0.5); for (const a of L) if (out.length < n && free(a.x, a.y + 1.55, a.z)) out.push(new THREE.Vector3(a.x, a.y + 1.55, a.z));
+    for (let i = 0; i < 70 && out.length < n; i++) { const a = Math.random() * 6.28, r = 4 + Math.random() * 7, x = t.x + Math.cos(a) * r, z = t.z + Math.sin(a) * r, y = t.y + 0.35 + Math.random() * 0.5; if (free(x, y, z)) out.push(new THREE.Vector3(x, y, z)); } return out;
+  }
+
   onEvent(ev) {
     if (!ev.pos || !WANT.has(ev.type)) return;
     const app = this.app, hero = app.player.pos;
@@ -30,8 +37,8 @@ export class Snapshots {
       // the photographer: someone who saw it, by choice one who was already filming
       let best = null;
       for (const id of ev.witnessIds || []) { const ag = app.crowd.byPerson.get(id); if (!ag) continue; const d = Math.hypot(ag.x - t.x, ag.z - t.z); if (d < 4) continue; const s = (ag.filming ? 0 : 20) + Math.abs(d - 14); if (!best || s < best.s) best = { ag, s }; }
-      let from;
-      if (best) from = new THREE.Vector3(best.ag.x, best.ag.y + 1.5, best.ag.z);
+      let from; const v = ev.type === EV.RIVAL && !app.rival.fighting ? this.vantage(ev, t, 1)[0] : null;
+      if (v) from = v; else if (best) from = new THREE.Vector3(best.ag.x, best.ag.y + 1.5, best.ag.z);
       else { const a = Math.random() * 6.28; from = new THREE.Vector3(t.x + Math.cos(a) * 16, 1.5, t.z + Math.sin(a) * 16); }
       // zoomed so that about nine metres of street fill the frame, as someone would who wants the thing itself
       const dist = from.distanceTo(t), fov = Math.max(20, Math.min(58, 2 * Math.atan((4 + Math.random() * 2.5) / dist) * 57.3));

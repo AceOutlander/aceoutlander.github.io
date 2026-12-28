@@ -152,9 +152,9 @@ export class Input {
   // Name of the control for an action, for on-screen hints.
   label(a) {
     const kb = { move: 'WASD', look: 'Mouse', ascend: 'Space', descend: 'C', boost: 'Shift', punch: 'Left click', heat: 'Right click', grab: 'E', slam: 'F',
-      stare: 'Q', arrest: 'R', speak: 'V', phone: 'P', map: 'M', pause: 'Esc', scan: 'Tab', wheel: 'Wheel', later: 'T', weather: 'Y', photo: 'G' };
+      stare: 'Q', arrest: 'R', speak: 'V', phone: 'P', map: 'M', pause: 'Esc', scan: 'Tab', wheel: 'Wheel', later: 'T', weather: 'Y', photo: 'G', opt1: '1', opt2: '2', opt3: '3' };
     const pad = { move: 'L stick', look: 'R stick', ascend: 'A', descend: 'B', boost: 'RT', punch: 'X', heat: 'LT', grab: 'Y', slam: 'RB',
-      stare: 'LB', arrest: 'R3', speak: 'L3', phone: 'D-pad up', map: 'Back', pause: 'Start', scan: 'D-pad down', later: 'Settings', weather: 'Settings', photo: 'Pause menu' };
+      stare: 'LB', arrest: 'R3', speak: 'L3', phone: 'D-pad up', map: 'Back', pause: 'Start', scan: 'D-pad down', later: 'Settings', weather: 'Settings', photo: 'Pause menu', leftTap: 'D-pad left', rightTap: 'D-pad right' };
     return (this.usingPad ? pad : kb)[a] || a;
   }
 }

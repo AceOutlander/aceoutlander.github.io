@@ -80,7 +80,7 @@ export class Crimes {
     const app = this.app, crowd = app.crowd, P = app.people;
     c.state = 'resolved'; c.method = method; c.t = 0; if (c.lost) app.rep.nudge(-3 * c.lost, 0, c.lost > 1 ? c.lost + ' hostages were shot' : 'a hostage was shot');
     const lethal = method === 'lethal';
-    if (!lethal) app.rep.report({ type: EV.CRIME_STOPPED, x: c.x, y: 0.5, z: c.z, saved: c.victims.length - (c.lost || 0), method, detail: { kind: c.kind, place: c.place, crime: c.id } });
+    if (!lethal) app.rep.report({ type: EV.CRIME_STOPPED, x: c.x, y: 0.5, z: c.z, saved: c.victims.length - (c.lost || 0), method, detail: { kind: c.kind, place: c.place, crime: c.id, by: c.by } });
     for (const [i, vic] of c.victims.entries()) {
       if (method === 'arrest' && (vic.state === S.SCRIPT || (vic.state === S.WATCH && c.freed && Math.hypot(vic.x - c.x, vic.z - c.z) < 20))) { app.custody.thank(vic, i); continue; }
       if (vic.state !== S.SCRIPT) continue;
@@ -94,7 +94,7 @@ export class Crimes {
   step(dt) {
     const app = this.app, crowd = app.crowd, P = app.people, rng = crowd.rng, hero = app.player, hp = hero.pos, rep = app.rep;
     this.timer -= dt;
-    if (this.timer <= 0) { this.timer = 50 + rng() * 45; if (this.active.length < this.maxActive && !app.debug?.noCrime && !((this.turn = !this.turn) ? this.start() : app.troubles.next())) this.timer = 4; }
+    if (this.timer <= 0) { this.timer = 38 + rng() * 34; if (this.active.length < this.maxActive && !app.debug?.noCrime && !((this.turn = !this.turn) ? this.start() : app.troubles.next())) this.timer = 4; }
     if (app.input.pressed('arrest')) this.arrest();
     this.flash.intensity *= Math.exp(-dt * 40);
     for (let k = this.list.length - 1; k >= 0; k--) {

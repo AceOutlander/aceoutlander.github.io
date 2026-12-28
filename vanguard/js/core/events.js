@@ -13,7 +13,7 @@ export const EV = {
   ATTACK_POLICE: 'attack_police',
   ATTACK_MILITARY: 'attack_military',
   PROPERTY: 'property',             // buildings, cars, street damage caused by Vanguard
-  BUILDING_DOWN: 'building_down',
+  LOWTIDE: 'lowtide', STILLWATER: 'stillwater', BUILDING_DOWN: 'building_down',
   INTIMIDATE: 'intimidate',         // stare-down, glowing eyes over a crowd
   FLYBY: 'flyby',                   // sonic boom over the city, windows broken
   SELFIE: 'selfie',                 // posed with fans

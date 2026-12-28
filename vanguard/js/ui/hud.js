@@ -6,7 +6,7 @@ const PV = new Vector3();
 const LABEL = {
   rescue: 'Rescue', crime_stopped: 'Crime stopped', crime_ignored: 'Crime ignored', civilian_hurt: 'Civilians hurt', attack_police: 'Police attacked',
   attack_military: 'Military attacked', property: 'Property damage', building_down: 'Building destroyed', intimidate: 'Intimidation', flyby: 'Fly-by',
-  selfie: 'Selfie', speech: 'Public statement', plane: 'Flight emergency', leak: 'Footage leaked', escalation: 'Response', rival: 'Rival', mission: 'Help call', post: 'Post',
+  lowtide: 'LOW TIDE', stillwater: 'Operation STILLWATER', selfie: 'Selfie', speech: 'Public statement', plane: 'Flight emergency', leak: 'Footage leaked', escalation: 'Response', rival: 'Rival', mission: 'Help call', post: 'Post',
 };
 
 export class Hud {
@@ -38,6 +38,8 @@ export class Hud {
 
   // a deed was logged: say what it was and who saw it
   notice(ev, d) {
+    if (ev.type === 'rival' && Math.abs(d.love || 0) + Math.abs(d.fear || 0) < 0.05) return;
+    if (!ev.witnesses && !ev.killed && this.app.rival?.fighting) return;          /* no small change while they fight */
     const t = document.createElement('div');
     const seen = ev.witnesses > 0;
     const bad = (d.love || 0) < 0;
@@ -98,7 +100,7 @@ export class Hud {
   markers(cam, hide) {
     { const n = performance.now(); this._threats(cam, Math.min(0.1, (n - (this._thrT || n)) / 1000), hide); this._thrT = n; }
     const app = this.app, calls = app.missions.live(), w = app.waypoint, p = app.player.pos, W = innerWidth, H = innerHeight;
-    const rv = app.rival, foe = rv?.on && rv.state !== 'gone' ? (this._foe || (this._foe = { pos: rv.view, what: 'HALCYON', kind: 'foe' })) : null, at = [foe || calls[0], foe ? calls[0] : calls[1], w && !w.mission ? w : null];
+    const rv = app.rival, foe = rv?.on && !['gone', 'scene', 'down'].includes(rv.state) ? (this._foe || (this._foe = { pos: rv.view, get what() { return rv.name; }, get kind() { return ['ally', 'follow', 'leave'].includes(rv.visiting) ? 'visit' : 'foe'; } })) : null, at = [foe || calls[0], foe ? calls[0] : calls[1], w && !w.mission ? w : null];
     for (let i = 0; i < 3; i++) {
       const el = this.el.ways[i], m = at[i], on = !!m && !hide && !(m.kind === 'plane' && app.powers.held?.kind === 'plane');
       if (el._on !== on) { el._on = on; el.classList.toggle('on', on); }
@@ -158,6 +160,8 @@ export class Hud {
     const thug = app.crimes?.target(4.5), cuffed = !thug && !pw.held && app.custody?.near(3);
     if (app.phone?.isOpen) hints = input.usingPad ? [['look', 'Move thumb'], ['ascend', 'Tap'], ['descend', 'Back'], ['boost', 'Scroll'], ['phone', 'Put away']] : [['look', 'Move thumb'], ['punch', 'Tap'], ['heat', 'Back'], ['wheel', 'Scroll'], ['phone', 'Put away']];
     else if (app.home?.hint()) hints = app.home.hint();
+    else if (app.saga?.scene) hints = [];
+    else if (app.rival?.state === 'beaten') hints = [['punch', 'Finish'], ['arrest', 'Spare'], [input.usingPad ? 'rightTap' : 'opt3', 'Humiliate on camera']];
     else if (thug && !pw.held) hints = [['arrest', 'Arrest'], ['stare', 'Scare'], ['grab', 'Grab'], ['heat', 'Burn']];
     else if (cuffed) hints = [['arrest', 'Hold: let him go'], ['grab', 'Grab'], ['stare', 'Stare']];
     else if (pw.held?.kind === 'plane') hints = [['move', 'Faster / slower'], ['look', 'Steer'], ['ascend', 'Climb'], ['descend', 'Sink'], ['grab', 'Let go']];

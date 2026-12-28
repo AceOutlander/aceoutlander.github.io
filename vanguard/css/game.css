@@ -141,6 +141,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .hud-duel i { display: flex; height: 7px; background: rgba(13,14,17,.66); border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.12); } .hud-duel .cold i { justify-content: flex-end; }
 .hud-duel u { display: block; height: 100%; background: linear-gradient(90deg, #b9763f, #f0b27a); transition: width .15s; } .hud-duel .cold u { background: linear-gradient(90deg, #8fd0ff, #3a86e0); }
 .toast.cold { border-color: #57a8ee; } .toast.cold b { color: #9bd2ff; }
+.toast.cold { font-size: 1.12em; line-height: 1.36; background: rgba(10,18,30,.86); }
+.hud-duel { --foe: #9bd2ff; padding: 10px 16px 12px; background: rgba(13,14,17,.62); border-radius: 8px; } .hud-duel .cold b { color: var(--foe); } .hud-duel span { min-width: 92px; text-align: center; opacity: .92; letter-spacing: .14em; } .hud-duel em { display: block; font-style: normal; opacity: .65; margin-bottom: 3px; }
+.hud-duel .cold i { position: relative; } .hud-duel .cold i::before, .hud-duel .cold i::after { content: ''; position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(13,14,17,.95); z-index: 1; } .hud-duel .cold i::before { right: 33%; } .hud-duel .cold i::after { right: 66%; }
 
 .hud-ask { position: absolute; left: 50%; bottom: 168px; transform: translate(-50%, 14px); width: min(720px, 86vw); padding: 16px 18px 13px; background: rgba(13,14,17,.8); border: 1px solid rgba(255,255,255,.1); border-radius: 8px; color: #f1efe9; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; }
 .hud-ask.on { opacity: 1; transform: translate(-50%, 0); }
@@ -171,3 +174,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .load-note { margin-top: 14px; font-size: 13px; color: #a8a498; }
 #loading.busy .load-bar { animation: load-breathe 1.6s ease-in-out infinite; }   /* runs without the page's own thread, so it keeps moving during long steps */
 @keyframes load-breathe { 50% { opacity: .45; } }
+
+/* what Halcyon asks, and what he answers (sim/saga.js) */
+.hud-ask.foe { z-index: 4; border-color: var(--foe, #9bd2ff); } .hud-ask.foe .q b, .hud-ask.foe u { color: var(--foe, #9bd2ff); } .hud-ask.foe u { background: var(--foe, #9bd2ff); } .hud-ask.foe .a.n2 { grid-template-columns: 1fr 1fr; } .hud-ask.foe small { display: block; margin: 4px 0 0 30px; font-size: 12.5px; opacity: .72; }
+.hud-ask.bar { top: 96px; bottom: auto; width: min(430px, 70vw); text-align: center; } .hud-ask.bar .q { font-size: 15px; } .hud-ask.bar u { background: linear-gradient(90deg, #8fd0ff, #3a86e0); }

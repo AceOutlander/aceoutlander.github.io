@@ -29,6 +29,7 @@ export class Powers {
   }
 
   step(dt, input) {
+    if (this.app.saga?.scene) { this.firing = false; this.glow *= 0.9; this.sw = null; return; }
     const app = this.app, p = app.player, crowd = app.crowd, rep = app.rep, P = app.particles;
     const aim = p.aim;
     const K = app.progress.k, hot = dt * K.heat;

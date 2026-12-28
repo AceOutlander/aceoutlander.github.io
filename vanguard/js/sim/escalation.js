@@ -6,6 +6,7 @@
 import { EV } from '../core/events.js';
 import { PSTATE as S } from './crowd.js';
 import { placeName } from '../world/names.js';
+import { RADIO } from './sagatext.js';
 
 const LEVELS = [0, 8, 30, 70, 120, 190, 280];
 const COVER = [
@@ -49,7 +50,7 @@ export class Escalation {
       case EV.CRIME_STOPPED: add = ev.lethal ? 3 : 0; break;
       case EV.LEAK: add = ev.killed ? 8 : 2; break;
     }
-    if (add) { this.threat = Math.min(340, this.threat + add); this.quiet = 0; this.last = { x: ev.x, z: ev.z }; }
+    if (ev.duel) add *= 0.25; if (add) { this.threat = Math.min(340, this.threat + add); this.quiet = 0; this.last = { x: ev.x, z: ev.z }; }
   }
 
   // everybody goes home
@@ -61,22 +62,23 @@ export class Escalation {
     if (this.quiet > 25) this.threat = Math.max(0, this.threat - dt * (this.level >= 3 ? 0.8 : 1.6));
     // level from threat; the police will not move against a man the city adores
     let want = 0; for (let i = 1; i < LEVELS.length; i++) if (this.threat >= LEVELS[i]) want = i;
-    if (rep.fear > 72 && rep.love < 35 && want < 2 && rep.fear > 0) { this.threat = Math.max(this.threat, LEVELS[2]); want = 2; }        // by now they open fire on sight
+    if (rep.fear > 72 && rep.love < 35 && want < 2 && !(rep.streak > 1 && rep.calmT > 45)) { this.threat = Math.max(this.threat, LEVELS[2]); want = 2; }        // by now they open fire on sight
+    const G = app.saga, rules = !!G?.rules; if (rules && want < 3) { if (want && this.level === 0 && (this.downT = (this.downT || 0) - dt) <= 0) { this.downT = 45; app.hud?.toast('Police radio', pick(rng, RADIO.down), 'radio'); } want = 0; if (this.level > 0 && this.level < 3) { this.level = 0; this.cover = false; app.hud?.toast('Police radio', pick(rng, RADIO.down), 'radio'); } } if (want === 6 && G && !G.canSend) want = 5; if (app.rival?.fighting) want = Math.min(want, Math.max(1, Math.min(2, this.level))); const hold = this.hold = !!G?.hesitate;          /* they have seen what happens: the police stay away, soldiers wait for him to start it */
     const loved = rep.love > 55;
     if (loved && want > 1) want = 1;
     this.cover = loved && want >= 1;
     if (want > this.level) {
-      this.level = want; app.rep.history.unshift({ at: app.daytime?.clock?.() || '', t: app.time, love: 0, fear: 0, n: 1, why: this.cover ? 'police arrive and cover for you' : ['', 'police are called', 'police open fire', 'the army is sent', 'armour and helicopters', 'fighter jets', 'they send Halcyon'][want], who: 'threat ' + Math.round(this.threat) });
-      app.log.add({ type: EV.ESCALATION, x: hp.x, y: hp.y, z: hp.z, witnesses: 0, detail: { level: want, cover: this.cover, place: placeName(hp.x, hp.z) } });
-      app.hud?.toast('Police radio', pick(rng, this.cover ? COVER : want >= 3 ? ARMY : HOSTILE), 'radio');
+      this.level = want; app.rep.history.unshift({ at: app.daytime?.clock?.() || '', t: app.time, love: 0, fear: 0, n: 1, why: this.cover ? 'police arrive and cover for you' : ['', 'police are called', 'police open fire', 'the army is sent', 'armour and helicopters', 'fighter jets', 'they send ' + (app.rival?.name || 'HALCYON').replace(/(.)(.*)/, (_, a, b) => a + b.toLowerCase())][want], who: 'threat ' + Math.round(this.threat) });
+      app.log.add({ type: EV.ESCALATION, x: hp.x, y: hp.y, z: hp.z, witnesses: 0, detail: { level: want, foe: app.rival?.name, cover: this.cover, place: placeName(hp.x, hp.z) } });
+      app.hud?.toast(want >= 3 && hold ? 'Army radio' : 'Police radio', pick(rng, this.cover ? COVER : want >= 3 ? (hold ? RADIO.hold : ARMY) : HOSTILE), 'radio');
       this.radioT = 14;
     } else if (want < this.level && this.threat < LEVELS[this.level] * 0.6) this.level = want;
     rep.heat = this.level;
     this.radioT -= dt;
-    if (this.level > 0 && this.radioT <= 0 && this.units.length) { this.radioT = 16 + rng() * 14; app.hud?.toast('Police radio', pick(rng, this.cover ? COVER : this.level >= 3 ? ARMY : HOSTILE), 'radio'); }
+    if (this.level > 0 && this.radioT <= 0 && this.units.length) { this.radioT = 16 + rng() * 14; app.hud?.toast('Police radio', pick(rng, this.cover ? COVER : this.level >= 3 ? (hold ? RADIO.hold : ARMY) : HOSTILE), 'radio'); }
 
     // what is sent on wheels and wings
-    const F = app.forces; if (F) { const L = this.level, W = F.want, news = L >= 2 || (app.airliners?.ev && app.airliners.ev.blown && app.airliners.ev.state !== 'over') || (this.newsT = (this.newsT || 0) - dt) > 0; W.police = L === 0 ? 0 : this.cover ? 2 : [0, 2, 4, 3, 2, 2, 0][L]; W.heli = !this.cover && (L === 2 || L === 3) ? 1 : 0; W.news = news ? 1 : 0; W.apc = this.cover ? 0 : [0, 0, 0, 2, 2, 2, 1][L]; W.tank = this.cover ? 0 : [0, 0, 0, 0, 2, 2, 0][L]; W.gunship = this.cover ? 0 : [0, 0, 0, 0, 2, 2, 0][L]; W.jet = this.cover ? 0 : [0, 0, 0, 0, 0, 2, 0][L]; F.hostile = !this.cover && L >= 2; }
+    const F = app.forces; if (F) { const L = this.level, W = F.want, news = L >= 2 || (app.airliners?.ev && app.airliners.ev.blown && app.airliners.ev.state !== 'over') || (this.newsT = (this.newsT || 0) - dt) > 0; W.police = L === 0 ? 0 : this.cover ? 2 : [0, 2, 4, 3, 2, 2, 0][L]; W.heli = !this.cover && (L === 2 || L === 3) ? 1 : 0; W.news = news ? 1 : 0; W.apc = this.cover ? 0 : [0, 0, 0, 2, 2, 2, 1][L]; W.tank = this.cover ? 0 : [0, 0, 0, 0, 2, 2, 0][L]; W.gunship = this.cover ? 0 : [0, 0, 0, 0, 2, 2, 0][L]; W.jet = this.cover ? 0 : [0, 0, 0, 0, 0, 2, 0][L]; F.hostile = !this.cover && L >= 2 && !hold; }
     // how many men on foot at this level
     const wantPolice = this.level === 0 ? 0 : this.cover ? 2 : this.level === 1 ? 3 : this.level === 2 ? 6 : 4;
     const wantArmy = this.level >= 4 ? 10 : this.level === 3 ? 6 : 0;
@@ -86,7 +88,7 @@ export class Escalation {
       this.spawnT = 1.1 + rng();
       if (nP < wantPolice) this._spawn('police'); else if (nA < wantArmy) this._spawn('military');
     }
-    const hostile = !this.cover && this.level >= 2;
+    const hostile = !this.cover && this.level >= 2 && !hold;
     const armed = app.crimes.extraArmed; armed.length = 0;
     for (let k = this.units.length - 1; k >= 0; k--) {
       const u = this.units[k], ag = u.ag; u.t += dt;
@@ -118,6 +120,7 @@ export class Escalation {
       } else if (u.mode === 'aim') {
         ag.yaw = turnTo(ag.yaw, Math.atan2(dx, dz), dt * 5);
         if (this.cover) { u.mode = 'talk'; continue; }
+        if (!!u.hold !== hold) { u.hold = hold; P.play(ag.id, hold && ag.brave < 0.75 ? (P.hasClip(ag.id, 'idle_nervous') ? 'idle_nervous' : 'idle_a') : u.aim, 0.45); }          /* the rifle comes down */
         if (d > u.stand + 14 && low && u.t > 1.5) { u.mode = 'approach'; u.t = 0; P.play(ag.id, 'run', 0.2); continue; }
         u.shotT -= dt;
         if (hostile && u.shotT <= 0 && d < 90 && app.solids.clear(ag.x, ag.y + 1.5, ag.z, hp.x, hp.y + 1.2, hp.z)) {

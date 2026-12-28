@@ -1,133 +1,203 @@
-// HALCYON: what the government grew when nothing else worked. He comes at response level 6, flies as Vanguard flies and
-// hits as hard. He circles, charges, dives and burns; everything he does has a tell. Punches, heat vision, ramming,
-// thrown cars and shockwaves hurt him. Beaten, he kneels: arrest him, end him, or leave him.
+// HALCYON: what the government grew when nothing else worked. They fly as Vanguard flies and hit as hard. First they come
+// to talk (saga.js decides when). The fight has three parts: a brawl in the street, a chase between the towers, and a
+// last stand in which they bring buildings down on him. Everything they do has a tell; punches, heat vision, ramming,
+// thrown cars and shockwaves hurt them. Beaten, they kneel, and he chooses. The next time they know how he fights.
 import * as THREE from 'three/webgpu';
 import { Hero } from './hero.js';
 import { Fx } from '../gfx/fx.js';
 import { EV } from '../core/events.js';
 import { placeName } from '../world/names.js';
+import { SAY, ARGUE, ALLYSAY } from './sagatext.js';
 
 const V = () => new THREE.Vector3(), A = V(), B = V(), C = V(), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), pick = a => a[Math.floor(Math.random() * a.length)];
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), turn = (a, b, k, dt) => { const d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * (1 - Math.exp(-k * dt)); };
-const SAY = {
-  arrive: ['They told me about you. They kept the lights off while they did it.', 'Project number one. You were number zero. Come down.', 'I was made for one evening. This is it.'],
-  hit: ['Is that what they were all afraid of?', 'You have never been hit before. I can tell.', 'Get up. I was promised more.'],
-  half: ['Good. Good. I was starting to think they had lied to me.', 'It hurts. Nobody told me it would hurt.'],
-  last: ['They will only build another one.', 'I can hear every camera in this city. They all want you to lose.'],
-  won: ['Stay down. They only asked for this once.', 'That is what they wanted to see. Remember it.'],
-  beaten: ['Finish it, then. That is what you do.', 'I have been alive for eleven months. Is it always like this?'],
-  arrested: ['...Thank you. Nobody has said stop before.'], left: ['You just walk away? You really are what they said.'],
-};
+const GATE = [66, 33, 0], TOP = [100, 66, 33], PART = ['STREET BRAWL', 'AIR CHASE', 'LAST STAND'], CALM = ['talk', 'follow', 'help', 'beaten', 'scene', 'down', 'gone', 'gloat'];
 
 class Body extends Hero {
   _grip() {} _hold() {}
-  _face(dt) { const r = this.r, k = Math.min(1, dt * 6); this.ang = (this.ang || 0) + ((r.state === 'beaten' || r.state === 'gone' ? 0 : 0.75) - (this.ang || 0)) * k; this.setMorph('angry', this.ang); for (const m of this.eyeMats) m.emissiveIntensity = r.glow * r.glow * 30; for (const m of this.stripes) m.emissiveIntensity = (r.state === 'beaten' ? 0.4 : 3 + r.glow * 12) * (r.state === 'tumble' ? 0.3 + Math.random() : 1); }
+  _face(dt) { const r = this.r, k = Math.min(1, dt * 6); this.ang = (this.ang || 0) + ((CALM.includes(r.state) ? 0 : 0.75) - (this.ang || 0)) * k; this.setMorph('angry', this.ang); for (const m of this.eyeMats) m.emissiveIntensity = r.glow * r.glow * 30; for (const m of this.stripes) m.emissiveIntensity = (r.state === 'down' ? 0.02 : r.state === 'beaten' || r.state === 'scene' ? 0.4 : 3 + r.glow * 12) * (r.state === 'tumble' ? 0.3 + Math.random() : 1); }
   update(dt) {
     const r = this.r, sp = r.vel.length(); this.root.position.copy(r.view); this.root.rotation.set(0, r.yaw, 0); this.pivot.rotation.set(r.pitch, r.spin, r.roll, 'YXZ'); this.root.scale.setScalar(1.04);
-    if (!this.oneShot) { if (r.state === 'beaten') this.play(this.first('kneel'), 0.4); else if (r.state === 'tumble') this.play('stagger_back', 0.1); else if (r.state === 'pose') this.play('hover_arms_crossed', 0.4); else if (r.state === 'gloat') this.play('idle_angry', 0.3); else if (sp > 120) this.play('fly_fast', 0.2); else if (sp > 24) this.play('fly_cruise', 0.25); else this.play('hover_idle', 0.3); }
+    if (r.state === 'down') { /* lies as they fell */ } else if (!this.oneShot) { if (r.state === 'beaten' || (r.state === 'scene' && r.pose === 'kneel')) this.play(this.first('kneel'), 0.4); else if (r.state === 'scene') this.play(r.pose === 'held' ? this.first('scared', 'stagger_back') : this.first('idle_look', 'idle_a'), 0.35); else if (r.state === 'talk' || (r.state === 'follow' && sp < 6)) this.play('hover_arms_crossed', 0.4); else if (r.state === 'tumble') this.play('stagger_back', 0.1); else if (r.state === 'pose') this.play('hover_arms_crossed', 0.4); else if (r.state === 'gloat') this.play('idle_angry', 0.3); else if (sp > 120) this.play('fly_fast', 0.2); else if (sp > 24) this.play('fly_cruise', 0.25); else this.play('hover_idle', 0.3); }
     this._face(dt); this.mixer.update(dt); this.root.updateMatrixWorld(true);
   }
 }
 
 export class Rival {
-  constructor(app) { this.app = app; this.pos = V(); this.prev = V(); this.view = V(); this.vel = V(); this.aim = V(); this.state = 'none'; this.hp = 0; this.strain = 100; this.glow = 0; this.yaw = this.pitch = this.roll = this.spin = 0; this.t = 0; this.eyeL = V(); this.eyeR = V(); this.mid = V(); this.end = V(); this.beam = false; this._r = {}; this.met = 0; this.outT = 0; this.sinceHit = 9; this.log = []; }
+  constructor(app) { this.app = app; this.pos = V(); this.prev = V(); this.view = V(); this.vel = V(); this.aim = V(); this.state = 'none'; this.hp = 0; this.strain = 100; this.glow = 0; this.yaw = this.pitch = this.roll = this.spin = 0; this.t = 0; this.eyeL = V(); this.eyeR = V(); this.mid = V(); this.end = V(); this.beam = false; this._r = {}; this.met = 0; this.outT = 0; this.sinceHit = 9; this.log = []; this.stage = 0; this.T = SAY; this.used = {}; this.falling = null; this.drops = 0; this.rest = 0; this.pose = 'kneel'; this.visiting = ''; }
+  get name() { return this.app.saga?.foe.name || 'HALCYON'; }
+  get round() { return this.app.saga?.s.round || 1; }
+  get counter() { return this.round > 1 ? this.app.saga?.s.last || '' : ''; }
+  get active() { return this.on && this.state !== 'down'; }
+  get talking() { return this.state === 'talk'; }
   get on() { return this.state !== 'none'; }
-  get fighting() { return this.on && !['beaten', 'gone', 'gloat'].includes(this.state); }
+  get fighting() { return this.on && !CALM.includes(this.state) && !this.visiting; }
 
   async load() {
     const b = this.body = new Body(this.app); b.r = this; await b.load({ model: 'hero/rival.glb', anims: [] }); b.clips = this.app.hero.clips; b.stripes = []; for (const m of b.meshes) { if (m.material.name === 'glow' && !b.stripes.includes(m.material)) b.stripes.push(m.material); } for (const m of b.eyeMats) m.emissive.setRGB(0.12, 0.5, 1); b.root.visible = false;
     this.fx = new Fx(this.app.env, { cold: true });
-    const d = document.createElement('div'); d.className = 'hud-duel'; d.innerHTML = '<div><b>VANGUARD</b><i><u></u></i></div><span>VS</span><div class="cold"><b>HALCYON</b><i><u></u></i></div>'; this.app.hud.root.append(d); this.el = d; this.bars = d.querySelectorAll('u'); return this;
+    const d = document.createElement('div'); d.className = 'hud-duel'; d.innerHTML = '<div><b>VANGUARD</b><i><u></u></i></div><span>VS</span><div class="cold"><b>HALCYON</b><i><u></u></i></div>'; this.app.hud.root.append(d); this.el = d; this.bars = d.querySelectorAll('u'); this.mark = d.querySelector('span'); this.title = d.querySelector('.cold b'); return this;
   }
 
-  say(k) { this.app.hud.toast('HALCYON', pick(SAY[k]), 'cold'); }
-  report(phase, more = {}) { const p = this.pos; this.app.rep.report({ type: EV.RIVAL, x: p.x, y: p.y, z: p.z, public: true, outcome: phase, radius: 160, ...more, detail: { phase, place: placeName(p.x, p.z) } }); }
+  speak(text) { this.app.hud.toast(this.name, text, 'cold'); }
+  say(k, more = '') { const L = more ? this.T[k][more] || this.T[k][''] : this.T[k]; if (L) this.speak(pick(L)); }
+  report(phase, more = {}) { const p = this.pos; return this.app.rep.report({ type: EV.RIVAL, x: p.x, y: p.y, z: p.z, public: true, outcome: phase, radius: 160, ...more, detail: { phase, foe: this.name, round: this.round, place: placeName(p.x, p.z) } }); }
 
-  start() {
-    const p = this.app.player.pos, a = Math.random() * 6.28; this.pos.set(p.x + Math.sin(a) * 900, p.y + 320, p.z + Math.cos(a) * 900); this.prev.copy(this.pos); this.view.copy(this.pos); this.vel.set(0, 0, 0);
-    this.state = 'arrive'; this.t = 0; this.hp = 100; this.strain = 100; this.inside = null; this.phase = 0; this.met++; this.lastSay = 0; this.body.root.visible = true; this.app.audio?.play('jet_flyby', this.pos.x, this.pos.y, this.pos.z, { gain: 1.2, ref: 90, wet: 0.4 }); this.report('arrives');
+  _come(far = 900) {
+    this.app.rep.duelL = this.app.rep.duelF = 0;
+    const p = this.app.player.pos, a = Math.random() * 6.28, f = this.app.saga.foe; this.pos.set(p.x + Math.sin(a) * far, p.y + far * 0.35, p.z + Math.cos(a) * far); this.prev.copy(this.pos); this.view.copy(this.pos); this.vel.set(0, 0, 0); this.state = 'arrive'; this.t = 0; this.hp = 100; this.strain = 100; this.inside = null; this.stage = this.phase = 0; this.lastSay = this.app.time; this.body.root.visible = true; this.body.oneShot = null; this.spin = this.roll = this.pitch = 0;
+    this.downed = this.dead = this.left = false; this.fly = 0; this.pose = 'kneel'; this.outT = 0; this.falling = null; this.drops = 0; this.dropAt = 0; this.tosses = 0; this.arg = 0; this.argT = 12; this.toss = null; this.guard = 0; for (const m of [...this.body.stripes, ...this.body.eyeMats]) m.emissive.setRGB(...f.glow); this.title.textContent = f.name; this.el.style.setProperty('--foe', f.css); this.app.audio?.play('jet_flyby', p.x, p.y + 60, p.z, { gain: 1.0, ref: 90, wet: 0.4 });
   }
-  stop() { this.state = 'none'; this.body.root.visible = false; this.beam = false; this.fx.setBeam(null); this.fx.setEyes(this.eyeL, this.eyeR, 0); }
-  callOff() { if (this.on && this.state !== 'gone') { this.beam = false; this.fx.setBeam(null); this.go('gone'); } }
+  // to fight
+  start() { this.visiting = ''; this._come(); this.met++; this.used = {}; const s = this.app.saga.s; this.report(this.round > 1 && !s.next ? 'returns' : 'arrives'); this.mark.innerHTML = '<em>1 / 3</em>' + PART[0]; }
+  // to talk, or to fly along. then: once they hover in front of him
+  visit(kind, then = null) { this.visiting = kind; this.then = then; this._come(700); this.followT = 70; this.nudges = 0; }
+  follow(sec) { this.visiting = 'follow'; this.followT = sec; this.go('follow'); this.speak(pick(ALLYSAY.join)); }
+  leave() { this.visiting = 'leave'; this.fly = 0; this.go('gone'); }
+  // the talking is over
+  turnOn(broke = false) { const s = this.app.saga; s.close(); s.q = []; this.visiting = ''; this.hp = 100; this.strain = 100; this.stage = this.phase = 0; this.used = {}; this.met++; this.speak(pick(broke ? ALLYSAY.broke : SAY.arrive)); if (!broke) this.report('arrives'); this._part(0); this.go('circle'); this.wait = 1.2; }
+  take() { this.outT = 0; this.strain = 100; this.rest = 45; this.fly = 0; this.app.player.stagger = 0; this.go('gone'); }
+  // he gets up again: the same part of the fight from its beginning
+  again() { this.outT = 0; this.strain = 100; this.sinceHit = 9; this.guard = 2.5; this.hp = TOP[this.stage]; this.downed = false; this.falling = null; this.chaseT = 0; this.app.player.stagger = 0; this.app.hud.say(pick(['Again.', 'Is that all?', 'I am not finished with you.']), 'public', 2); this._part(this.stage); this.go('recover'); }
+  _part(n) { this.haul = false; this.stage = this.phase = n; this.partT = 0; this.mark.innerHTML = `<em>${n + 1} / 3</em>${PART[n]}`; this.chaseT = 0; this.shotT = 0; this.wp = null; }
+  // knocked down for good by one blow
+  fall(dir) { this.go('down'); this.body.once('fall_back', 0.06, 1.15); this.vel.set(dir.x * 2.4, 0, dir.z * 2.4); this.dead = true; this.app.fx.ring(this.pos.x, this.pos.y, this.pos.z, 7); }
+  stop() { this.state = 'none'; this.visiting = ''; this.falling = null; this.body.root.visible = false; this.beam = false; this.fx.setBeam(null); this.fx.setEyes(this.eyeL, this.eyeR, 0); }
+  callOff() { if (this.on && this.state !== 'gone' && this.state !== 'down') { this.beam = false; this.fx.setBeam(null); this.outT = 0; this.fly = 0; this.app.saga.close(); this.go('gone'); } }
   go(s) { this.state = s; this.t = 0; this.hitDone = false; }
 
   // ---------------------------------------------------------------- being hurt
 
   hurt(n, dx, dy, dz, v, how) {
-    if (!this.fighting || this.state === 'arrive') return; this.hp = Math.max(0, this.hp - n); this.log.push([+this.app.time.toFixed(1), how, +n.toFixed(1)]); if (this.log.length > 80) this.log.shift();
-    if (v) { this.beam = false; this.vel.set(dx * v, dy * v + 4, dz * v); this.go('tumble'); this.body.oneShot = null; this.app.audio?.play('energy_hit', this.pos.x, this.pos.y, this.pos.z, { gain: 0.9, ref: 20, wet: 0.3 }); this.app.particles.sparks(this.pos.x, this.pos.y + 1.2, this.pos.z, dx, 0.4, dz, 26, [0.5, 0.8, 1]); }
-    const ph = this.hp <= 30 ? 2 : this.hp <= 60 ? 1 : 0; if (ph > this.phase) { this.phase = ph; this.say(ph === 1 ? 'half' : 'last'); }
-    if (this.hp <= 0) { this.beam = false; this.downed = true; if (this.state !== 'tumble') this.go('tumble'); }
+    if (this.visiting && this.on && this.state !== 'gone') return this._struck(); if (this.state === 'haul') return; if (!this.fighting || this.state === 'arrive' || this.guard > 0 && how !== 'clash') return;
+    n *= 0.66 / (1 + 0.2 * (Math.min(4, this.round) - 1)); if (this.stage === 1) n *= 1.2; const cut = this.state === 'drop' || (this.state === 'toss' && this.got); if (cut) { n *= 0.4; v = 0; }          /* busy with a building: he can hurt them, not stop them, except by being quick about it */ const key = { punch: 'fist', heat: 'heat', clash: 'heat', ram: 'ram', 'head-on': 'ram', car: 'car', shockwave: 'shock' }[how]; if (key) this.used[key] = (this.used[key] || 0) + n;
+    const gate = GATE[this.stage]; this.hp = Math.max(gate, this.hp - n); this.log.push([+this.app.time.toFixed(1), how, +n.toFixed(1)]); if (this.log.length > 80) this.log.shift();
+    if (v) { this.beam = false; this.toss = this._letCar(); this.vel.set(dx * v, dy * v + 4, dz * v); this.go('tumble'); this.body.oneShot = null; this.app.audio?.play('energy_hit', this.pos.x, this.pos.y, this.pos.z, { gain: 0.9, ref: 20, wet: 0.3 }); this.app.particles.sparks(this.pos.x, this.pos.y + 1.2, this.pos.z, dx, 0.4, dz, 26, [0.5, 0.8, 1]); }
+    if (this.hp <= gate + 0.01) { if (this.stage < 2) { this._part(this.stage + 1); this.guard = 1.6; this.strain = Math.min(100, this.strain + 20); this.say(this.stage === 1 ? 'air' : 'last'); this.app.fx.ring(this.pos.x, this.pos.y, this.pos.z, 20); if (this.state !== 'tumble') { this.vel.set(0, 30, 0); this.go('tumble'); } } else { this.beam = false; this.downed = true; if (this.state !== 'tumble') this.go('tumble'); } }
   }
+  // hit while they only came to talk, or to help
+  _struck() { if ((this._sk = (this._sk || 0)) > this.app.time) return; this._sk = this.app.time + 1.2; if (this.visiting === 'follow' && !this.nudges++) { this.speak(pick(ALLYSAY.hit)); this.vel.y += 12; return; } const s = this.app.saga; if (this.visiting === 'leave') return; s.s.warned = s.s.warned || 2; if (s.s.ally) s.break(); else this.turnOn(); }
   // his fist: called by the powers with where it is and which way it goes
   punched(x, y, z, fx, fy, fz) {
-    if (!this.on) return false; const p = this.pos, dx = p.x - x, dy = p.y + 1.1 - y, dz = p.z - z, d = Math.hypot(dx, dy, dz); if (d > 2.3 || (d > 0.8 && (dx * fx + dy * fy + dz * fz) / d < 0.5) || !this.app.solids.clear(x, y, z, p.x, p.y + 1.1, p.z)) return false; const app = this.app;
-    app.audio?.punch(p.x, p.y + 1, p.z, 1.6); app.cam.addShake(0.6); if (this.state === 'beaten') { this.finish('punch', fx, fy, fz); return true; }
-    const s = app.player.speed; this.hurt(8 + Math.min(9, s * 0.08), fx, Math.max(fy, 0.08), fz, 52 + Math.min(50, s * 0.4), 'punch'); return true;
+    if (!this.on || this.state === 'scene' || this.state === 'down' || this.state === 'gone') return false; const p = this.pos, dx = p.x - x, dy = p.y + 1.1 - y, dz = p.z - z, d = Math.hypot(dx, dy, dz); if (d > (this.state === 'flee' ? 3 : 2.3) || (d > 0.8 && (dx * fx + dy * fy + dz * fz) / d < 0.5) || !this.app.solids.clear(x, y, z, p.x, p.y + 1.1, p.z)) return false; const app = this.app;
+    if (this.state === 'beaten') { app.saga.end('finished'); return true; }
+    if (this.counter === 'fist' && !['tumble', 'haul', 'seize', 'drop'].includes(this.state) && Math.random() < (this.state === 'recover' ? 0.36 : 0.62)) { this._read('fist'); app.audio?.play('hit_metal', p.x, p.y + 1, p.z, { gain: 0.6, ref: 12 }); app.particles.sparks((x + p.x) / 2, y, (z + p.z) / 2, 0, 0.6, 0, 16, [0.6, 0.85, 1]); this.body.once('punch_l', 0.04, 1.5); this.strike(7, -fx, 0.15, -fz, 34); return true; }
+    app.audio?.punch(p.x, p.y + 1, p.z, 1.6); app.cam.addShake(0.6); const s = app.player.speed; this.hurt(8 + Math.min(9, s * 0.08), fx, Math.max(fy, 0.08), fz, 52 + Math.min(50, s * 0.4), 'punch'); return true;
   }
-  rayHit(ox, oy, oz, dx, dy, dz, max) { if (!this.on || this.state === 'gone') return 0; const p = this.pos, ex = p.x - ox, ey = p.y + 1 - oy, ez = p.z - oz, t = ex * dx + ey * dy + ez * dz; if (t < 0 || t > max) return 0; return Math.hypot(ex - dx * t, (ey - dy * t) * 0.6, ez - dz * t) < 0.75 + t * 0.012 ? Math.max(0.4, t - 0.3) : 0; }
+  // they have seen this one before
+  _read(k) { this.reads = (this.reads || 0) + 1; if (this.app.time - (this._rd || -99) > 16) { this._rd = this.app.time; this.speak(pick(SAY.counter[k])); } }
+  rayHit(ox, oy, oz, dx, dy, dz, max) { if (!this.on || ['gone', 'scene', 'down'].includes(this.state)) return 0; const p = this.pos, ex = p.x - ox, ey = p.y + 1 - oy, ez = p.z - oz, t = ex * dx + ey * dy + ez * dz; if (t < 0 || t > max) return 0; return Math.hypot(ex - dx * t, (ey - dy * t) * 0.6, ez - dz * t) < 0.75 + t * 0.012 ? Math.max(0.4, t - 0.3) : 0; }
   // heat vision on him
   burned(dt, h) {
     this.burn = 0.15; if (this.clash) return; const app = this.app; if ((this._bt = (this._bt || 0) + dt) > 0.05) { this._bt = 0; app.particles.sparks(h.x, h.y, h.z, 0, 0.5, 0, 4, [1, 0.6, 0.3]); }
-    if (this.state === 'beaten') { if ((this.cook = (this.cook || 0) + dt) > 0.9) this.finish('laser', app.player.aim.x, 0.2, app.player.aim.z); return; }
-    this.hurt((this.state === 'tumble' ? 2.5 : 4) * dt, 0, 0, 0, 0, 'heat'); this.vel.addScaledVector(app.player.aim, 26 * dt);
+    if (this.state === 'beaten') { if ((this.cook = (this.cook || 0) + dt) > 0.9) app.saga.end('finished'); return; } if (['scene', 'down', 'gone'].includes(this.state)) return; if (this.state === 'haul') return; let k = 1; if (this.counter === 'heat' && this.fighting) { k = 0.18; this.shield = 0.3; this._read('heat'); }
+    this.hurt((this.state === 'tumble' ? 2 : 3.6) * dt * k, 0, 0, 0, 0, 'heat'); this.vel.addScaledVector(app.player.aim, 26 * dt);
   }
-  shocked(x, y, z, R) { const p = this.pos, d = Math.hypot(p.x - x, p.y - y, p.z - z); if (d < R && this.fighting) this.hurt(9 * (1 - d / R) + 3, (p.x - x) / (d || 1), 0.5, (p.z - z) / (d || 1), 40, 'shockwave'); }
+  shocked(x, y, z, R) { const p = this.pos, d = Math.hypot(p.x - x, p.y - y, p.z - z); if (d < R && this.fighting && this.counter === 'shock' && this.state !== 'recover') { this._read('shock'); this.vel.y = 34; return; } if (d < R && this.fighting) this.hurt(9 * (1 - d / R) + 3, (p.x - x) / (d || 1), 0.5, (p.z - z) / (d || 1), 40, 'shockwave'); }
 
   // ---------------------------------------------------------------- hurting him
 
   strike(n, dx, dy, dz, v) {
-    if (this.outT > 0) return; const app = this.app, p = app.player; this.strain = Math.max(0, this.strain - n * (0.4 + 0.6 * app.progress.k.tough)); this.sinceHit = 0; app.hero.flinch?.(0.6); app.cam.addShake(0.9); app.audio?.play('energy_hit', p.pos.x, p.pos.y + 1, p.pos.z, { gain: 1, ref: 20, wet: 0.3 });
+    if (this.outT > 0 || this.guard > 0) return; n *= 0.98 + 0.12 * (Math.min(4, this.round) - 1); const app = this.app, p = app.player; this.strain = Math.max(0, this.strain - n * (0.4 + 0.6 * app.progress.k.tough)); this.sinceHit = 0; app.hero.flinch?.(0.6); app.cam.addShake(0.9); app.audio?.play('energy_hit', p.pos.x, p.pos.y + 1, p.pos.z, { gain: 1, ref: 20, wet: 0.3 });
     if (app.powers.held?.kind === 'person') app.powers._putDown?.(); if (v) { app.forces._shove(dx, dy, dz, v, 0.7); if (p.mode === 'air' && !app.hero.oneShot) app.hero.once('stagger_back', 0.05, 1); }
     if (this.app.time - this.lastSay > 14 && Math.random() < 0.6) { this.lastSay = app.time; this.say('hit'); }
-    if (this.strain <= 0) { this.outT = 4.2; this.go('gloat'); this.beam = false; this.say('won'); app.hero.oneShot = null; p.mode = 'air'; p.stagger = 4.2; this.report('wins'); }
+    if (this.strain <= 0) { this.outT = 99; this._letCar(); this.go('gloat'); this.beam = false; this.say('won'); app.hero.oneShot = null; p.mode = 'air'; p.stagger = 4.2; this.asked = false; }
   }
-
-  finish(how, x, y, z) { this.app.particles.blood(this.pos.x, this.pos.y + 1.2, this.pos.z); this.app.audio?.boom?.(this.pos.x, this.pos.y, this.pos.z); this.app.fx.ring(this.pos.x, this.pos.y, this.pos.z, 12); this.report('killed', { killed: 1, method: how }); this.body.oneShot = null; this.go('gone'); this.dead = true; this.vel.set(x * 90, y * 90 + 30, z * 90); this.app.escalation.threat = 60; }
 
   // ---------------------------------------------------------------- every step
 
   step(dt, input) {
     const app = this.app, p = app.player, E = app.escalation; this.prev.copy(this.pos);
-    if (!this.on) { if (E.level >= 6 && !this.dead && (this.rest || 0) <= 0) { this.start(); this.rest = 60; } else if (this.rest > 0 && E.level < 6) this.rest -= dt; return; }
-    this.t += dt; const P = this.pos, H = p.pos, dx = H.x - P.x, dy = H.y - P.y, dz = H.z - P.z, d = Math.hypot(dx, dy, dz) || 0.01, S = this.state, fast = 1 + this.phase * 0.22;
-    this.sinceHit += dt; if (this.sinceHit > 3.5 && this.outT <= 0) this.strain = Math.min(100, this.strain + dt * 7); this.burn = Math.max(0, (this.burn || 0) - dt);
+    if (!this.on) return;
+    this.t += dt; const P = this.pos, H = p.pos, dx = H.x - P.x, dy = H.y - P.y, dz = H.z - P.z, d = Math.hypot(dx, dy, dz) || 0.01, S = this.state, fast = 1 + this.phase * 0.16 + 0.07 * (Math.min(4, this.round) - 1);
+    this.sinceHit += dt; this.partT = (this.partT || 0) + dt; this.guard = Math.max(0, (this.guard || 0) - dt); this.shield = Math.max(0, (this.shield || 0) - dt); if (this.sinceHit > 6 && this.outT <= 0) this.strain = Math.min(100, this.strain + dt * 4.5); if (this.fighting) this._war(dt, d); this.burn = Math.max(0, (this.burn || 0) - dt);
     let want = 0, wx = 0, wy = 0, wz = 0, k = 2.4, glow = 0.12; this.beam = false; const face = Math.atan2(-dx, -dz);
-    if (this.outT > 0) { this.outT -= dt; p.vel.x *= 1 - dt; p.vel.z *= 1 - dt; if (p.mode === 'air') p.vel.y = Math.max(-60, p.vel.y - 40 * dt); p.stagger = Math.max(p.stagger, 0.2); if (this.outT <= 0) this.strain = 55; }
+    if (this.outT > 0) { p.vel.x *= 1 - dt * 2; p.vel.z *= 1 - dt * 2; if (p.mode === 'air') p.vel.y = Math.max(-60, p.vel.y - 40 * dt); else p.vel.set(0, 0, 0); p.stagger = Math.max(p.stagger, 0.3); if (!this.asked && S === 'gloat' && this.t > 1.4 && (p.mode === 'ground' || this.t > 5)) { this.asked = true; app.saga.lost(); } }
 
-    if (S === 'arrive') { if (d > 26) { const h = Math.hypot(dx, dz), up = dy + 4 + Math.min(240, h * 0.7), l = Math.hypot(dx, up, dz) || 1; want = Math.min(330, d * 1.6 + 20); wx = dx / l; wy = up / l; wz = dz / l; k = 5; } else { this.go('pose'); this.vel.multiplyScalar(0.1); app.fx.ring(P.x, P.y, P.z, 22); app.audio?.boom?.(P.x, P.y, P.z); app.cam.addShake(0.8); this.say('arrive'); app.crowd.alarm(P.x, P.z, 90, 2); } if (this.t > 12) { this.pos.set(H.x + 20, H.y + 8, H.z); this.vel.set(0, 0, 0); } }
+    if (S === 'arrive') { if (d > 26) { const h = Math.hypot(dx, dz), up = dy + 4 + Math.min(240, h * 0.7), l = Math.hypot(dx, up, dz) || 1; want = Math.min(330, d * 1.6 + 20); wx = dx / l; wy = up / l; wz = dz / l; k = 5; } else if (this.visiting) { this.vel.multiplyScalar(0.1); if (this.visiting === 'follow') { this.go('follow'); this.speak(pick(ALLYSAY.join)); } else { this.go('talk'); this.then?.(); this.then = null; } } else { this.go('pose'); this.vel.multiplyScalar(0.1); app.fx.ring(P.x, P.y, P.z, 22); app.audio?.boom?.(P.x, P.y, P.z); app.cam.addShake(0.8); { const s = app.saga.s; if (s.foe > 0 && s.next) { s.next = 0; this.say('successor'); } else if (this.round > 1) this.say('returns', s.outcome); else this.say('arrive'); } this._part(0); app.crowd.alarm(P.x, P.z, 90, 2); } if (this.t > 12) { this.pos.set(H.x + 20, H.y + 8, H.z); this.vel.set(0, 0, 0); } }
+    else if (S === 'talk') { const l = Math.hypot(dx, dz) || 1; A.set(H.x - dx / l * 4.6, Math.max(H.y + 0.5, app.solids.groundAt(P.x, P.z) + 0.6), H.z - dz / l * 4.6).sub(P); const m = A.length(); want = Math.min(90, m * 3) ; wx = A.x / (m || 1); wy = A.y / (m || 1); wz = A.z / (m || 1); k = 5; if (d > 140) { app.saga.close(); app.saga.q = []; if (!app.saga.s.warned) app.saga.s.warned = 2; this.speak('Fly, then. I said what I came to say.'); this.leave(); } }
+    else if (S === 'follow') { this.followT -= dt; const a = app.cam.yaw, f = p.speed > 20 ? 1.6 : 2.6, l = p.speed > 20 ? 3.4 : 2.7; A.set(H.x - Math.sin(a) * f - Math.cos(a) * l, Math.max(H.y + 0.9, app.solids.groundAt(P.x, P.z) + 0.5), H.z - Math.cos(a) * f + Math.sin(a) * l).sub(P).multiplyScalar(2.6); A.add(p.vel); want = Math.min(340, A.length()); wx = A.x / (want || 1); wy = A.y / (want || 1); wz = A.z / (want || 1); k = 6; if (d > 400) { this.pos.set(H.x - p.vel.x, H.y + 25, H.z - p.vel.z); this.prev.copy(this.pos); }
+      if ((this._look = (this._look || 0) - dt) <= 0) { this._look = 1; const c = app.crimes.list.find(c => c.state === 'active' && c.thugs.some(th => !['arrested', 'gone', 'down'].includes(th.mode) && !th.ag.custody && !th.ag.dead) && Math.hypot(c.x - P.x, c.z - P.z) < 260 && !c.move); if (c && this.t > 4) { this.job = c; this.go('help'); } } if (this.followT <= 0) { this.speak(pick(ALLYSAY.leave)); this.leave(); } }
+    else if (S === 'help') { const c = this.job; if (!c || c.state !== 'active' || this.t > 16) this.go('follow'); else { A.set(c.x, (c.y || 0) + (Math.hypot(c.x - P.x, c.z - P.z) > 25 ? 18 : 0.4), c.z).sub(P); const m = A.length() || 1; want = Math.min(120, m * 2.2 + 4); wx = A.x / m; wy = A.y / m; wz = A.z / m; k = 5; if (Math.hypot(c.x - P.x, c.z - P.z) < 5 && P.y - (c.y || 0) < 6) { c.by = 'ally'; this.helped = (this.helped || 0) + 1; for (const th of c.thugs) if (!['arrested', 'gone', 'down'].includes(th.mode) && !th.ag.dead && !th.ag.custody) { if (th.shield) app.crimes._freeShield(c, th); app.custody.arrest(c, th).bolt = false; } this.speak(pick(ALLYSAY.help)); this.body.once('point', 0.2); this.go('follow'); } } }
+    else if (S === 'flee') {
+      // between the towers, from crossing to crossing, never quite out of reach. Now and then they turn round
+      glow = 0.3; this.chaseT += dt; this.shotT += dt; if (!this.wp || Math.hypot(this.wp.x - P.x, this.wp.z - P.z) < 16 || (this.wpT -= dt) < 0) this._way(H); const w = this.wp; A.set(w.x, w.y, w.z).sub(P); const m = A.length() || 1; want = d > 260 ? 34 : d > 130 ? 60 : d < 28 ? 118 : 92; want *= 1 + 0.06 * (this.round - 1); wx = A.x / m; wy = A.y / m; wz = A.z / m; k = 3.4;
+      if (this.shotT > 8.5 && d < 110 && d > 14) { this.shotT = 0; this.cue = false; this.go(Math.random() < 0.5 ? 'charge' : 'beam'); } else if (this.chaseT > 50) { this.chaseT = 0; this.hp = Math.min(TOP[1], this.hp + 13); this.say('slow'); app.fx.ring(P.x, P.y, P.z, 18); this.cue = false; this.go('charge'); }
+    } else if (S === 'toss') {
+      // a car, picked up and thrown
+      const c = this.toss; if (!c || c.dead || c.burnt >= 1) { this.toss = null; this.go('circle'); this.wait = 0.4; } else if (!this.got) { A.set(c.x, c.y + 1.6, c.z).sub(P); const m = A.length() || 1; want = Math.min(80, m * 5 + 5); wx = A.x / m; wy = A.y / m; wz = A.z / m; k = 8; if (m < 3.4) { if (c.occ) app.traffic.bail?.(c, P); app.traffic.lift(c); c.by = 'rival'; this.got = true; this.t = 0; this.body.once('grab_lift', 0.1, 1.6); app.crowd.alarm(P.x, P.z, 26, 2); } else if (this.t > 2.6) { this.toss = null; this.go('circle'); this.wait = 0.3; } }
+      else { glow = 0.4; want = 9; wy = P.y < H.y + 7 ? 1 : 0; k = 5; app.traffic.carry(c, P.x, P.y + 2.5, P.z, c.q); if (this.t > 0.95 / fast) { const v = 58, tt = d / v; A.set(H.x + p.vel.x * tt - P.x, H.y + 0.6 + p.vel.y * tt + 4.9 * tt * tt - P.y - 2.5, H.z + p.vel.z * tt - P.z).normalize().multiplyScalar(v); app.traffic.drop(c, A.x, A.y, A.z, 4); c.by = 'rival'; this.thrown = { c, t: 0 }; this.toss = null; this.tosses++; this.body.once('throw_overhead', 0.05, 1.5); app.audio?.whoosh(P.x, P.y, P.z, 1.4); this.go('recover'); } }
+    } else if (S === 'drop') {
+      // they cut a building open on his side, and it comes down on that side
+      const b = this.target; if (!b || b.down || this.t > 9) { this.target = null; this.go('circle'); this.wait = 0.6; } else { const f = this.cut; A.set(f.x + f.nx * 13, f.y + 6, f.z + f.nz * 13).sub(P); const m = A.length() || 1; want = Math.min(130, m * 4); wx = A.x / m; wy = A.y / m; wz = A.z / m; k = 6; glow = 1;
+        if (m < 7) { this.burnT += dt; const st = app.collapse._state(b); this.beam = true; const q = Math.sin(this.burnT * 5) * Math.min(b.w, b.d) * 0.28; this.end.set(f.x + f.nz * q, f.y, f.z - f.nx * q); this.aim.copy(this.end).sub(this.mid).normalize(); st.x = f.x; st.y = f.y; st.z = f.z; st.nx = f.nx; st.nz = f.nz; st.w = 9; st.quiet = 0; st.by = 'rival'; st.heat = Math.min(1, st.heat + dt / 1.5); st.s = Math.min(1.05, st.s + dt / 2.7); if (Math.random() < dt * 20) app.particles.sparks(this.end.x, this.end.y, this.end.z, f.nx, 0.2, f.nz, 6, [0.45, 0.75, 1]); if (b.down || st.s >= 1) { this.falling = { b, t: 0, nx: f.nx, nz: f.nz, hit: false }; this.drops++; this.target = null; this.go('recover'); } } }
+    }
     else if (S === 'pose') { k = 4; if (this.t > 3.4 || this.hp < 100) this._next(); }
     else if (S === 'circle') {
       // round him, a little above, never through a wall
       this.side = this.side || 1; const r = 24 + Math.sin(this.t * 0.9) * 6, a = Math.atan2(P.x - H.x, P.z - H.z) + this.side * 0.5, y = Math.max(H.y + 3 + Math.sin(this.t * 1.7) * 3, app.solids.groundAt(P.x, P.z) + 2.5); A.set(H.x + Math.sin(a) * r - P.x, y - P.y, H.z + Math.cos(a) * r - P.z); const l = A.length() || 1, w = app.solids.raycast(P.x, P.y + 1, P.z, A.x / l, A.y / l, A.z / l, Math.min(l, 16), this._r); if (w) { A.y += 26; if (this.t > 0.6 && Math.random() < dt) this.side = -this.side; }
-      A.normalize(); want = cl(l * 2.2, 0, 62 * fast) + p.speed * 0.8; wx = A.x; wy = A.y; wz = A.z; k = 3; if (this.t > this.wait) this._next(true);
+      A.normalize(); want = cl(l * 2.2, 0, 62 * fast) + p.speed * 0.8; wx = A.x; wy = A.y; wz = A.z; k = 3; if (this.stage === 0 && p.altitude < 25) wy -= P.y - app.solids.groundAt(P.x, P.z) > 14 ? 0.5 : 0; if (this.t > this.wait) this._next(true);
     } else if (S === 'charge') {
       const wind = 0.62 / fast; if (this.t < wind) { glow = 0.4 + this.t; want = 14; wx = -dx / d; wy = 0.2 - dy / d; wz = -dz / d; k = 6; this.aim.set(dx + p.vel.x * d / 170, dy + 0.4 + p.vel.y * d / 170, dz + p.vel.z * d / 170).normalize(); if (!this.cue) { this.cue = true; app.audio?.whoosh(P.x, P.y, P.z, 1.2); } }
       else { this.cue = false; glow = 0.6; want = 175 * fast; const q = cl(dt * (p.speed > 40 ? 0.7 : 1.5)); this.aim.x += (dx / d - this.aim.x) * q; this.aim.y += (dy / d - this.aim.y) * q; this.aim.z += (dz / d - this.aim.z) * q; this.aim.normalize(); wx = this.aim.x; wy = this.aim.y; wz = this.aim.z; k = 14; const near = this._sweep(H, dt);
-        if (!this.hitDone && near < 2.3) { this.hitDone = true; this.body.once('punch_r', 0.04, 1.3); const v = p.speed > 90 ? 1 : 0; if (v && p.fwd.dot(this.aim) < -0.6) { this.hurt(14, -this.aim.x, 0.2, -this.aim.z, 60, 'head-on'); this.strike(9, this.aim.x, 0.2, this.aim.z, 30); app.fx.ring(P.x, P.y, P.z, 30); app.audio?.boom?.(P.x, P.y, P.z); return; } this.strike(11 + this.phase * 2, this.aim.x, 0.22, this.aim.z, 62); app.fx.ring(H.x, H.y + 1, H.z, 14); this.vel.multiplyScalar(0.25); if (this.state !== 'gloat') this.go('recover'); return; }
-        if (this.t > wind + 1.3 || (dx * this.aim.x + dy * this.aim.y + dz * this.aim.z < -12)) this.go('recover'); }
+        if (!this.hitDone && near < 2.3) { this.hitDone = true; this.body.once('punch_r', 0.04, 1.3); const v = p.speed > 90 ? 1 : 0; if (v && p.fwd.dot(this.aim) < -0.6) { this.hurt(14, -this.aim.x, 0.2, -this.aim.z, 60, 'head-on'); this.strike(9, this.aim.x, 0.2, this.aim.z, 30); app.fx.ring(P.x, P.y, P.z, 30); app.audio?.boom?.(P.x, P.y, P.z); return; } this.strike(11 + this.phase * 2, this.aim.x, 0.22, this.aim.z, 62); app.fx.ring(H.x, H.y + 1, H.z, 14); this.vel.multiplyScalar(0.25); if (this.state !== 'gloat') { if (this.haul) { this.go('haul'); this.drag = app.traffic.net.nodeNear(P.x, P.z); } else if (this.round > 1 && Math.random() < 0.45) this.go('seize'); else this.go('recover'); } return; }
+        if (this.t > wind + 1.3 || (dx * this.aim.x + dy * this.aim.y + dz * this.aim.z < -12)) { if (this.round > 1 && !this.twice && Math.random() < 0.6) { this.twice = true; this.go('charge'); this.t = wind * 0.45; } else { this.twice = false; this.go('recover'); } } }
+    } else if (S === 'haul') {
+      // the fight belongs in the street: over the nearest crossing, then straight down with him
+      const n = this.drag, x = n ? n.x - P.x : 0, z = n ? n.z - P.z : 0, l = Math.hypot(x, z) || 1, g = app.solids.groundAt(P.x, P.z), far = l > 9; want = far ? 95 : 120; wx = far ? x / l : x * 0.02; wy = far ? 0 : -1; wz = far ? z / l : z * 0.02; k = 10; glow = 0.8; p.mode = 'air'; p.pos.set(P.x + this.aim.x * 0.7, P.y - 0.2, P.z + this.aim.z * 0.7); p.vel.copy(this.vel); p.stagger = Math.max(p.stagger, 0.25);
+      if ((!far && P.y - g < 4) || this.t > 4.5) { this.haul = false; if (P.y - g < 12) { app.fx.ring(P.x, g, P.z, 20); app.destruction.groundHit(P.x, g, P.z, 1.5); app.props.blast(P.x, g, P.z, 10, 0.7, {}); app.cam.addShake(1); app.crowd.alarm(P.x, P.z, 70, 2); app.audio?.boom?.(P.x, g, P.z); } p.vel.set(0, 0, 0); this.vel.set(0, 8, 0); p.stagger = 0.7; this.strike(8, -this.aim.z, 0.12, this.aim.x, 30); if (this.state !== 'gloat') this.go('recover'); }
+    } else if (S === 'seize') {
+      // new: they do not let go of him. Up, and then down into the road
+      if (this.t < 0.85) { want = 74; wy = 1; k = 9; glow = 0.7; p.mode = 'air'; p.pos.set(P.x - Math.sin(this.yaw) * 0.8, P.y + 0.1, P.z - Math.cos(this.yaw) * 0.8); p.vel.copy(this.vel); p.stagger = Math.max(p.stagger, 0.25); } else { p.stagger = 0.9; this.strike(9, this.aim.x * 0.3, -1, this.aim.z * 0.3, 85); app.fx.ring(P.x, P.y, P.z, 16); if (this.state !== 'gloat') this.go('recover'); }
     } else if (S === 'beam') {
-      const wind = 0.8 / fast, len = 1.9 + this.phase * 0.5; glow = this.t < wind ? 0.3 + this.t / wind * 0.7 : 1; k = 3; A.set(H.x, H.y + 1.05, H.z).sub(this.mid).normalize(); if (this.t < wind) { this.aim.copy(A); } else { const q = 1 - Math.exp(-dt * (2.6 + this.phase * 0.6)); this.aim.lerp(A, q).normalize(); this._beam(dt, d); } if (this.t > wind + len) this.go('circle'), this.wait = 0.8 + Math.random();
+      const wind = 0.8 / fast, len = 1.9 + this.phase * 0.5; glow = this.t < wind ? 0.3 + this.t / wind * 0.7 : 1; k = 3; A.set(H.x, H.y + 1.05, H.z).sub(this.mid).normalize(); if (this.t < wind) { this.aim.copy(A); } else { const q = 1 - Math.exp(-dt * (2.6 + this.phase * 0.6)); this.aim.lerp(A, q).normalize(); this._beam(dt, d); } if (this.t > wind + len) this.go(this.stage === 1 ? 'flee' : 'circle'), this.wait = 0.8 + Math.random();
     } else if (S === 'dive') {
       const g = app.solids.groundAt(H.x, H.z); if (this.t < 0.7) { want = 60; wx = dx / d * 0.5; wy = 1; wz = dz / d * 0.5; glow = 0.5; this.aim.set(H.x, g, H.z); } else { A.copy(this.aim).sub(P); const l = A.length(); want = 210; wx = A.x / l; wy = A.y / l; wz = A.z / l; k = 12; if (l < 4 || this.t > 2.6 || P.y < g + 0.6) { app.fx.ring(P.x, g, P.z, 18); app.debris.blast?.(P.x, g, P.z, 14, 9); app.destruction.groundHit(P.x, g, P.z, 1.3); app.traffic.shock(P.x, g, P.z, 14, 1); app.props.blast(P.x, g, P.z, 14, 0.8, {}); app.audio?.boom?.(P.x, P.y, P.z); app.cam.addShake(cl(1.2 - d / 60)); const h = Math.hypot(H.x - P.x, H.z - P.z); if (h < 13 && H.y - g < 5) this.strike(16 * (1 - h / 16), (H.x - P.x) / (h || 1), 0.7, (H.z - P.z) / (h || 1), 40); this.vel.set(0, 6, 0); if (this.state !== 'gloat') this.go('recover'); } }
-    } else if (S === 'recover') { k = 2; if (this.t > (0.95 - this.phase * 0.18)) { this.go('circle'); this.wait = (1.5 + Math.random() * 1.6) / fast; this.side = Math.random() < 0.5 ? 1 : -1; } }
-    else if (S === 'tumble') { k = 0; this.vel.multiplyScalar(1 - dt * 0.9); if (this.downed) { this.vel.x *= 1 - dt * 2.4; this.vel.z *= 1 - dt * 2.4; } this.vel.y -= (this.downed ? 60 : 9) * dt; this.spin += dt * 9 * (1 - cl(this.t / 1.6)); this.roll += dt * 7 * (1 - cl(this.t / 1.6)); if (!this.downed && this.t > 1.15 - this.phase * 0.2) { this.spin = this.roll = 0; this.go('circle'); this.wait = 0.7 + Math.random(); } if (this.downed && (this.t > 6 || P.y <= app.solids.groundAt(P.x, P.z) + 0.15)) this._beaten(); }
-    else if (S === 'gloat') { A.set(H.x - dx / d * 9, Math.max(H.y + 4, app.solids.groundAt(P.x, P.z) + 3), H.z - dz / d * 9).sub(P); const l = A.length() || 1; want = Math.min(60, l * 2); wx = A.x / l; wy = A.y / l; wz = A.z / l; if (this.t > 5.5) { E.threat = Math.min(E.threat, 110); this.go('gone'); } }
-    else if (S === 'beaten') { this.vel.set(0, 0, 0); if (input.pressed('arrest') && d < 6) { this.say('arrested'); this.report('arrested', { saved: 0 }); this.dead = true; E.threat = 0; this.body.once('hands_up', 0.3, 1); this.go('gone'); this.fly = 3; } else if ((d > 320 && this.t > 12) || this.t > 50) { if (!this.left) { this.left = true; this.say('left'); this.report('spared'); } E.threat = Math.min(E.threat, 40); this.go('gone'); } }
-    else if (S === 'gone') { if (this.dead && this.vel.length() > 3 && !this.fly) { this.vel.y -= 24 * dt; this.vel.multiplyScalar(1 - dt * 0.25); this.spin += dt * 6; if (this.t > 5 || P.y < app.solids.groundAt(P.x, P.z)) { app.destruction.groundHit(P.x, P.y, P.z, 1.4); this.stop(); return; } } else { this.fly = Math.max(0, (this.fly || 0) - dt); if (!this.fly) { want = 40 + this.t * 60; wy = 0.9; wx = 0.4; k = 2; } if (this.t > 9) { this.stop(); return; } } }
+    } else if (S === 'recover') { k = 2; if (this.t > (0.95 - this.phase * 0.18)) { this.go(this.stage === 1 ? 'flee' : 'circle'); this.wait = (0.9 + Math.random() * 1.1) / fast; this.side = Math.random() < 0.5 ? 1 : -1; } }
+    else if (S === 'tumble') { k = 0; this.vel.multiplyScalar(1 - dt * 0.9); if (this.downed) { this.vel.x *= 1 - dt * 2.4; this.vel.z *= 1 - dt * 2.4; } this.vel.y -= (this.downed ? 60 : 9) * dt; this.spin += dt * 9 * (1 - cl(this.t / 1.6)); this.roll += dt * 7 * (1 - cl(this.t / 1.6)); if (!this.downed && this.t > 1.15 - this.phase * 0.2) { this.spin = this.roll = 0; this.go(this.stage === 1 ? 'flee' : 'circle'); this.wait = 0.7 + Math.random(); } if (this.downed && (this.t > 6 || P.y <= app.solids.groundAt(P.x, P.z) + 0.15)) this._beaten(); }
+    else if (S === 'gloat') { A.set(H.x - Math.sin(app.cam.yaw) * 5.5, Math.max(H.y + 0.9, app.solids.groundAt(P.x, P.z) + 0.9), H.z - Math.cos(app.cam.yaw) * 5.5).sub(P); const l = A.length() || 1; want = Math.min(60, l * 2); wx = A.x / l; wy = A.y / l; wz = A.z / l; }
+    else if (S === 'beaten') { this.vel.set(0, 0, 0); if (!this.asked && this.t > 1.3) { this.asked = true; app.saga.choose(); } if (input.pressed('arrest') && d < 6) app.saga.end('spared'); else if (d > 70 && this.t > 5) this._away(); }
+    else if (S === 'scene') { this.vel.set(0, 0, 0); this.pitch = this.roll = this.spin = 0; const g = app.solids.groundAt(P.x, P.z); P.y += ((this.pose === 'held' ? g + 0.16 : g) - P.y) * Math.min(1, dt * 7); }
+    else if (S === 'down') { this.vel.multiplyScalar(1 - Math.min(1, dt * 3)); this.vel.y = 0; P.y = app.solids.groundAt(P.x, P.z); this.pitch = this.roll = this.spin = 0; if (this.t > 45 && d > 90 || this.t > 240) { this.stop(); return; } }
+    else if (S === 'gone') { { this.fly = Math.max(0, (this.fly || 0) - dt); if (!this.fly) { want = 40 + this.t * 60; wy = 0.9; wx = 0.4; k = 2; } if (this.t > 9) { this.stop(); return; } } }
 
     if (want || k > 1.9 && S !== 'tumble') { this.vel.x = damp(this.vel.x, wx * want, k, dt); this.vel.y = damp(this.vel.y, wy * want, k, dt); this.vel.z = damp(this.vel.z, wz * want, k, dt); }
     this._move(dt); this.glow = damp(this.glow, glow, 9, dt); const sp = this.vel.length();
-    if (S !== 'tumble') { const run = sp > 26 && S !== 'recover'; this.yaw = turn(this.yaw, run && S !== 'circle' ? Math.atan2(-this.vel.x, -this.vel.z) : face, 9, dt); const lean = cl(sp / 60) * (S === 'circle' ? 0.35 : 1); this.pitch = damp(this.pitch, S === 'beaten' ? 0 : lean * (-1.45 + Math.atan2(this.vel.y, Math.hypot(this.vel.x, this.vel.z) || 0.01)), 7, dt); this.roll = damp(this.roll, S === 'circle' ? this.side * -0.3 : 0, 5, dt); this.spin = damp(this.spin, 0, 8, dt); } else this.pitch = damp(this.pitch, -0.9, 3, dt);
+    if (S === 'scene' || S === 'down') { /* saga.js turns them */ } else if (S !== 'tumble') { const run = sp > 26 && S !== 'recover'; this.yaw = turn(this.yaw, run && S !== 'circle' && S !== 'talk' && S !== 'drop' && S !== 'toss' ? Math.atan2(-this.vel.x, -this.vel.z) : face, 9, dt); const lean = cl(sp / 60) * (S === 'circle' ? 0.35 : 1); this.pitch = damp(this.pitch, S === 'beaten' ? 0 : lean * (-1.45 + Math.atan2(this.vel.y, Math.hypot(this.vel.x, this.vel.z) || 0.01)), 7, dt); this.roll = damp(this.roll, S === 'circle' ? this.side * -0.3 : 0, 5, dt); this.spin = damp(this.spin, 0, 8, dt); } else this.pitch = damp(this.pitch, -0.9, 3, dt);
     // he comes through: ramming him, or a car thrown at him
     if (this.fighting && S !== 'arrive' && S !== 'tumble') {
-      if (p.speed > 60 && d < 2.6 && S !== 'charge') { const s = p.speed; app.audio?.boom?.(P.x, P.y, P.z); app.fx.ring(P.x, P.y, P.z, 16); this.hurt(cl(s * 0.11, 8, 24), p.fwd.x, Math.max(0.05, p.fwd.y), p.fwd.z, cl(s * 0.55, 40, 140), 'ram'); p.vel.multiplyScalar(0.45); app.cam.addShake(0.8); }
-      for (const c of app.traffic.near) if (c.mode === 3 && c.body && c.by === 'hero' && Math.hypot(c.x - P.x, c.y - P.y - 1, c.z - P.z) < 3.2) { const v = c.body.linvel(), s = Math.hypot(v.x, v.y, v.z); if (s > 13) { this.hurt(cl(s * 0.45, 7, 20), v.x / s, 0.15, v.z / s, 38, 'car'); app.traffic.damage?.(c, P.x, P.y + 1, P.z, 40, 'hero'); break; } }
+      if (this.counter === 'ram' && p.speed > 70 && d < 20 && d > 4 && !['recover', 'charge', 'seize'].includes(S) && (this.dodgeAt || 0) < app.time && (dx * p.vel.x + dy * p.vel.y + dz * p.vel.z) / d / p.speed < -0.85) { this.dodgeAt = app.time + 1.6; if (Math.random() < 0.72) { this._read('ram'); const q = Math.random() < 0.5 ? 1 : -1; this.vel.set(p.fwd.z * q * 95, 22, -p.fwd.x * q * 95); this.guard = 0.35; } }
+      if (p.speed > 60 && d < (S === 'flee' ? 3.3 : 2.6) && S !== 'charge' && S !== 'seize' && this.guard <= 0) { const s = p.speed; app.audio?.boom?.(P.x, P.y, P.z); app.fx.ring(P.x, P.y, P.z, 16); this.hurt(cl(s * 0.11, 8, 24), p.fwd.x, Math.max(0.05, p.fwd.y), p.fwd.z, cl(s * 0.55, 40, 140), 'ram'); p.vel.multiplyScalar(0.45); app.cam.addShake(0.8); }
+      for (const c of app.traffic.near) if (c.mode === 3 && c.body && c.by === 'hero' && Math.hypot(c.x - P.x, c.y - P.y - 1, c.z - P.z) < 3.2) { const v = c.body.linvel(), s = Math.hypot(v.x, v.y, v.z); if (s > 13 && this.counter === 'car' && S !== 'recover' && Math.random() < 0.7) { this._read('car'); const l = d || 1; c.body.setLinvel({ x: dx / l * 55, y: dy / l * 55 + 4, z: dz / l * 55 }, true); c.by = 'rival'; this.thrown = { c, t: 0 }; this.body.once('punch_r', 0.05, 1.4); app.audio?.punch(P.x, P.y + 1, P.z, 1.4); break; } if (s > 13) { this.hurt(cl(s * 0.45, 7, 20), v.x / s, 0.15, v.z / s, 38, 'car'); app.traffic.damage?.(c, P.x, P.y + 1, P.z, 40, 'hero'); break; } }
     }
     if (sp > 90 && (this._puff = (this._puff || 0) + dt) > 0.03) { this._puff = 0; app.particles.spawn(1, P.x, P.y + 0.9, P.z, { size: 0.6, grow: 2.2, life: 0.9, color: [0.75, 0.85, 1], alpha: 0.22, drag: 1.5, gravity: 0 }); }
   }
 
-  _next(any) { const g = this.app.player.altitude, r = Math.random(), S = this.app.player.pos, clear = this.app.solids.clear(this.pos.x, this.pos.y + 1.6, this.pos.z, S.x, S.y + 1, S.z); const last = this.lastMove; let m = any && g < 4 && r < 0.35 ? 'dive' : r < 0.6 || !clear ? 'charge' : 'beam'; if (m === last && this.reps >= 1) m = m === 'charge' ? (clear ? 'beam' : 'circle') : 'charge'; if (m === 'circle') { this.go('circle'); this.wait = 0.9; this.side = -this.side || 1; this.reps = 0; return; } this.reps = m === last ? this.reps + 1 : 0; this.lastMove = m; this.go(m); this.cue = false; }
+  // what goes on besides the moves: the car they threw, the building on its way down, the argument
+  _war(dt, d) {
+    const app = this.app, p = app.player, H = p.pos; if (this.thrown) { const T = this.thrown, c = T.c; T.t += dt; if (T.t > 3 || c.dead || !c.body) this.thrown = null; else if (Math.hypot(c.x - H.x, c.y + 0.7 - H.y - 1, c.z - H.z) < 2.9) { const v = c.body.linvel(), s = Math.hypot(v.x, v.y, v.z) || 1; this.thrown = null; if (s > 14) { this.strike(12, v.x / s, 0.25, v.z / s, 36); app.traffic.damage?.(c, H.x, H.y + 1, H.z, 60, 'rival'); } } }
+    const F = this.falling; if (F) { F.t += dt; const x = H.x - F.b.x, z = H.z - F.b.z, al = x * F.nx + z * F.nz, ac = Math.abs(x * F.nz - z * F.nx), half = Math.abs(F.nx) * F.b.w / 2 + Math.abs(F.nz) * F.b.d / 2; if (!F.hit && F.t > 1.5 && F.t < 5.5 && al > -half - 3 && al < half + F.b.height * 0.75 && ac < Math.max(F.b.w, F.b.d) / 2 + 3 && H.y < F.b.height * (1 - Math.max(0, al - half) / (F.b.height * 0.8)) * cl(1.35 - F.t * 0.16)) { F.hit = true; this.buried = (this.buried || 0) + 1; this.strike(19, F.nx, -0.5, F.nz, 40); app.particles.dustBurst(H.x, H.y + 1, H.z, 0, 1, 0, 1.4, [0.55, 0.52, 0.47], 14); } if (F.t > 7) this.falling = null; }
+    if ((this.argT -= dt) <= 0 && this.partT > 5 && this.outT <= 0 && this.stage < 3) { const L = ARGUE[this.stage], i = (this.arg = (this.arg || 0) + 1) % L.length; this.argT = 19 + Math.random() * 6; const [a, b] = L[i]; this.speak(a); app.saga._later(2.8, () => { if (this.fighting) app.hud.say(b, 'public', 3); }); } void d;
+  }
+  _letCar() { const c = this.toss; if (c && this.got && c.mode === 4) this.app.traffic.drop(c, 0, 0, 0, 0); this.toss = null; this.got = false; return null; }
+  // the next crossing on the way out: away from him, never straight back
+  _way(H) {
+    const net = this.app.traffic.net, n = net.nodeNear(this.pos.x, this.pos.z); this.wpT = 4.5; if (!n) { this.wp = { x: this.pos.x * 0.5, y: 60, z: this.pos.z * 0.5 }; return; } let best = null, bs = -1e9; const at = this.wpN && Math.hypot(this.wpN.x - this.pos.x, this.wpN.z - this.pos.z) < 40 ? this.wpN : n;
+    for (const l of Object.values(at.out)) { const o = l.b; if (!o || l.h || l.outer || o === this.wpL) continue; const s = Math.hypot(o.x - H.x, o.z - H.z) * 0.6 - Math.hypot(o.x, o.z) * 0.25 + Math.random() * 60; if (s > bs) { bs = s; best = o; } } best = best || n; this.wpL = at; this.wpN = best; this.wp = { x: best.x, y: this.app.solids.groundAt(best.x, best.z) + 13 + Math.random() * 38, z: best.z };
+  }
+  // a building with him on the side it will fall to
+  _tower() {
+    const app = this.app, H = app.player.pos; let best = null, bs = 1e9; for (const b of app.buildings.list) { if (b.down || b.immune || b.height < 28 || b.height > 75) continue; const x = H.x - b.x, z = H.z - b.z, d = Math.hypot(x, z); if (d > 105 || d < 14) continue; const s = Math.abs(d - 34) + Math.random() * 14 + (d > b.height + 20 ? 40 : 0); if (s < bs) { bs = s; best = b; } } if (!best) return false;
+    const b = best, x = H.x - b.x, z = H.z - b.z, side = Math.abs(x) / b.w > Math.abs(z) / b.d, nx = side ? Math.sign(x) : 0, nz = side ? 0 : Math.sign(z); this.target = b; this.burnT = 0; this.cut = { x: b.x + nx * b.w / 2, y: b.base + 5, z: b.z + nz * b.d / 2, nx, nz }; return true;
+  }
+  _next(any) {
+    const app = this.app, S = app.player.pos, g = app.player.altitude, r = Math.random(), clear = app.solids.clear(this.pos.x, this.pos.y + 1.6, this.pos.z, S.x, S.y + 1, S.z), last = this.lastMove; this.cue = false; this.twice = false;
+    if (this.stage === 1) return this.go('flee');
+    if (this.stage === 0 && g > 32 && last !== 'haul') { this.lastMove = 'haul'; this.haul = true; return this.go('charge'); }          /* back down into the street with him */
+    if (this.stage === 2 && this.drops < 3 && !this.falling && app.time > (this.dropAt || 0) && g < 90 && this._tower()) { this.dropAt = app.time + 15; this.say('drop'); return this.go('drop'); }
+    if (this.stage === 0 && g < 40 && r < 0.34 && last !== 'toss') { let c = null, bd = 34; for (const q of app.traffic.near) { if (q.big || q.dead || q.burnt >= 1 || q.unit || q.mode > 2) continue; const e = Math.hypot(q.x - this.pos.x, q.z - this.pos.z); if (e < bd) { bd = e; c = q; } } if (c) { this.toss = c; this.got = false; this.lastMove = 'toss'; this.reps = 0; return this.go('toss'); } }
+    let m = any && g < 4 && r < 0.6 ? 'dive' : r < 0.78 || !clear ? 'charge' : 'beam'; if (m === last && this.reps >= 1) m = m === 'charge' ? (clear ? 'beam' : 'circle') : 'charge'; if (m === 'circle') { this.go('circle'); this.wait = 0.9; this.side = -this.side || 1; this.reps = 0; return; } this.reps = m === last ? this.reps + 1 : 0; this.lastMove = m; this.go(m);
+  }
   // how near he passes during this step
   _sweep(H, dt) { const v = this.vel, l = v.length() * dt, e = A.set(H.x - this.pos.x, H.y - this.pos.y, H.z - this.pos.z); if (l < 0.01) return e.length(); const t = cl(e.dot(B.copy(v).normalize()), 0, l); return C.copy(e).addScaledVector(B, -t).length(); }
 
@@ -153,11 +223,13 @@ export class Rival {
     }
   }
   _wall(box, c, l, hit) { const v = this.vel, s = Math.hypot(v.x, v.z) || 1, nx = hit ? hit.nx : v.x / s, nz = hit ? hit.nz : v.z / s; this.app.destruction.wallHit(box, c.x, c.y, c.z, nx, 0, nz, { by: 'rival', outward: !hit, radius: 2.4, depth: 1.6, shatter: 9, vel: { x: v.x * 0.4, y: 2, z: v.z * 0.4 } }); void l; }
-  _beaten() { const P = this.pos, g = this.app.solids.groundAt(P.x, P.z); P.y = g; this.downed = false; this.spin = this.roll = this.pitch = 0; this.vel.set(0, 0, 0); this.app.destruction.groundHit(P.x, g, P.z, 1.6); this.app.fx.ring(P.x, g, P.z, 16); this.app.cam.addShake(0.9); this.go('beaten'); this.cook = 0; this.left = false; this.say('beaten'); this.report('beaten'); this.app.hud.toast('Vanguard', 'R to arrest him. Strike him to end it. Or walk away.', ''); }
+  _beaten() { const P = this.pos, g = this.app.solids.groundAt(P.x, P.z); P.y = g; this.downed = false; this.asked = false; this.spin = this.roll = this.pitch = 0; this.vel.set(0, 0, 0); this.app.destruction.groundHit(P.x, g, P.z, 1.6); this.app.fx.ring(P.x, g, P.z, 16); this.app.cam.addShake(0.9); this.go('beaten'); this.cook = 0; this.report('beaten'); }
+  // he turned his back on them: that is an answer too
+  _away() { const s = this.app.saga; s.close(); this.speak('You just walk away? ...I will remember that you did.'); const ev = this.report('spared'); s._ending({ kind: 'spared' }, ev); this.fly = 0; this.go('gone'); }
 
   interpolate(a) { if (this.on) this.view.lerpVectors(this.prev, this.pos, a); }
   frame(dt) {
-    const show = this.on && this.state !== 'gone', k = show ? 1 : 0; if (this._show !== k) { this._show = k; this.el.classList.toggle('on', !!k); } if (show) { this.bars[0].style.width = this.strain + '%'; this.bars[1].style.width = this.hp + '%'; }
-    if (!this.on) return; this.body.setLod(this.app.gfx.camera); this.body.update(dt); this.body.eyes(this.eyeL, this.eyeR); this.mid.copy(this.eyeL).add(this.eyeR).multiplyScalar(0.5); this.fx.setEyes(this.eyeL, this.eyeR, this.glow > 0.2 ? this.glow : 0); this.fx.setBeam(this.beam ? this.end : null, 1);
+    const show = this.fighting || this.state === 'gloat', k = show ? 1 : 0; if (this._show !== k) { this._show = k; this.el.classList.toggle('on', !!k); } if (show) { this.bars[0].style.width = this.strain + '%'; this.bars[1].style.width = this.hp + '%'; }
+    if (!this.on) return; this.body.setLod(this.app.gfx.camera); this.body.update(dt); this.body.eyes(this.eyeL, this.eyeR); this.mid.copy(this.eyeL).add(this.eyeR).multiplyScalar(0.5); this.fx.setEyes(this.eyeL, this.eyeR, this.glow > 0.2 ? this.glow : 0); this.fx.setBeam(this.beam ? this.end : null, 1); if (this.shield > 0 && Math.random() < 0.5) this.app.particles.sparks(this.view.x, this.view.y + 1.1, this.view.z, Math.random() - 0.5, 0.3, Math.random() - 0.5, 2, [0.5, 0.8, 1]);
   }
 }

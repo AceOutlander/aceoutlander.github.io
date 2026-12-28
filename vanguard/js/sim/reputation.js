@@ -39,7 +39,7 @@ export class Reputation {
   // Back to a city that has not made up its mind. Rank, training, suits and the record are not touched.
   reset(why = 'reputation reset') {
     const l = this.love, f = this.fear, app = this.app; this.love = NEUTRAL.love; this.fear = NEUTRAL.fear; this.followers = Math.max(this.followers, 48_200_000); this.anger = this.owed = this.blood = 0; this.calmT = 99; this.leaks.length = 0;
-    this.history.length = 0; this.note(why, this.love - l, this.fear - f); app.escalation?.standDown(); app.crowd?.calm(); if (app.rival?.on && app.rival.state !== 'over') app.rival.callOff?.();
+    this.history.length = 0; this.note(why, this.love - l, this.fear - f); app.escalation?.standDown(); app.saga?.calm(); app.crowd?.calm(); if (app.rival?.on && app.rival.state !== 'over') app.rival.callOff?.();
   }
 
   // the deed in a few words, for the notice and the phone
@@ -48,6 +48,8 @@ export class Reputation {
     switch (e.type) {
       case EV.CIVILIAN_HURT:
         if (e.target === 'cuffed') return k ? 'killed a man in handcuffs' : 'hit a man in handcuffs';
+        if (e.duel) return `${n} people ${k ? 'caught in' : 'hurt by'} the fight with Halcyon`.replace(/^1 people/, 'a bystander');
+        if (w === 'rival') return `${n} people hit by what Halcyon brought down`;
         if (w === 'punch') return k ? 'punched a bystander to death' : 'hit a bystander';
         if (w === 'ram') return k ? `killed ${some} by flying into them` : `ran into ${some}`;
         if (w === 'shockwave') return k ? `landing shockwave killed ${k}${e.hurt ? ', knocked over ' + e.hurt : ''}` : `landing shockwave knocked over ${some}`;
@@ -55,9 +57,9 @@ export class Reputation {
         return k ? `${k > 1 ? k + ' people' : 'a bystander'} killed${w ? ' (' + w + ')' : ''}` : `${n > 1 ? some : 'a bystander'} hurt${w ? ' (' + w + ')' : ''}`;
       case EV.ATTACK_POLICE: return k ? 'killed a police officer' : 'attacked the police'; case EV.ATTACK_MILITARY: return 'attacked the army';
       case EV.RESCUE: return `rescued ${e.saved > 1 ? e.saved + ' people' : 'somebody'}`;
-      case EV.CRIME_STOPPED: return e.lethal ? 'killed a criminal' : w === 'arrest' ? 'arrested a criminal' : w === 'released' ? 'let an arrested man go' : w === 'knockout' ? 'knocked out a criminal' : 'scared off a criminal';
+      case EV.CRIME_STOPPED: return e.detail?.by ? 'Halcyon made an arrest beside him' : e.lethal ? 'killed a criminal' : w === 'arrest' ? 'arrested a criminal' : w === 'released' ? 'let an arrested man go' : w === 'knockout' ? 'knocked out a criminal' : 'scared off a criminal';
       case EV.CRIME_IGNORED: return 'ignored a crime'; case EV.PROPERTY: return 'damaged property'; case EV.BUILDING_DOWN: return w === 'rival' ? 'Halcyon brought down a building' : 'brought down a building';
-      case EV.INTIMIDATE: return 'frightened people'; case EV.FLYBY: return 'low fly-by'; case EV.SELFIE: return 'selfie with fans'; case EV.PLANE: return { landed_road: 'landed the airliner safely', landed_water: 'landed the airliner safely on the water', hard_landing: 'brought the airliner down hard, ' + (e.hurt || 0) + ' hurt', crashed: 'lost the airliner, ' + (e.killed || 0) + ' dead', ignored: 'let the airliner fall' }[e.outcome] || 'the airliner'; case EV.RIVAL: return 'Halcyon: ' + (e.outcome || ''); case EV.SPEECH: return 'spoke to the crowd';
+      case EV.INTIMIDATE: return 'frightened people'; case EV.FLYBY: return 'low fly-by'; case EV.SELFIE: return 'selfie with fans'; case EV.PLANE: return { landed_road: 'landed the airliner safely', landed_water: 'landed the airliner safely on the water', hard_landing: 'brought the airliner down hard, ' + (e.hurt || 0) + ' hurt', crashed: 'lost the airliner, ' + (e.killed || 0) + ' dead', ignored: 'let the airliner fall' }[e.outcome] || 'the airliner'; case EV.RIVAL: { const n = (e.detail?.foe || 'HALCYON').replace(/(.)(.*)/, (_, a, b) => a + b.toLowerCase()); return { warns: n + ' came to warn him', arrives: n + ' attacked', returns: n + ' came back', beaten: 'beat ' + n, killed: 'finished ' + n, spared: 'spared ' + n, humiliated: 'humiliated ' + n + ' on camera', wins: 'lost to ' + n, ally: n + ' joined him', peace: 'made peace with ' + n, breaks: n + ' turned against him' }[e.outcome] || n; } case EV.SPEECH: return 'spoke to the crowd';
     } return String(e.type).replace(/_/g, ' ');
   }
 
@@ -86,12 +88,13 @@ export class Reputation {
     else if (e.type === EV.CIVILIAN_HURT && e.target === 'military') e.type = EV.ATTACK_MILITARY;
     if (e.type === EV.CIVILIAN_HURT && e.target === 'thug' && !e.killed) return null;          /* knocked down, not killed: the crime itself says how it ended */
     if (e.type === EV.CIVILIAN_HURT && e.target === 'thug') { e.type = EV.CRIME_STOPPED; e.lethal = true; e.method = e.method || 'lethal'; }
+    { const R = this.app.rival; if (R?.fighting) this.duelT = this.app.time; e.duel = this.app.time - (this.duelT ?? -99) < 6 && (e.type === EV.PROPERTY || e.type === EV.INTIMIDATE || (e.type === EV.CIVILIAN_HURT && !['punch', 'laser', 'throw', 'grab', 'shockwave'].includes(e.method))); }          /* two of them were fighting: he gets a part of the blame, not all of it */
     const w = e.witnesses !== undefined ? e.witnesses : this.witnessesOf(e.x, e.y, e.z, e.radius || 70, e.victim);
     const seen = w.count > 0;
     const ev = this.app.log.add({
       type: e.type, pos: { x: e.x, y: e.y, z: e.z }, place: this.app.placeName?.(e.x, e.z) || '', saved: e.saved || 0, hurt: e.hurt || 0, killed: e.killed || 0,
       witnesses: w.count, filmed: w.filmed, witnessIds: w.ids.slice(0, 24), method: e.method, target: e.target, detail: e.detail, outcome: e.outcome,
-    });
+    }); if (e.duel) ev.duel = true;
     const before = { love: this.love, fear: this.fear };
     e.minor = ev.minor = e.type === EV.CIVILIAN_HURT && e.target !== 'cuffed' && !e.killed && (e.hurt || 0) <= 3 && this.anger < 1.5; ev.why = this.why(e);
     if (seen) this._apply(e, w);
@@ -111,6 +114,7 @@ export class Reputation {
       case EV.RESCUE: dl = (2 + 1.2 * (e.saved || 1)) * cam * crowd; df = -1.5 - this.fear * 0.06; break;
       case EV.CRIME_STOPPED:
         if (e.lethal) { dl = -1.6 * cam * crowd; df = 3.2 * cam * crowd; }
+        else if (e.detail?.by) { dl = 1 * cam * crowd; df = -0.5; }          /* Halcyon did the work; he only stood near it */
         else if (e.method === 'released') { dl = -2.5 * cam * crowd; df = -0.5; }
         else if (e.method === 'arrest') { dl = 3.2 * cam * crowd; df = -0.8 - this.fear * 0.06; }
         else if (e.method === 'knockout') { dl = 2.4 * cam * crowd; df = 0.2 - this.fear * 0.03; }
@@ -131,13 +135,16 @@ export class Reputation {
       case EV.BUILDING_DOWN: dl = (e.method === 'rival' ? -4 : -14) * cam; df = (e.method === 'rival' ? 3 : 16) * cam; break;
       case EV.INTIMIDATE: dl = -1.5 * cam * crowd; df = 2.5 * cam * crowd; break;
       case EV.FLYBY: dl = 0.4 * crowd; break;
-      case EV.RIVAL: { const o = e.outcome; dl = o === 'arrested' ? 22 : o === 'beaten' ? 6 : o === 'spared' ? 8 : o === 'killed' ? -6 : 0; df = o === 'killed' ? 14 : o === 'arrested' ? -14 : o === 'wins' ? -16 : 0; } break;
+      case EV.RIVAL: { const o = e.outcome; dl = { spared: 13, killed: -14, humiliated: -9, ally: 9, peace: 7, breaks: -4 }[o] || 0; df = { beaten: 4, killed: 34, humiliated: 26, spared: 8, wins: -18, ally: -8, peace: -6 }[o] || 0; } break;
       case EV.SELFIE: dl = 0.8 * crowd; break;
       case EV.PLANE: { const ok = /saved|landed/.test(e.outcome); dl = ok ? 14 - 2 * Math.min(6, e.killed || 0) : e.outcome === 'hard_landing' ? 6 - 0.03 * (e.hurt || 0) - 2 * Math.min(6, e.killed || 0) : e.outcome === 'crashed' ? -2 * cam - (e.killed || 0) / 35 : (e.detail?.near ? -8 : -3) * cam; df = ok ? -4 - this.fear * 0.12 : e.outcome === 'hard_landing' ? -1 - this.fear * 0.05 : 1; } break;
     }
+    if (e.duel || (e.method === 'rival' && e.type === EV.CIVILIAN_HURT)) { dl *= 0.25; df *= 0.4; }
+    if (e.duel || e.method === 'rival') { dl = Math.max(dl, -Math.max(0, 12 - (this.duelL || 0))); df = Math.min(df, Math.max(0, 14 - (this.duelF || 0))); this.duelL = (this.duelL || 0) - Math.min(0, dl); this.duelF = (this.duelF || 0) + Math.max(0, df); }          /* one fight can only cost him so much: what he does at the end of it counts more */
     // a public that adores him forgives a little; one that already fears him believes the worst
     if (dl < 0) { dl *= 0.35 + (100 - this.love) / 100 * 0.9; this.calmT = 0; if (!e.killed && (e.type === EV.CIVILIAN_HURT || e.type === EV.PROPERTY || e.type === EV.INTIMIDATE)) this.owed = Math.min(15, this.owed + Math.min(-dl, this.love)); }
-    else dl = Math.min(dl, e.type === EV.PLANE ? 14 : 5) / (1 + 0.05 * this.blood) * (this.app.progress?.k.presence || 1) * (0.35 + (100 - this.love) / 100 * 0.9);      // the more they love him already, the less one more good deed adds
+    else dl = Math.min(dl, e.type === EV.PLANE || e.type === EV.RIVAL ? 14 : 5) / (1 + 0.05 * this.blood) * (this.app.progress?.k.presence || 1) * (0.35 + (100 - this.love) / 100 * 0.9);      // the more they love him already, the less one more good deed adds
+    if (dl > 1.2 && [EV.RESCUE, EV.CRIME_STOPPED, EV.PLANE].includes(e.type)) { this.streak = (this.streak || 0) + 1; if (this.love < 60) dl *= 1.25 + Math.min(1, 0.16 * (this.streak - 1)); } else if (dl < -1.5 && !e.duel && e.method !== 'rival' && e.method !== 'ignored') this.streak = 0;          /* one good deed is luck; five in a row, and the city starts to talk */
     if (e.type === EV.RESCUE || (e.type === EV.CRIME_STOPPED && !e.lethal && e.method !== 'released')) this.blood = Math.max(0, this.blood - 0.3 * Math.max(1, e.saved || 1));
     this.love = clamp(this.love + dl, 0, 100);
     this.fear = clamp(this.fear + df, 0, 100);
@@ -146,7 +153,7 @@ export class Reputation {
 
   update(dt) {
     // calm returns when nothing happens, and small things are forgiven. What people died of is not
-    this.calmT += dt; this.anger = Math.max(0, this.anger - dt / 45); this.blood = Math.max(0, this.blood - dt / 180); const ease = this.calmT > 20 && this.owed > 0; this.fear = clamp(this.fear - dt * (ease ? 0.07 : 0.025), 0, 100);
+    this.calmT += dt; this.anger = Math.max(0, this.anger - dt / 45); this.blood = Math.max(0, this.blood - dt / 180); const ease = this.calmT > 20 && this.owed > 0; { const fl = this.app.saga?.floor || 0; if (this.fear > fl) this.fear = Math.max(fl, this.fear - dt * (ease ? 0.07 : 0.025)); }          /* while nothing can stop him, fear does not fade by itself */
     if (ease) { const k = Math.min(this.owed, dt * 0.05); this.owed -= k; this.love = clamp(this.love + k, 0, 100); this.back = (this.back || 0) + k; if (this.owed <= 0 || this.back > 3) { this.note('people forgave the small things', this.back, 0); this.back = 0; } }
     const t = this.app.time;
     for (let i = this.leaks.length - 1; i >= 0; i--) {
