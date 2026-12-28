@@ -1,0 +1,21 @@
+// A newspaper front page drawn on a canvas: the photo mode prints one, and the wall at home shows the best of them.
+const BODY = 'City officials declined to comment on the record. Witnesses described the scene in very different ways, and by evening the video had been watched more often than any broadcast this year. "He was just there," said one, who asked not to be named. A spokesperson said the matter was being looked into. Residents have grown used to looking up. Traffic was diverted for several hours. Shops along the avenue reported broken windows and record sales. Nobody the paper spoke to could agree on what it means, only that they would remember where they stood. ' +
+  'The mayor\'s office cancelled two appointments. A street vendor near the scene said business had doubled by noon and hoped it would stay that way. Insurers are said to be rewriting their policies again. "We used to have a clause for falling trees," one adjuster said. Engineers inspected the nearest buildings overnight and found them sound. Schools stayed open. The transit authority asked riders to allow extra time and, where possible, not to film from the tracks. A petition for a statue has passed forty thousand names; a petition against it has passed thirty-eight. ' +
+  'Asked whether the city had a plan for days like this, a senior official laughed, then asked for the laugh to be left out. The harbour ferry ran on schedule. Experts disagreed about nearly everything else. "You can admire a storm," one said, "but you still close the windows." A spokesperson for the police said every officer had returned home safely. Letters to the editor are printed on page nine, and there are more of them than usual. ' +
+  'By nightfall the crowd had thinned to a few dozen people with their phones held up at an empty sky. Weather for tomorrow: clear, with a light wind from the bay. ';
+function wrap(c, text, w) { const out = []; let l = ''; for (const t of text.split(/\s+/)) { const n = l ? l + ' ' + t : t; if (c.measureText(n).width > w && l) { out.push(l); l = t; } else l = n; } if (l) out.push(l); return out; }
+
+export function frontPage(c, x, y, w, h, { headline, outlet = 'THE HARROW LEDGER', date = '', img = null, blank = false }) {
+  const u = w / 100, serif = 'Georgia, "Times New Roman", serif'; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y);
+  c.fillStyle = '#e6dfd0'; c.fillRect(0, 0, w, h); const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, 'rgba(255,250,235,.35)'); g.addColorStop(1, 'rgba(120,96,60,.2)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#17150f'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; const name = /\d/.test(outlet) || outlet.length < 10 ? 'THE HARROW LEDGER' : outlet; let fs = 9.4 * u; c.font = `700 ${fs}px ${serif}`; while (c.measureText(name).width > 92 * u) { fs *= 0.95; c.font = `700 ${fs}px ${serif}`; } c.fillText(name, w / 2, 11 * u);
+  c.fillRect(4 * u, 13.4 * u, 92 * u, 0.5 * u); c.font = `${2.1 * u}px ${serif}`; c.textAlign = 'left'; c.fillText(date || 'City edition', 4 * u, 16.6 * u); c.textAlign = 'right'; c.fillText('Two dollars', 96 * u, 16.6 * u); c.fillRect(4 * u, 17.8 * u, 92 * u, 0.22 * u);
+  if (blank) { c.restore(); return; }
+  let s = 9 * u, L; c.textAlign = 'center'; for (;;) { c.font = `700 ${s}px ${serif}`; L = wrap(c, headline, 91 * u); if (L.length <= (h > w * 1.2 ? 4 : 3) || s < 3 * u) break; s *= 0.93; }
+  let yy = 18.6 * u; for (const l of L) { yy += s * 1.04; c.fillText(l, w / 2, yy); } yy += 3 * u;
+  const pw = 92 * u, ph = Math.min(pw * 9 / 16, h - yy - 14 * u);
+  if (img) { const iw = img.width, ih = img.height, k = Math.min(iw / pw, ih / ph); c.drawImage(img, (iw - k * pw) / 2, (ih - k * ph) / 2, k * pw, k * ph, 4 * u, yy, pw, ph); } else { c.fillStyle = '#8f897b'; c.fillRect(4 * u, yy, pw, ph); }
+  c.strokeStyle = 'rgba(20,18,12,.7)'; c.lineWidth = 0.2 * u; c.strokeRect(4 * u, yy, pw, ph); yy += ph + 2.6 * u; c.fillStyle = '#2b2820'; c.textAlign = 'left'; const t = 1.75 * u; c.font = `${t}px ${serif}`; const cw = 28.8 * u, lines = wrap(c, BODY, cw); let i = 0;
+  for (let k = 0; k < 3; k++) for (let q = yy + t; q < h - 2.4 * u && i < lines.length; q += t * 1.28) c.fillText(lines[i++], (4 + k * 31.6) * u, q);
+  c.restore();
+}

@@ -1,0 +1,114 @@
+// Everything of the city that is not the street grid itself: what lies inside the blocks outside downtown, the big
+// park, the bridge, the airport, the hills with their road and houses, and the woods where the town ends.
+import * as THREE from 'three/webgpu';
+import { yardMesher, yardMaterial } from './yards.js';
+import { Park } from './park.js';
+import { Kit, kitMaterial } from './kit.js';
+import { buildHouses } from './houses.js';
+import { buildBridge } from './bridge.js';
+import { buildAirport } from './airport.js';
+import { dressBuildings } from './dress.js';
+import { buildLandmarks } from './landmarks.js';
+import { OUT, BRIDGE, DISTRICTS } from './city.js';
+
+// A road laid over the land: a ribbon that follows the ground, cut into the slope on the high side.
+class Strip {
+  constructor(pts, half, land) {
+    this.half = half; this.p = pts.map(([x, z]) => ({ x, z, y: 0 })); const P = this.p; for (let i = 0; i < P.length; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; P[i].nx = -(b.z - a.z) / l; P[i].nz = (b.x - a.x) / l; P[i].y = Math.max(...[-1, -0.5, 0, 0.5, 1].map(k => land.meshAt(P[i].x + P[i].nx * half * k, P[i].z + P[i].nz * half * k))) + 0.12; }
+    for (let k = 0; k < 6; k++) { const y = P.map(q => q.y); for (let i = 1; i < P.length - 1; i++) P[i].y = Math.max(y[i], (y[i - 1] + y[i] * 2 + y[i + 1]) / 4); }
+    this.cells = new Map(); for (let i = 0; i < P.length - 1; i++) for (const q of [P[i], P[i + 1]]) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const key = (Math.floor(q.x / 32) + a) * 8192 + Math.floor(q.z / 32) + b; let c = this.cells.get(key); if (!c) this.cells.set(key, c = new Set()); c.add(i); }
+  }
+  // height of the road here, or null beside it; d: also give the distance to its middle
+  at(x, z, reach = this.half) { const c = this.cells.get(Math.floor(x / 32) * 8192 + Math.floor(z / 32)); if (!c) return null; let best = null, bd = reach; for (const i of c) { const a = this.p[i], b = this.p[i + 1], dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t); if (d < bd) { bd = d; best = a.y + (b.y - a.y) * t; } } return best; }
+  draw(k) {
+    const h = this.half, P = this.p, W = (q, s, y) => [q.x + q.nx * s, y, q.z + q.nz * s]; for (let i = 0; i < P.length - 1; i++) {
+      const a = P[i], b = P[i + 1]; k.paint([0.07, 0.07, 0.073], 0, 0.93).quad(W(a, h, a.y), W(b, h, b.y), W(b, -h, b.y), W(a, -h, a.y)); k.paint([0.5, 0.36, 0.06], 0, 0.7); if (i % 3) k.quad(W(a, 0.07, a.y + 0.015), W(b, 0.07, b.y + 0.015), W(b, -0.07, b.y + 0.015), W(a, -0.07, a.y + 0.015)); k.paint([0.5, 0.49, 0.46], 0, 0.7); for (const s of [h - 0.3, -h + 0.42]) k.quad(W(a, s, a.y + 0.015), W(b, s, b.y + 0.015), W(b, s - 0.12, b.y + 0.015), W(a, s - 0.12, a.y + 0.015));
+      k.paint([0.17, 0.15, 0.11], 1, 0.95); k.quad(W(b, h, b.y), W(a, h, a.y), W(a, h + 3.4, a.y - 3), W(b, h + 3.4, b.y - 3)); k.quad(W(a, -h, a.y), W(b, -h, b.y), W(b, -h - 3.4, b.y - 3), W(a, -h - 3.4, a.y - 3));
+    }
+  }
+}
+
+export class Outland {
+  constructor(app, rng) { this.app = app; this.rng = rng; this.queue = []; this.strips = []; this.add = (type, x, y, z, yaw, o) => { this.queue.push([type, x, y, z, yaw, o]); return true; }; }
+
+  build(scene) {
+    const { app, rng, add } = this, { city, env, land, buildings } = app, mat = this.mat = kitMaterial(env), yards = yardMesher();
+    for (const y of city.yards) yards.quad(y.kind, y.x0, y.z0, y.x1, y.z1, 0.15 + 0.03 + y.lift);
+    this._hills(city, land, buildings, rng);
+    this.places = buildLandmarks(city, rng, scene, mat); if (this.places.pitch) yards.quad('pitch', ...this.places.pitch, 0.22);
+    buildHouses(city, rng, mat, scene, yards, add);
+    dressBuildings(city, rng, scene, mat, this.places.solids);
+    this.bridge = buildBridge(city, scene, mat); this.airport = buildAirport(city, land, scene, mat, env, add);
+    for (const [x, y, z, yaw] of this.bridge.lamps) add('street_light', x, y, z, yaw);
+    scene.add(this.yards = yards.mesh(yardMaterial(env), 'yards'));
+    this.park = new Park(city.blocks.find(b => b.common)); this.park.build(scene, env, land); this._plantPark(); this._woods(land);
+    const k = new Kit(); for (const s of this.strips) s.draw(k); const m = k.mesh(kitMaterial(env, true), 'country_roads'); if (m) { m.castShadow = false; scene.add(m); }
+    return this;
+  }
+
+  // The road that winds up Sable Hills with houses on both sides, the country roads, the lookout at the top.
+  _hills(city, land, B, rng) {
+    const b = city.bounds, z0 = city.zs[OUT.e[1]], pts = [[b.x1 + 150, z0], [b.x1 + 170, z0]]; let x = pts[1][0], z = z0, a = 0, side = -1, run = 0;
+    for (let n = 0; n < 190; n++) {
+      let best = null, bs = 1e9; const h = land.meshAt(x, z); for (let q = -4; q <= 4; q++) { const t = a + q * 0.13, nx = x + Math.cos(t) * 12, nz = z + Math.sin(t) * 12, g = (land.meshAt(nx, nz) - h) / 12, s = Math.abs(g - 0.085) * 9 + Math.abs(q) * 0.09 + (Math.sign(q) === side ? 0 : 0.16) + (nx < b.x1 + 190 ? 5 : 0) + Math.max(0, Math.abs(nz - z0) - 620) * 0.01 + (pts.length > 14 && pts.slice(0, -12).some(p => Math.hypot(p[0] - nx, p[1] - nz) < 46) ? 3 : 0); if (s < bs) { bs = s; best = [nx, nz, t]; } }
+      [x, z, a] = best; pts.push([x, z]); if (++run > 22) { run = 0; side = -side; } if (land.meshAt(x, z) > 235) break;
+    }
+    const S = new Strip(pts, 4.2, land); this.strips.push(S); this.hillTop = { x, z, y: S.p[S.p.length - 1].y };
+    for (const i of OUT.n) { const p = [], X = city.xs[i], s = i * 1.7; for (let t = 0; t <= 150; t++) p.push([X + (1 - Math.cos(t / 40)) * 60 * Math.sin(s + 1) + Math.sin(t / 17 + s) * Math.min(40, t * 0.5), b.z0 - 415 - t * 13]); this.strips.push(new Strip(p, 5, land)); }
+    for (const j of [OUT.e[0], OUT.e[2]]) { const p = []; for (let t = 0; t <= 60; t++) p.push([b.x1 + 145 + t * 11, city.zs[j] + Math.sin(t / 12) * t * (j === OUT.e[0] ? -1.6 : 1.6)]); this.strips.push(new Strip(p, 4.2, land)); }
+    { const p = []; const xe = b.x0 + 16 - BRIDGE.len; for (let t = 0; t <= 46; t++) p.push([xe + 6 - t * 11, city.zs[BRIDGE.row] + Math.sin(t / 9) * t * 2.1]); const H = new Strip(p, 5, land); this.strips.push(H); H.p[0].y = Math.max(H.p[0].y, BRIDGE.end); }
+    // houses beside it, dug into the slope on a footing
+    let last = 0; for (let i = 8; i < S.p.length - 6; i++) for (const s of [-1, 1]) {
+      const q = S.p[i], off = 17 + rng() * 5, hx = q.x + q.nx * s * off, hz = q.z + q.nz * s * off; if (rng() < 0.42 || city.houses.some(h => Math.hypot(h.b.x - hx, h.b.z - hz) < 24) || S.at(hx, hz, 13) !== null) continue;
+      const w = 11 + rng() * 5, d = 9 + rng() * 3, C = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].map(([u, v]) => land.meshAt(hx + u * w / 2, hz + v * d / 2)), hi = Math.max(...C), lo = Math.min(...C); if (hi - lo > 6.5) continue;
+      const dir = q.z > hz ? 1 : -1, bld = B.add({ x: hx, z: hz, w, d, floors: rng() < 0.6 ? 1 : 0, style: rng() < 0.75 ? 'houseRender' : 'houseBrick', base: hi + 0.1, homes: true, roof: true }, rng); bld.noShops = true; bld.district = 'hills'; bld.foot = lo;
+      city.houses.push({ b: bld, dir, face: dir > 0 ? 0 : 2, hill: true, axis: rng() < 0.6 ? 0 : 1, rise: 2 + rng() * 1.4, hip: rng() < 0.4, tone: Math.floor(rng() * 5), porch: rng() < 0.6, door: Math.floor(rng() * 6), left: rng() < 0.5 }); last = i;
+    }
+    void last; city.spots.push({ kind: 'mast', x: this.hillTop.x + 26, z: this.hillTop.z, y: land.meshAt(this.hillTop.x + 26, this.hillTop.z) }, { kind: 'observatory', x: this.hillTop.x - 6, z: this.hillTop.z - 26, y: Math.max(land.meshAt(this.hillTop.x - 6, this.hillTop.z - 26), land.meshAt(this.hillTop.x - 6, this.hillTop.z - 14)) }, { kind: 'lighthouse', x: b.x0 - 1575 - 40, z: city.zs[BRIDGE.row] + 330, y: 0 });
+    const L = city.spots[city.spots.length - 1]; for (let t = -1600; t > -2300; t -= 12) if (land.meshAt(b.x0 + t, L.z) > 12) { L.x = b.x0 + t - 14; L.y = land.meshAt(L.x, L.z); break; }
+  }
+
+  _plantPark() {
+    const { park: P, rng, add } = this, pick = a => a[Math.floor(rng() * a.length)], spots = [], free = (x, z, r) => { const c = Math.floor(x / 16) * 4096 + Math.floor(z / 16); for (const [a, b, q] of spots) if (Math.abs(a - x) < 20 && Math.hypot(a - x, b - z) < Math.max(r, q)) return false; void c; return true; };
+    const meadow = (x, z) => ((x - P.cx + 10) / 82) ** 2 + ((z - P.cz - 118) / 38) ** 2 < 1; let n = 0;
+    for (let t = 0; t < 9000 && n < 760; t++) {
+      const x = P.x0 + 3 + rng() * (P.W - 6), z = P.z0 + 3 + rng() * (P.D - 6), wood = Math.sin(x * 0.021 + 2) + Math.cos(z * 0.027) + Math.sin((x + z) * 0.013) > 0.35; if (!wood && rng() < 0.86) continue; if (meadow(x, z) || P.lake(x, z) > -5 || P.pathDist(x, z) < 2.4) continue; const big = rng() < 0.55, r = wood ? (big ? 6.5 : 4.2) : 12; if (!free(x, z, r)) continue;
+      spots.push([x, z, r]); add('tree_' + (big ? 'park' : rng() < 0.7 ? 'street' : 'orn') + '_' + pick(['a', 'b', 'c']), x, P.heightAt(x, z) - 0.05, z, rng() * 6.283, { scale: big ? 0.62 + rng() * 0.45 : 0.7 + rng() * 0.45 }); n++;
+    }
+    // benches, lamps and bins along the paths, beside the gravel and facing it
+    for (const [p, w] of P.paths) { let s = 8 + rng() * 6, d = 0; for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], l = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / l, tz = (bz - az) / l; while (d + l > s) { const u = s - d, sd = rng() < 0.5 ? 1 : -1, x = ax + tx * u - tz * sd * (w / 2 + 0.8), z = az + tz * u + tx * sd * (w / 2 + 0.8), k = rng(); s += 9 + rng() * 9; if (!P.inside(x, z) || P.pathDist(x, z) < 0.5 || P.lake(x, z) > -3) continue; const yaw = Math.atan2(tz * sd, -tx * sd), y = P.heightAt(x, z); if (k < 0.45) { add('bench', x, y, z, yaw); if (rng() < 0.4) add('litter_bin', x + tx * 1.7, P.heightAt(x + tx * 1.7, z + tz * 1.7), z + tz * 1.7, yaw); } else add('street_light', x, y, z, yaw, { scale: 0.46 }); } d += l; } }
+  }
+
+  _woods(land) {
+    const { app, rng } = this, { city } = app, b = city.bounds, pick = a => a[Math.floor(rng() * a.length)], A = b.z1, out = this.woods = [], hash = new Set(), hw = city.houses.filter(h => h.hill);
+    const n2 = (x, z) => Math.sin(x * 0.0061 + 1.3) + Math.cos(z * 0.0073) + 0.8 * Math.sin((x - z) * 0.0113) + 0.6 * Math.cos(x * 0.019 + z * 0.023);
+    const fits = (x, z) => { const h = land.meshAt(x, z); if (h < 0.15 && x < land.coastX(z) + 30) return null; if (h < 1 && x < land.coastX(z) + 12) return null; if (h < -0.5 || h > 330) return null; if (z > A + 280 && z < A + 830 && x < 1220) return null; if (z > A && z < A + 300 && Math.abs(x - city.xs[10]) < 16) return null; for (const i of OUT.n) if (z < b.z0 && z > b.z0 - 430 && Math.abs(x - city.xs[i]) < 14) return null; for (const j of OUT.e) if (x < b.x1 + 170 && Math.abs(z - city.zs[j]) < 10) return null; for (const s of this.strips) if (s.at(x, z, s.half + 4.5) !== null) return null; return h; };
+    const max = { low: 2500, medium: 5000, high: 9000, ultra: 14000 }[app.gfx.presetName] || 7000; let t = 0;
+    while (out.length < max && t++ < max * 14) {
+      let x, z; const k = rng(); if (k < 0.34) { x = b.x0 - 30 + rng() * 2300; z = b.z0 - 12 - rng() ** 1.4 * 1300; } else if (k < 0.72) { x = b.x1 + 14 + rng() ** 1.3 * 1500; z = -1500 + rng() * 2700; } else if (k < 0.86) { x = b.x0 + rng() * 2600; z = A + 14 + rng() * 270; } else { x = -3150 + rng() * 1200; z = -1450 + rng() * 1850; }
+      if (x > b.x0 && x < b.x1 + 8 && z > b.z0 - 8 && z < b.z1 + 8) continue; const g = n2(x, z); if (g < 0.1 && rng() < 0.93) continue; const key = Math.floor(x / 5.4) * 8192 + Math.floor(z / 5.4); if (hash.has(key)) continue; const h = fits(x, z); if (h === null || hw.some(q => Math.abs(q.b.x - x) < 13 && Math.abs(q.b.z - z) < 11)) continue; hash.add(key);
+      out.push(['tree_' + (rng() < 0.5 ? 'park' : 'street') + '_' + pick(['a', 'b', 'c']), x, h - 0.1, z, rng() * 6.283, 0.75 + rng() * 0.65]);
+    }
+  }
+
+  // the trees, lamps and benches asked for above become real props once the models are loaded
+  furnish(sim) { for (const [type, x, y, z, yaw, o] of this.queue) sim.add(type, x, y, z, yaw, { ...o }); for (const [type, x, y, z, yaw, s] of this.woods) sim.add(type, x, y, z, yaw, { scale: s, wood: true }); this.queue.length = 0; this.woods.length = 0; }
+
+  // How much of each district is heard here (0 to 1 each), and what is underfoot.
+  mix(x, z) {
+    const c = this.app.city, b = c.bounds, out = {}, add = (k, w) => { out[k] = (out[k] || 0) + w; }; let sum = 0;
+    for (const [dx, dz, w] of [[0, 0, 2], [55, 0, 1], [-55, 0, 1], [0, 55, 1], [0, -55, 1]]) { const X = x + dx, Z = z + dz, q = c.blockAt(X, Z); let k = null; if (q) k = q.common || q.park ? 'park' : q.kind === 'arcade' || q.kind === 'mall' ? 'shopping' : DISTRICTS[q.district]?.bed || 'quiet'; else if (Z > b.z1 + 250 && X > -1000 && X < 1300) k = 'airport'; else if (X < b.x0 + 14) k = 'harbour'; else k = 'park'; add(k, w); sum += w; }
+    for (const k in out) out[k] /= sum; const shore = Math.max(0, 1 - Math.abs(x - this.app.land.coastX(z)) / 110); if (shore > 0) out.harbour = Math.max(out.harbour || 0, shore * 0.9); return out;
+  }
+  use(x, z) {
+    const c = this.app.city, b = c.bounds, q = c.blockAt(x, z), P = this.park; if (P.inside(x, z)) return P.lake(x, z) > 0 ? 'water' : P.pathDist(x, z) < 0 ? 'gravel' : 'grass'; if (q) { if (x < q.x0 + 4.6 || x > q.x1 - 4.6 || z < q.z0 + 4.6 || z > q.z1 - 4.6) return 'concrete'; let k = q.park ? 'grass' : 'concrete'; for (const y of q.yards || []) if (x > y.x0 && x < y.x1 && z > y.z0 && z < y.z1) k = y.kind === 'garden' || y.kind === 'pitch' ? 'grass' : y.kind === 'gravel' ? 'gravel' : 'concrete'; return k; }
+    if (x > b.x0 - 30 && x < b.x1 && z > b.z0 && z < b.z1) return 'concrete'; for (const s of this.strips) if (s.at(x, z) !== null) return 'concrete'; const A = this.airport; if (Math.abs(z - A.runway.z) < 24 || Math.abs(z - A.taxi) < 9 || (x > A.apron[0] && x < A.apron[2] && z > A.apron[1] && z < A.apron[3])) return 'concrete'; return 'grass';
+  }
+
+  addSolids(solids) {
+    const put = (l, type) => { for (const s of l) solids.add(...s, { type }); }; put(this.places.solids, 'place'); put(this.airport.solids, 'place'); put(this.bridge.solids, 'bridge');
+    for (const h of this.app.city.houses) if (h.gbox) { const [x, z, w, d] = h.gbox; solids.add(x - w / 2, 0, z - d / 2, x + w / 2, 2.9, z + d / 2, { type: 'place' }); }
+    this.park.addSolids(solids); const base = solids.terrain, strips = this.strips; solids.terrain = (x, z) => { let y = base(x, z); if (y > -0.5) for (const s of strips) { const h = s.at(x, z); if (h !== null && h > y) y = h; } return y; };
+  }
+}
+void THREE;

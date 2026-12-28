@@ -1,0 +1,76 @@
+{
+ "id": "kloofendal_48d_partly_cloudy_puresky",
+ "source": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+ "license": "CC0",
+ "exposure": 1.4558755954303704,
+ "clip": 24,
+ "below": 0.035,
+ "sunDir": [
+  -0.55428,
+  0.74178,
+  -0.37753
+ ],
+ "sunElevationDeg": 47.88,
+ "sunU": 0.59516,
+ "sunPeakLuminance": 109259,
+ "sunColor": [
+  0.9758,
+  1,
+  0.9176
+ ],
+ "zenith": [
+  0.7952,
+  0.8578,
+  1.0831
+ ],
+ "horizonSunSide": [
+  1.107,
+  1.2462,
+  1.5205
+ ],
+ "horizonAway": [
+  0.423,
+  0.4385,
+  0.5533
+ ],
+ "horizonAll": [
+  0.6411,
+  0.6891,
+  0.8363
+ ],
+ "skyAverage": [
+  0.6055,
+  0.6939,
+  0.9796
+ ],
+ "sunIrradiance": [
+  6.463,
+  6.514,
+  5.938
+ ],
+ "skyIrradiance": [
+  1.876,
+  2.167,
+  3.141
+ ],
+ "files": {
+  "8k": {
+   "file": "day_8k.webp",
+   "width": 8192,
+   "height": 2191,
+   "bytes": 1017644
+  },
+  "4k": {
+   "file": "day_4k.webp",
+   "width": 4096,
+   "height": 1096,
+   "bytes": 351436
+  },
+  "2k": {
+   "file": "day_2k.webp",
+   "width": 2048,
+   "height": 548,
+   "bytes": 74166
+  }
+ }
+}

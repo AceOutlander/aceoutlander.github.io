@@ -1,0 +1,401 @@
+{
+ "version": 1,
+ "id": "rival",
+ "name": "HALCYON",
+ "generator": "tools/vanguard/hero (see README.md there)",
+ "source": {
+  "name": "Microsoft Rocketbox Avatar Library",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox",
+  "license": "MIT",
+  "avatars": {
+   "body": "Professions/Sports_Male_01",
+   "head": "Adults/Male_Adult_16"
+  }
+ },
+ "units": "metres",
+ "up": "+Y",
+ "forward": "+Z",
+ "fps": 30,
+ "notes": [
+  "rival.glb holds the same 52-joint skeleton as vanguard.glb (names, order, bind pose), so every clip of anims_hero.glb and people/anims_male.glb plays on it unchanged. Nodes rival_LOD0, rival_LOD1, rival_LOD2.",
+  "Each mesh has three primitives: material `body` (suit, armour, head, hair, mouth), material `eyes` (the eyeballs) and material `glow` (the light strips).",
+  "Material `glow` has no textures: a dark base colour, emissiveFactor and KHR_materials_emissive_strength. Code that sets emissiveNode on every material that is not `eyes` must leave `glow` out, or the strips go dark. Its brightness can be driven through emissiveIntensity.",
+  "suggestedScale is for the root of the character (feet at 0): it makes him a little taller than Vanguard without touching the shared skeleton.",
+  "Textures and morph targets are laid out as described in manifest.json. Left and right armour plates share their texture area, except the upper chest plates."
+ ],
+ "files": {
+  "rival.glb": 1010436,
+  "rival_color.webp": 311628,
+  "rival_normal.webp": 284694,
+  "rival_orm.webp": 271878,
+  "rival_manifest.json": 7110
+ },
+ "totalBytes": 1885746,
+ "model": "rival.glb",
+ "textures": {
+  "color": "rival_color.webp",
+  "normal": "rival_normal.webp",
+  "orm": "rival_orm.webp",
+  "size": 2048
+ },
+ "height": 1.798,
+ "suggestedScale": 1.04,
+ "eyeCentre": {
+  "x": 0.0319,
+  "y": 1.6799,
+  "z": 0.1011
+ },
+ "materials": [
+  "body",
+  "eyes",
+  "glow"
+ ],
+ "glow": {
+  "emissiveFactor": [
+   0.06,
+   0.4,
+   1.0
+  ],
+  "emissiveStrength": 4.0
+ },
+ "eyesUvRect": [
+  0.6416,
+  0.42676,
+  0.75537,
+  0.54102
+ ],
+ "morphTargets": [
+  "smile",
+  "smirk",
+  "angry",
+  "blink",
+  "jaw_open"
+ ],
+ "lods": [
+  {
+   "node": "rival_LOD0",
+   "triangles": 27857,
+   "vertices": 15779,
+   "trianglesByMaterial": {
+    "body": 26473,
+    "eyes": 252,
+    "glow": 1132
+   },
+   "morphTargets": true,
+   "jointCount": 52
+  },
+  {
+   "node": "rival_LOD1",
+   "triangles": 9889,
+   "vertices": 5950,
+   "trianglesByMaterial": {
+    "body": 9320,
+    "eyes": 150,
+    "glow": 419
+   },
+   "morphTargets": true,
+   "jointCount": 52
+  },
+  {
+   "node": "rival_LOD2",
+   "triangles": 3365,
+   "vertices": 2226,
+   "trianglesByMaterial": {
+    "body": 3148,
+    "eyes": 27,
+    "glow": 190
+   },
+   "morphTargets": false,
+   "jointCount": 22
+  }
+ ],
+ "skeleton": {
+  "name": "male",
+  "jointCount": 52,
+  "coreJointCount": 22,
+  "joints": [
+   "pelvis",
+   "spine",
+   "spine1",
+   "spine2",
+   "neck",
+   "head",
+   "clavicle_l",
+   "upperarm_l",
+   "forearm_l",
+   "hand_l",
+   "clavicle_r",
+   "upperarm_r",
+   "forearm_r",
+   "hand_r",
+   "thigh_l",
+   "calf_l",
+   "foot_l",
+   "toe_l",
+   "thigh_r",
+   "calf_r",
+   "foot_r",
+   "toe_r",
+   "thumb1_l",
+   "thumb2_l",
+   "thumb3_l",
+   "index1_l",
+   "index2_l",
+   "index3_l",
+   "middle1_l",
+   "middle2_l",
+   "middle3_l",
+   "ring1_l",
+   "ring2_l",
+   "ring3_l",
+   "pinky1_l",
+   "pinky2_l",
+   "pinky3_l",
+   "thumb1_r",
+   "thumb2_r",
+   "thumb3_r",
+   "index1_r",
+   "index2_r",
+   "index3_r",
+   "middle1_r",
+   "middle2_r",
+   "middle3_r",
+   "ring1_r",
+   "ring2_r",
+   "ring3_r",
+   "pinky1_r",
+   "pinky2_r",
+   "pinky3_r"
+  ],
+  "translatedJoints": [
+   "pelvis",
+   "spine",
+   "clavicle_l",
+   "clavicle_r",
+   "thigh_l",
+   "thigh_r"
+  ]
+ },
+ "animationFile": "anims_hero.glb",
+ "animationNode": "skeleton_male",
+ "clips": [
+  {
+   "name": "hover_idle",
+   "duration": 4.0,
+   "frames": 121,
+   "loop": true,
+   "stance": "air"
+  },
+  {
+   "name": "hover_arms_crossed",
+   "duration": 4.0,
+   "frames": 121,
+   "loop": true,
+   "stance": "air"
+  },
+  {
+   "name": "fly_cruise",
+   "duration": 2.0,
+   "frames": 61,
+   "loop": true,
+   "stance": "air"
+  },
+  {
+   "name": "fly_fast",
+   "duration": 2.0,
+   "frames": 61,
+   "loop": true,
+   "stance": "air"
+  },
+  {
+   "name": "land_impact",
+   "duration": 1.2,
+   "frames": 37,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "land_soft",
+   "duration": 0.7,
+   "frames": 22,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "takeoff",
+   "duration": 0.6,
+   "frames": 19,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "punch_r",
+   "duration": 0.4667,
+   "frames": 15,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "punch_l",
+   "duration": 0.4667,
+   "frames": 15,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "smash_down",
+   "duration": 0.8,
+   "frames": 25,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "grab_lift",
+   "duration": 0.7,
+   "frames": 22,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "hold_overhead",
+   "duration": 2.0,
+   "frames": 61,
+   "loop": true,
+   "stance": "ground"
+  },
+  {
+   "name": "throw_overhead",
+   "duration": 0.6,
+   "frames": 19,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "grab_one_hand",
+   "duration": 0.4,
+   "frames": 13,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "hold_one_hand",
+   "duration": 2.0,
+   "frames": 61,
+   "loop": true,
+   "stance": "ground"
+  },
+  {
+   "name": "throw_one_hand",
+   "duration": 0.5,
+   "frames": 16,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "heat_vision",
+   "duration": 2.0,
+   "frames": 61,
+   "loop": true,
+   "stance": "ground"
+  },
+  {
+   "name": "stagger_back",
+   "duration": 0.6,
+   "frames": 19,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "walk_proud",
+   "duration": 1.1,
+   "frames": 34,
+   "loop": true,
+   "stance": "ground",
+   "speed": 1.05
+  },
+  {
+   "name": "run_super",
+   "duration": 0.5333,
+   "frames": 17,
+   "loop": true,
+   "stance": "ground",
+   "speed": 6.75
+  },
+  {
+   "name": "wave_crowd",
+   "duration": 3.0,
+   "frames": 91,
+   "loop": true,
+   "stance": "ground"
+  },
+  {
+   "name": "arms_wide",
+   "duration": 3.0,
+   "frames": 91,
+   "loop": true,
+   "stance": "ground"
+  },
+  {
+   "name": "phone_hold",
+   "duration": 3.0,
+   "frames": 91,
+   "loop": true,
+   "stance": "ground"
+  },
+  {
+   "name": "selfie",
+   "duration": 3.0,
+   "frames": 91,
+   "loop": true,
+   "stance": "ground"
+  }
+ ],
+ "attachments": {
+  "handBones": [
+   "hand_l",
+   "hand_r"
+  ],
+  "phone": {
+   "size": [
+    0.072,
+    0.148,
+    0.008
+   ],
+   "hand_l": {
+    "position": [
+     0.0604,
+     0.0202,
+     0.0
+    ],
+    "rotation": [
+     0.55593,
+     0.55181,
+     0.44799,
+     -0.431
+    ]
+   },
+   "hand_r": {
+    "position": [
+     0.0605,
+     0.0184,
+     0.0078
+    ],
+    "rotation": [
+     -0.44799,
+     -0.431,
+     -0.55592,
+     0.55181
+    ]
+   },
+   "clips": {
+    "phone_hold": "hand_l",
+    "selfie": "hand_r"
+   }
+  }
+ },
+ "colors": {
+  "suit": "#e3e7ec",
+  "plates": "#626973",
+  "glow": "#4fb4ff"
+ }
+}

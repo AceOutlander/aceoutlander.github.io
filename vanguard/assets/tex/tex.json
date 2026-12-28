@@ -1,0 +1,254 @@
+{
+ "asphalt": {
+  "id": "asphalt_02",
+  "size": 1024,
+  "avg": [
+   90,
+   90,
+   85
+  ],
+  "bytes": {
+   "c": 227318,
+   "n": 1247131,
+   "arm": 247892
+  }
+ },
+ "asphalt_aerial": {
+  "id": "aerial_asphalt_01",
+  "size": 1024,
+  "avg": [
+   102,
+   98,
+   103
+  ],
+  "bytes": {
+   "c": 223359,
+   "n": 131215,
+   "arm": 218132
+  }
+ },
+ "sidewalk": {
+  "id": "concrete_pavement",
+  "size": 1024,
+  "avg": [
+   127,
+   116,
+   102
+  ],
+  "bytes": {
+   "c": 220610,
+   "n": 1221197,
+   "arm": 207475
+  }
+ },
+ "plaza": {
+  "id": "large_grey_tiles",
+  "size": 1024,
+  "avg": [
+   132,
+   126,
+   115
+  ],
+  "bytes": {
+   "c": 221113,
+   "n": 697014,
+   "arm": 231754
+  }
+ },
+ "concrete": {
+  "id": "concrete_wall_008",
+  "size": 1024,
+  "avg": [
+   141,
+   133,
+   112
+  ],
+  "bytes": {
+   "c": 190307,
+   "n": 405253,
+   "arm": 161036
+  }
+ },
+ "concrete_panel": {
+  "id": "concrete_tile_facade",
+  "size": 1024,
+  "avg": [
+   54,
+   56,
+   60
+  ],
+  "bytes": {
+   "c": 183796,
+   "n": 179415,
+   "arm": 124678
+  }
+ },
+ "cladding": {
+  "id": "rectangular_facade_tiles",
+  "size": 1024,
+  "avg": [
+   88,
+   86,
+   79
+  ],
+  "bytes": {
+   "c": 172794,
+   "n": 171918,
+   "arm": 138121
+  }
+ },
+ "brick": {
+  "id": "red_brick_03",
+  "size": 1024,
+  "avg": [
+   106,
+   83,
+   75
+  ],
+  "bytes": {
+   "c": 247205,
+   "n": 1188198,
+   "arm": 222541
+  }
+ },
+ "granite": {
+  "id": "granite_tile",
+  "size": 1024,
+  "avg": [
+   78,
+   78,
+   79
+  ],
+  "bytes": {
+   "c": 190862,
+   "n": 479930,
+   "arm": 184176
+  }
+ },
+ "metal": {
+  "id": "metal_plate",
+  "size": 1024,
+  "avg": [
+   61,
+   50,
+   28
+  ],
+  "bytes": {
+   "c": 215129,
+   "n": 202551,
+   "arm": 284578
+  }
+ },
+ "roof": {
+  "id": "gravel_concrete_03",
+  "size": 1024,
+  "avg": [
+   90,
+   90,
+   83
+  ],
+  "bytes": {
+   "c": 207699,
+   "n": 166016,
+   "arm": 78666
+  }
+ },
+ "grass": {
+  "id": "leafy_grass",
+  "size": 1024,
+  "avg": [
+   151,
+   131,
+   89
+  ],
+  "bytes": {
+   "c": 268503,
+   "n": 333872,
+   "arm": 238812
+  }
+ },
+ "terrain": {
+  "id": "aerial_grass_rock",
+  "size": 1024,
+  "avg": [
+   114,
+   97,
+   37
+  ],
+  "bytes": {
+   "c": 246836,
+   "n": 318892,
+   "arm": 244050
+  }
+ },
+ "rock": {
+  "id": "rocky_terrain_02",
+  "size": 1024,
+  "avg": [
+   80,
+   78,
+   28
+  ],
+  "bytes": {
+   "c": 219080,
+   "n": 281445,
+   "arm": 155827
+  }
+ },
+ "sand": {
+  "id": "coast_sand_01",
+  "size": 1024,
+  "avg": [
+   130,
+   114,
+   91
+  ],
+  "bytes": {
+   "c": 230155,
+   "n": 313739,
+   "arm": 194621
+  }
+ },
+ "deck": {
+  "id": "wood_floor_deck",
+  "size": 1024,
+  "avg": [
+   110,
+   52,
+   14
+  ],
+  "bytes": {
+   "c": 231544,
+   "n": 149810,
+   "arm": 199528
+  }
+ },
+ "rubble": {
+  "id": "concrete_debris",
+  "size": 1024,
+  "avg": [
+   146,
+   134,
+   120
+  ],
+  "bytes": {
+   "c": 223375,
+   "n": 341130,
+   "arm": 254069
+  }
+ },
+ "broken": {
+  "id": "rebar_reinforced_concrete",
+  "size": 1024,
+  "avg": [
+   151,
+   105,
+   95
+  ],
+  "bytes": {
+   "c": 213984,
+   "n": 251170,
+   "arm": 185433
+  }
+ }
+}

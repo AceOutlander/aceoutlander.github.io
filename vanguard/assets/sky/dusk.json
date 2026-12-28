@@ -1,0 +1,70 @@
+{
+ "id": "qwantani_dusk_2_puresky",
+ "source": "https://polyhaven.com/a/qwantani_dusk_2_puresky",
+ "license": "CC0",
+ "exposure": 0.6318803376610554,
+ "clip": 24,
+ "below": 0.035,
+ "sunDir": [
+  -0.7359,
+  0.37203,
+  -0.56573
+ ],
+ "sunElevationDeg": 21.84,
+ "sunU": 0.60431,
+ "sunPeakLuminance": 4.7,
+ "sunColor": [
+  1,
+  0.6386,
+  0.7203
+ ],
+ "zenith": [
+  0.3665,
+  0.4201,
+  0.7374
+ ],
+ "horizonSunSide": [
+  2.5984,
+  1.176,
+  1.0232
+ ],
+ "horizonAway": [
+  0.3149,
+  0.2769,
+  0.3954
+ ],
+ "horizonAll": [
+  0.7394,
+  0.4735,
+  0.5618
+ ],
+ "skyAverage": [
+  0.7534,
+  0.6475,
+  0.9398
+ ],
+ "sunIrradiance": [
+  0.014,
+  0.009,
+  0.01
+ ],
+ "skyIrradiance": [
+  2.34,
+  2.113,
+  3.144
+ ],
+ "files": {
+  "4k": {
+   "file": "dusk_4k.webp",
+   "width": 4096,
+   "height": 1096,
+   "bytes": 184860
+  },
+  "2k": {
+   "file": "dusk_2k.webp",
+   "width": 2048,
+   "height": 548,
+   "bytes": 16320
+  }
+ }
+}

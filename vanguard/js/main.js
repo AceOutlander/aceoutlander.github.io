@@ -1,0 +1,345 @@
+// VANGUARD: boot, loading screen, main loop.
+import * as THREE from 'three/webgpu';
+import { color, screenUV } from 'three/tsl';
+import { params, VERSION, PRESETS } from './core/config.js';
+import { Gfx } from './gfx/renderer.js';
+import { Sky } from './gfx/sky.js';
+import { Textures } from './gfx/textures.js';
+import { buildCity, SIDEWALK } from './world/city.js';
+import { Outland } from './world/outland.js';
+import { Penthouse } from './world/penthouse.js';
+import { makeRng } from './core/rng.js';
+import { Debug } from './core/debug.js';
+import { Input } from './core/input.js';
+import { EventLog } from './core/events.js';
+import { Solids, solidsFromBuildings } from './sim/solids.js';
+import { ContactShadows } from './gfx/contact.js';
+import { Goods } from './sim/goods.js';
+import { Collapse } from './sim/collapse.js';
+import { Intro } from './sim/intro.js';
+import { WallHoles } from './gfx/wallholes.js';
+import { Shops } from './sim/shopsim.js';
+import { planShops } from './world/shops.js';
+import { loadRooms, roomPicture } from './gfx/shopmat.js';
+import { Player, ChaseCamera } from './sim/player.js';
+import { Hero } from './sim/hero.js';
+import { Physics, Debris } from './sim/physics.js';
+import { Particles } from './gfx/particles.js';
+import { Destruction } from './sim/destruction.js';
+import { People } from './gfx/people.js';
+import { Crowd } from './sim/crowd.js';
+import { Ragdolls } from './sim/ragdoll.js';
+import { Powers } from './sim/powers.js';
+import { Reputation } from './sim/reputation.js';
+import { Fx } from './gfx/fx.js';
+import { Decals, DECAL } from './gfx/decals.js';
+import { Hud } from './ui/hud.js';
+import { Lines } from './sim/lines.js';
+import { Crimes } from './sim/crimes.js';
+import { wetUniforms } from './gfx/wet.js';
+import { Progress } from './sim/progress.js';
+import { Wardrobe } from './gfx/suits.js';
+import { PhotoMode } from './ui/photomode.js';
+import { Plumes } from './gfx/plumes.js';
+import { Beat } from './sim/beat.js';
+import { Home } from './sim/home.js';
+import { Handhelds } from './gfx/handheld.js';
+import { Appearances } from './sim/appearances.js';
+import { Broadcast } from './sim/broadcast.js';
+import { Weather } from './gfx/weather.js';
+import { Daytime } from './gfx/daytime.js';
+import { NightLights } from './gfx/nightlight.js';
+import { Rival } from './sim/rival.js';
+import { Streets } from './sim/streets.js';
+import { Troubles } from './sim/troubles.js';
+import { Forces } from './sim/forces.js';
+import { Airliners, parkedSolids } from './sim/airliner.js';
+import { Missions } from './sim/missions.js';
+import { Vehicles } from './gfx/vehicles.js';
+import { Traffic } from './sim/traffic.js';
+import { Props } from './gfx/props.js';
+import { Hits } from './sim/hits.js';
+import { HitView } from './ui/hitview.js';
+import { PropSim } from './sim/propsim.js';
+import { GameAudio } from './audio/audio.js';
+import { Escalation } from './sim/escalation.js';
+import { Menu } from './ui/menu.js';
+import { Land, WATER_Y } from './world/land.js';
+import { News } from './sim/news.js';
+import { Phone } from './phone/phone.js';
+import { Snapshots } from './phone/snapshots.js';
+import { placeName, setRegions } from './world/names.js';
+import { settings } from './core/settings.js';
+import { uniform, texture, uv } from 'three/tsl';
+
+const vg = window.__vg = { ready: false, progress: 0, error: null, version: VERSION };
+
+const el = id => document.getElementById(id);
+// Loading files is the first part of the bar, building the shaders on the graphics card the rest: that part is the longer one.
+const FILES = 0.4, WARM_LIMIT = 75;
+function progress(p, what) { bar(p * FILES, what); }
+function bar(p, what) {
+  vg.progress = p;
+  el('load-fill').style.width = Math.round(p * 100) + '%';
+  el('load-pct').textContent = Math.round(p * 100) + '%';
+  if (what) el('load-what').textContent = what;
+}
+function fail(e) {
+  console.error(e);
+  vg.error = String(e && e.stack || e);
+  const box = document.querySelector('.load-box');
+  const pre = document.createElement('div'); pre.className = 'load-error'; pre.textContent = vg.error;
+  box.appendChild(pre);
+}
+
+class App {
+  constructor() {
+    this.time = 0;
+    this.frame = 0;
+    this.paused = false;
+    this.frozen = false;      // debug: the loop does not advance by itself
+    this.fps = 0;
+    this._last = 0;
+    this._acc = 0;
+    this._fpsT = 0; this._fpsN = 0;
+  }
+
+  async init() {
+    progress(0.02, 'Starting the renderer');
+    const gfx = this.gfx = new Gfx(el('view'));
+    await gfx.init(params.preset || settings.quality || 'high');
+    progress(0.1, 'Loading the sky');
+    this.sky = new Sky(gfx);
+    await this.sky.load(null, gfx.presetName);
+    this.sky.build();
+    progress(0.2, 'Building the test scene');
+    await this._testScene();
+    this.log = new EventLog();
+    this.log.clock = () => this.time;
+    this.input = new Input(el('view'));
+    this.solids = solidsFromBuildings(this.buildings);
+    this.shops.addSolids(this.solids);
+    this.penthouse = new Penthouse(this);          // picks its tower and puts down what one can bump into; the rest in build()
+    for (const b of this.city.blocks) if (!b.common) this.solids.addPad(b.x0, b.z0, b.x1, b.z1, 0.15); else for (const [x0, z0, x1, z1] of [[b.x0, b.z0, b.x1, b.z0 + SIDEWALK], [b.x0, b.z1 - SIDEWALK, b.x1, b.z1], [b.x0, b.z0, b.x0 + SIDEWALK, b.z1], [b.x1 - SIDEWALK, b.z0, b.x1, b.z1]]) this.solids.addPad(x0, z0, x1, z1, 0.15);
+    { const r = this.land.promRect; this.solids.addPad(r.x0, r.z0, r.x1, r.z1, r.h); }
+    // outside the street grid the ground is the terrain; over the bay it is the water surface (he can stand ankle-deep)
+    this.solids.terrain = (x, z) => Math.max(WATER_Y - 0.15, this.land.meshAt(x, z));
+    this.outland.addSolids(this.solids); { const b = this.city.bounds; this.solids.flat = [b.x0, b.z0, b.x1, b.z1]; } this.districtMix = (x, z) => this.outland.mix(x, z); this.landUse = (x, z) => this.outland.use(x, z);
+    progress(0.56, 'Starting physics');
+    this.env.solids = this.solids;
+    this.physics = await new Physics().init(this);
+    parkedSolids(this); { const b = this.city.bounds, P = this.outland.park; this.physics.addCity(this.solids, (x, z, r) => x + r > b.x1 || x - r < b.x0 - 1500 || z + r > b.z1 || z - r < b.z0 || (x + r > P.x0 && x - r < P.x1 && z + r > P.z0 && z - r < P.z1)); }
+    this.debris = new Debris(this, this.physics, gfx.preset.debris);
+    this.goods = new Goods(this, this.physics);
+    this.particles = new Particles(this.env, gfx.preset.particles);
+    this.destruction = new Destruction(this);
+    this.decals = new Decals(this.env, gfx.presetName === 'low' ? 250 : 600);
+    this.player = new Player(this);
+    this.cam = new ChaseCamera(this);
+    this.cam.target.copy(this.player.pos);
+    progress(0.58, 'Waking Vanguard');
+    this.hero = new Hero(this);
+    await this.hero.load({ model: 'hero/vanguard.glb', anims: ['hero/anims_hero.glb', 'people/anims_male.glb'] });
+    this.vehicles = new Vehicles(this.env, gfx.preset.traffic + 40 + ({ low: 140, medium: 300, high: 560, ultra: 800 }[gfx.presetName] || 400));
+    await this.vehicles.load(p => progress(0.58 + p * 0.04, 'Filling the garages'));
+    this.propGfx = new Props(this.env); this.propGfx.renderer = this.gfx.renderer;
+    await this.propGfx.load(p => progress(0.62 + p * 0.08, 'Planting the trees'));
+    this.people = new People(this.env, gfx.preset.crowd + 80);
+    await this.people.load(p => progress(0.70 + p * 0.28, 'Gathering the crowd'));
+    this.crowd = new Crowd(this, this.people, makeRng(params.seed + 7));
+    this.crowd.populate(gfx.preset.crowd);
+    this.ragdolls = new Ragdolls(this, this.people, this.physics, gfx.presetName === 'low' ? 8 : 14);
+    this.ragdolls.onRest = id => { const ag = this.crowd.byPerson.get(id); if (ag && ag.dead && !ag.burned) this.decals.add(DECAL.BLOOD, this.people.px[id] + (Math.random() - 0.5) * 0.3, this.people.pz[id] + (Math.random() - 0.5) * 0.3, 0.55 + Math.random() * 0.35, 0.9); };
+    this.ragdolls.shops = this.shops;
+    this.ragdolls.onEvict = id => { const ag = this.crowd.byPerson.get(id); if (ag) this.crowd.remove(ag); };
+    this.traffic = new Traffic(this, this.vehicles, makeRng(params.seed + 19));
+    this.traffic.populate();
+    this.collapse = new Collapse(this);
+    this.props = new PropSim(this, this.propGfx).populate(makeRng(params.seed + 23)); this.penthouse.build();
+    this.rep = new Reputation(this);
+    this.fx = new Fx(this.env);
+    this.hits = new Hits(this); this.hitView = new HitView(this); this.powers = new Powers(this);
+    this.lines = new Lines(this);
+    this.rep.on(ev => this.lines.noteEvent(ev));
+    this.hud = new Hud(this, el('hud'));
+    this.crimes = new Crimes(this); this.troubles = new Troubles(this); this.streets = new Streets(this); this.weather = new Weather(this); if (params.rain) this.weather.now(params.rain); this.daytime = new Daytime(this); if (params.hour !== null) this.daytime.set(params.hour); this.nightlights = new NightLights(this); this.rival = await new Rival(this).load();
+    this.audio = new GameAudio(this);
+    this.escalation = new Escalation(this); this.forces = new Forces(this);
+    this.news = new News(this);
+    this.news.on(item => this.hud.headline(item)); this.broadcast = new Broadcast(this);
+    this.seed = params.seed;
+    if (!this.placeName) this.placeName = placeName;
+    this.missions = new Missions(this); this.airliners = new Airliners(this);
+    this.phone = new Phone(this);
+    this.beat = new Beat(this); this.handhelds = new Handhelds(this); this.plumes = new Plumes(this, this.outland.places.smoke); this.snaps = new Snapshots(this); this.appearances = new Appearances(this);
+    this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
+    this.photo = new PhotoMode(this); this.menu = new Menu(this, el('overlay')); this.home = new Home(this).build();
+    this.intro = new Intro(this); if (params.intro || (!params.auto && !params.nolock && !params.debug && !params.spot)) this.intro.place(); if (params.intro) this.intro.begin();
+    if (!params.auto && !params.nolock && !params.debug) this.menu.title();
+    this.player.on('land', e => {
+      this.hero.once(e.impact > 25 ? 'land_impact' : 'land_soft'); this.cam.addShake(Math.min(1.2, e.impact / 80));
+      if (e.impact > 6) this.audio.impact(e.x, e.y, e.z, Math.min(2.5, e.impact / 45));
+      if (e.impact > 25) this.destruction.groundHit(e.x, e.y, e.z, Math.min(2.2, e.impact / 70));
+      if (e.slam) this.powers.shockwave(e.x, e.y, e.z, this.progress.k.shock);
+    });
+    this.player.on('takeoff', () => { this.hero.once('takeoff'); const p = this.player.pos; this.audio.whoosh(p.x, p.y, p.z, 1); });
+    this.player.on('smash', e => {
+      this.cam.addShake(0.8);
+      this.audio.impact(e.x, e.y, e.z, 1.6); this.audio.glass(e.x, e.y + 1, e.z, 1.3);
+      const v = this.player.vel;
+      this.destruction.wallHit(e.box, e.x, e.y + 0.6, e.z, e.exit ? -e.nx : e.nx, 0, e.exit ? -e.nz : e.nz, { radius: 2.6, depth: 1.2, shatter: 7.5, vel: { x: v.x, y: v.y, z: v.z }, outward: e.exit });
+      if (!e.exit && !(this.rival?.fighting && this.player.stagger > 0)) this.rep.report({ type: 'property', x: e.x, y: e.y, z: e.z, method: 'ram', detail: { what: 'building', speed: Math.round(e.speed) } });
+    });
+    this.player.on('bump', e => {
+      if (e.box && e.speed > 14) this.destruction.wallHit(e.box, e.x, e.y + 0.6, e.z, e.nx, 0, e.nz, { radius: 0.9, depth: Math.min(0.3, e.speed * 0.012), shatter: Math.min(4, e.speed * 0.2), debris: 0.4 });
+    });
+    this.player.on('sonicBoom', () => { this.cam.addShake(0.7); const p = this.player.pos; this.audio.boom(p.x, p.y, p.z); if (p.altitude < 70) this.props.blast(p.x, 0, p.z, 26, 0.55, { by: 'hero', breaks: false }); this.crowd.alarm(p.x, p.z, p.altitude < 120 ? 90 : 0, 1); });
+    this.debug = vg.debug = new Debug(this);
+    vg.spot = n => this.debug.spot(n);
+    vg.cam = (...a) => this.debug.cam(...a);
+    if (params.spot) this.debug.spot(params.spot);
+    addEventListener('resize', () => gfx.resize());
+    progress(1, 'Preparing the graphics');
+  }
+
+  async _testScene() {
+    const { scene, camera, sun } = this.gfx;
+    const tex = this.tex = new Textures(this.gfx);
+    await tex.loadSets(['asphalt', 'asphalt_aerial', 'concrete', 'concrete_panel', 'cladding', 'brick', 'granite', 'roof', 'sidewalk', 'grass', 'terrain', 'plaza', 'metal'], p => progress(0.2 + p * 0.35, 'Loading surfaces'));
+    const sunIrradiance = uniform(new THREE.Color().copy(sun.color).multiplyScalar(sun.intensity));
+    const skyAmbient = uniform(new THREE.Color().setRGB(...this.sky.meta.skyAverage));
+    const env = this.env = { gfx: this.gfx, sky: this.sky, tex, sunIrradiance, skyAmbient, ...Daytime.uniforms(), ...wetUniforms() };
+    const rng = makeRng(params.seed);
+    const city = this.city = buildCity(env, rng, makeRng(params.seed + 57)); setRegions(city);
+    const B = this.buildings = city.buildings;
+    this.units = planShops(city, makeRng(params.seed + 31));
+    const rooms = await loadRooms(); env.lampK = this.lampK = uniform(1); { const pic = roomPicture(rooms); env.picture = (...a) => pic(...a); }
+    city.ground.build(scene);
+    const land = this.land = new Land(env, city);
+    land.build(scene);
+    const rs = tex.set('roof');
+    const roofMat = new THREE.MeshStandardNodeMaterial();
+    roofMat.colorNode = texture(rs.c, uv().mul(0.25));
+    roofMat.roughnessNode = texture(rs.arm, uv().mul(0.25)).g;
+    this.outland = new Outland(this, makeRng(params.seed + 77)).build(scene);
+    B.build(scene, roofMat);
+    B.buildStructure(scene);
+    this.holes = new WallHoles(scene, tex.noise);
+    this.contact = new ContactShadows(scene);
+    this.shops = new Shops(this, this.units).build(scene, env, rooms);
+    camera.position.set(0, 1.7, 30);
+    camera.lookAt(10, 20, -100);
+  }
+
+  step(dt) {
+    this.time += dt;
+    this.frame++; this.airliners.keep();
+    this.player.step(dt, this.input, this.cam);
+    this.home.step(dt, this.input); this.intro.step(dt); this.powers.step(dt, this.input);
+    this.rep.update(dt);
+    if (this.input.pressed('speak')) this.lines.speak();
+    if (this.input.pressed('later')) this.daytime.later();
+    if (this.input.pressed('weather')) this.weather.toggle();
+    if (this.input.pressed('phone')) this.phone.toggle();
+    if (this.input.pressed('map')) this.phone.toggle(this.phone.isOpen && this.phone.ui.tab === 'map' ? null : 'map');
+    if (!this._ts && this.audio?.around) { this._ts = true; this.audio.around.sources.push((W, cp) => this.troubles.sounds(W, cp)); }
+    if (this.input.pressed('photo')) this.photo.open();
+    this.beat.step(dt); this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt);
+    this.missions.step(); this.rival.step(dt, this.input); this.appearances.step(dt, this.input);
+    this.escalation.step(dt);
+    this.news.update(dt); this.broadcast.update(dt);
+    this.traffic.step(dt); this.forces.step(dt);
+    this.props.step(dt);
+    this.physics.step(this.player);
+    this.ragdolls.update(dt);
+    this.goods.update(dt); this.debris.update(dt);
+    this.destruction.update(dt); this.collapse.step(dt); this.airliners.step(dt);
+  }
+
+  loop(now) {
+    // On very fast screens (over 165 Hz) draw every second refresh: past about 120 fps the extra frames only keep the
+    // graphics card at its limit, which adds input delay.
+    if (!params.nocap && this._last && now - this._last < 5.6) return;
+    const dtMs = Math.min(100, now - (this._last || now));
+    this._last = now;
+    this.input.poll();
+    if (!this.frozen && !this.paused) {
+      this._acc += dtMs / 1000;
+      let n = 0;
+      while (this._acc >= 1 / 60 && n < 4) { this.step(1 / 60); this._acc -= 1 / 60; n++; this.input.clearEdges(); }
+      if (n === 4) this._acc = 0;
+    }
+    this.player.interpolate(this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60));
+    let fdt = this.frozen || this.paused ? 0 : dtMs / 1000;
+    if (this.frozen && this._pending) {          // debug frame stepping
+      for (let i = 0; i < this._pending; i++) this.step(1 / 60);
+      fdt = this._pending / 60; this._pending = 0;
+    }
+    this.airliners.frame(this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60));
+    this.hero.update(this.menu.screen === 'suits' || this.photo.on ? dtMs / 1000 : fdt, this.player);
+    this.rival.interpolate(this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60)); this.rival.frame(fdt); this.crowd.update(fdt);
+    this.powers.frame();
+    this.traffic.frame(fdt, this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60));
+    this.crimes.frame(); this.forces.frame();
+    this.decals.clock.value = this.time;
+    this.fx.update(fdt);
+    this.phone.frame(dtMs / 1000);
+    this.hud.update(dtMs / 1000);
+    this.audio.update(dtMs / 1000, this.env.gfx.camera);
+    this.menu.update(dtMs / 1000);
+    if (this.titleMode) {
+      // title screen: a slow orbit of the man himself
+      const a = now * 0.00007 + 0.6, p = this.player.pos, c = this.gfx.camera;
+      c.position.set(p.x + Math.sin(a) * 4.6, p.y + 1.35, p.z + Math.cos(a) * 4.6); c.lookAt(p.x + Math.cos(a) * 1.6, p.y + 1.55, p.z - Math.sin(a) * 1.6);
+      this.cameraHeld = true;
+    }
+    this.menu.camera(this.gfx.camera, dtMs / 1000); this.photo.frame(dtMs / 1000);
+    if (!this.cameraHeld) this.cam.update(dtMs / 1000, this.input, this.player, this.gfx.camera);
+    let onPhone = !this.cameraHeld && this.phone.camera(this.gfx.camera);
+    if (!this.cameraHeld && this.snaps.selfieOn) { this.snaps.selfieCamera(this.gfx.camera); onPhone = true; }
+    this.gfx.camera.updateMatrixWorld();
+    // the camera pressed up against him (backed into a wall): do not look out through his head
+    this.hero.setLod(this.gfx.camera);
+    this.hero.root.visible = this.cameraHeld || onPhone || this.gfx.camera.position.distanceToSquared(this.powers.eyeMid) > 0.55;
+    this.people.update(fdt, this.gfx.camera, this.gfx.renderer); this.handhelds.frame();
+    this.collapse.frame(); this.vehicles.update(this.gfx.camera);
+    this.shops.update(fdt, this.gfx.camera); this.penthouse.frame(fdt); this.home.frame();
+    this.propGfx.update(fdt, this.gfx.camera);
+    this.particles.update(fdt, this.gfx.camera);
+    this.buildings.flushDamage(this.gfx.renderer);
+    this.hud.markers(this.gfx.camera, onPhone || this.titleMode);
+    this.worstMs = Math.max(this.worstMs || 0, dtMs);
+    this.weather.frame(fdt); this.daytime.frame(fdt); this.sky.update(); this.nightlights.frame();
+    const undo = this.warming ? this.snaps.openAll() : null;
+    this.gfx.render(dtMs);
+    undo?.();
+    this.photo.after(); this.hitView.frame();
+    this.snaps.frame();                     // after the main picture: before it, the engine rebuilds its shadow shaders
+    this.vehicles.endFrame(); this.propGfx.endFrame();
+    this._fpsN++; this._fpsT += dtMs;
+    if (this._fpsT >= 500) { this.fps = this._fpsN * 1000 / this._fpsT; this._fpsN = 0; this._fpsT = 0; }
+  }
+
+  start() {
+    this.gfx.renderer.setAnimationLoop(t => this.loop(t));
+  }
+}
+
+(async () => {
+  try {
+    const app = vg.app = new App();
+    await app.init();
+    const frames2 = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    el('load-note').hidden = false; el('loading').classList.add('busy');
+    await frames2();                       // the text is on screen before the first, long frame
+    const unwarm = app.collapse.warm(); app.start();
+    // two frames so the first shaders are compiled before the loading screen goes
+    await frames2(); bar(0.62);
+    // the warm-up only prevents later hitches, so it may not keep him out of the game: seconds count while the page is visible
+    let tick; const limit = new Promise(r => { let n = 0; tick = setInterval(() => { if (!document.hidden && ++n >= WARM_LIMIT) { console.warn('warm-up cut short'); r(); } }, 1000); });
+    await Promise.race([app.snaps.warm(k => bar(0.62 + 0.38 * k)).catch(e => console.warn('snapshot warm-up failed', e)), limit]);
+    clearInterval(tick); app.snaps.stopWarm(); unwarm(); bar(1, 'Ready');
+    app.playing = true; el('loading').classList.add('done');
+    vg.ready = true;
+  } catch (e) { fail(e); }
+})();

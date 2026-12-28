@@ -1,0 +1,390 @@
+{
+ "version": 1,
+ "id": "vanguard",
+ "generator": "tools/vanguard/hero (see README.md there)",
+ "source": {
+  "name": "Microsoft Rocketbox Avatar Library",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox",
+  "license": "MIT",
+  "avatars": {
+   "body": "Professions/Sports_Male_01",
+   "head": "Professions/Sports_Male_04"
+  }
+ },
+ "units": "metres",
+ "up": "+Y",
+ "forward": "+Z",
+ "fps": 30,
+ "notes": [
+  "vanguard.glb holds the shared 52-joint male skeleton (same joint names and order as people/anims_male.glb) and three skinned meshes: nodes vanguard_LOD0, vanguard_LOD1, vanguard_LOD2. Every crowd clip of anims_male.glb plays on it unchanged.",
+  "Each mesh has two primitives: material `body` (suit, plates, head, hair, mouth) and material `eyes` (the eyeballs, for the heat-vision glow). Both read the same three external textures.",
+  "Textures: base colour (sRGB), tangent-space normal map in the glTF/OpenGL convention (green up), and ORM (R occlusion, G roughness, B metallic; glTF reads G and B as metallicRoughness and R as occlusion).",
+  "Morph targets (positions and normals) are on LOD0 and LOD1 in the order of morphTargets; LOD2 has none. LOD0 and LOD1 are weighted to all 52 joints, LOD2 to the first coreJointCount joints (no fingers).",
+  "Clips live in anims_hero.glb (node skeleton_male, 30 fps) and target joints by node name, exactly like anims_male.glb: rotation of every joint, translation of the translatedJoints.",
+  "All clips play in place: the game moves the root. speed (m/s) is the ground speed that matches the feet of walk_proud and run_super at normal rate.",
+  "stance says where the feet are: `ground` clips stand on y = 0, `air` clips hang in the air (pointed feet).",
+  "fly_cruise and fly_fast keep the pelvis upright: tilt the whole character about 80 degrees forward (about its hips) in the game.",
+  "Loops end on a copy of their first frame. One-shot clips: land_soft starts in the hover_idle pose and ends standing; takeoff starts standing and ends in the fly_fast pose; land_impact starts upright just above the ground; grab_lift ends in the first frame of hold_overhead and throw_overhead starts from it; grab_one_hand, hold_one_hand and throw_one_hand chain the same way; the other one-shots start and end in the neutral standing pose (land_impact ends with the left foot 2.5 cm wider).",
+  "attachments.phone is a suggested local transform (position in metres, rotation as an x, y, z, w quaternion) of a phone parented to the hand joint; it matches phone_hold (hand_l) and selfie (hand_r). Phone model axes: +Y towards the top of the screen, +Z out of the screen, +X to the right of the screen."
+ ],
+ "files": {
+  "vanguard.glb": 734860,
+  "vanguard_color.webp": 233300,
+  "vanguard_normal.webp": 423028,
+  "vanguard_orm.webp": 228564,
+  "anims_hero.glb": 550372,
+  "emblem.svg": 399,
+  "manifest.json": 8246
+ },
+ "totalBytes": 2178769,
+ "model": "vanguard.glb",
+ "textures": {
+  "color": "vanguard_color.webp",
+  "normal": "vanguard_normal.webp",
+  "orm": "vanguard_orm.webp",
+  "size": 2048
+ },
+ "emblem": "emblem.svg",
+ "height": 1.807,
+ "materials": [
+  "body",
+  "eyes"
+ ],
+ "eyesUvRect": [
+  0.71875,
+  0.36279,
+  0.83252,
+  0.47705
+ ],
+ "morphTargets": [
+  "smile",
+  "smirk",
+  "angry",
+  "blink",
+  "jaw_open"
+ ],
+ "lods": [
+  {
+   "node": "vanguard_LOD0",
+   "triangles": 18934,
+   "vertices": 10670,
+   "trianglesByMaterial": {
+    "body": 18682,
+    "eyes": 252
+   },
+   "morphTargets": true,
+   "jointCount": 52
+  },
+  {
+   "node": "vanguard_LOD1",
+   "triangles": 7937,
+   "vertices": 4755,
+   "trianglesByMaterial": {
+    "body": 7787,
+    "eyes": 150
+   },
+   "morphTargets": true,
+   "jointCount": 52
+  },
+  {
+   "node": "vanguard_LOD2",
+   "triangles": 2475,
+   "vertices": 1666,
+   "trianglesByMaterial": {
+    "body": 2448,
+    "eyes": 27
+   },
+   "morphTargets": false,
+   "jointCount": 22
+  }
+ ],
+ "skeleton": {
+  "name": "male",
+  "jointCount": 52,
+  "coreJointCount": 22,
+  "joints": [
+   "pelvis",
+   "spine",
+   "spine1",
+   "spine2",
+   "neck",
+   "head",
+   "clavicle_l",
+   "upperarm_l",
+   "forearm_l",
+   "hand_l",
+   "clavicle_r",
+   "upperarm_r",
+   "forearm_r",
+   "hand_r",
+   "thigh_l",
+   "calf_l",
+   "foot_l",
+   "toe_l",
+   "thigh_r",
+   "calf_r",
+   "foot_r",
+   "toe_r",
+   "thumb1_l",
+   "thumb2_l",
+   "thumb3_l",
+   "index1_l",
+   "index2_l",
+   "index3_l",
+   "middle1_l",
+   "middle2_l",
+   "middle3_l",
+   "ring1_l",
+   "ring2_l",
+   "ring3_l",
+   "pinky1_l",
+   "pinky2_l",
+   "pinky3_l",
+   "thumb1_r",
+   "thumb2_r",
+   "thumb3_r",
+   "index1_r",
+   "index2_r",
+   "index3_r",
+   "middle1_r",
+   "middle2_r",
+   "middle3_r",
+   "ring1_r",
+   "ring2_r",
+   "ring3_r",
+   "pinky1_r",
+   "pinky2_r",
+   "pinky3_r"
+  ],
+  "translatedJoints": [
+   "pelvis",
+   "spine",
+   "clavicle_l",
+   "clavicle_r",
+   "thigh_l",
+   "thigh_r"
+  ]
+ },
+ "animationFile": "anims_hero.glb",
+ "animationNode": "skeleton_male",
+ "clips": [
+  {
+   "name": "hover_idle",
+   "duration": 4.0,
+   "frames": 121,
+   "loop": true,
+   "stance": "air"
+  },
+  {
+   "name": "hover_arms_crossed",
+   "duration": 4.0,
+   "frames": 121,
+   "loop": true,
+   "stance": "air"
+  },
+  {
+   "name": "fly_cruise",
+   "duration": 2.0,
+   "frames": 61,
+   "loop": true,
+   "stance": "air"
+  },
+  {
+   "name": "fly_fast",
+   "duration": 2.0,
+   "frames": 61,
+   "loop": true,
+   "stance": "air"
+  },
+  {
+   "name": "land_impact",
+   "duration": 1.2,
+   "frames": 37,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "land_soft",
+   "duration": 0.7,
+   "frames": 22,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "takeoff",
+   "duration": 0.6,
+   "frames": 19,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "punch_r",
+   "duration": 0.4667,
+   "frames": 15,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "punch_l",
+   "duration": 0.4667,
+   "frames": 15,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "smash_down",
+   "duration": 0.8,
+   "frames": 25,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "grab_lift",
+   "duration": 0.7,
+   "frames": 22,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "hold_overhead",
+   "duration": 2.0,
+   "frames": 61,
+   "loop": true,
+   "stance": "ground"
+  },
+  {
+   "name": "throw_overhead",
+   "duration": 0.6,
+   "frames": 19,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "grab_one_hand",
+   "duration": 0.4,
+   "frames": 13,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "hold_one_hand",
+   "duration": 2.0,
+   "frames": 61,
+   "loop": true,
+   "stance": "ground"
+  },
+  {
+   "name": "throw_one_hand",
+   "duration": 0.5,
+   "frames": 16,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "heat_vision",
+   "duration": 2.0,
+   "frames": 61,
+   "loop": true,
+   "stance": "ground"
+  },
+  {
+   "name": "stagger_back",
+   "duration": 0.6,
+   "frames": 19,
+   "loop": false,
+   "stance": "ground"
+  },
+  {
+   "name": "walk_proud",
+   "duration": 1.1,
+   "frames": 34,
+   "loop": true,
+   "stance": "ground",
+   "speed": 1.05
+  },
+  {
+   "name": "run_super",
+   "duration": 0.5333,
+   "frames": 17,
+   "loop": true,
+   "stance": "ground",
+   "speed": 6.75
+  },
+  {
+   "name": "wave_crowd",
+   "duration": 3.0,
+   "frames": 91,
+   "loop": true,
+   "stance": "ground"
+  },
+  {
+   "name": "arms_wide",
+   "duration": 3.0,
+   "frames": 91,
+   "loop": true,
+   "stance": "ground"
+  },
+  {
+   "name": "phone_hold",
+   "duration": 3.0,
+   "frames": 91,
+   "loop": true,
+   "stance": "ground"
+  },
+  {
+   "name": "selfie",
+   "duration": 3.0,
+   "frames": 91,
+   "loop": true,
+   "stance": "ground"
+  }
+ ],
+ "attachments": {
+  "handBones": [
+   "hand_l",
+   "hand_r"
+  ],
+  "phone": {
+   "size": [
+    0.072,
+    0.148,
+    0.008
+   ],
+   "hand_l": {
+    "position": [
+     0.0604,
+     0.0202,
+     0.0
+    ],
+    "rotation": [
+     0.55593,
+     0.55181,
+     0.44799,
+     -0.431
+    ]
+   },
+   "hand_r": {
+    "position": [
+     0.0605,
+     0.0184,
+     0.0078
+    ],
+    "rotation": [
+     -0.44799,
+     -0.431,
+     -0.55592,
+     0.55181
+    ]
+   },
+   "clips": {
+    "phone_hold": "hand_l",
+    "selfie": "hand_r"
+   }
+  }
+ },
+ "colors": {
+  "suit": "#1e2024",
+  "plates": "#e6e0d2",
+  "copper": "#c9834a"
+ }
+}

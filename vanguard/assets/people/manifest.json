@@ -1,0 +1,2793 @@
+{
+ "version": 1,
+ "generator": "tools/vanguard/people (see README.md there)",
+ "source": {
+  "name": "Microsoft Rocketbox Avatar Library",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox",
+  "license": "MIT"
+ },
+ "units": "metres",
+ "up": "+Y",
+ "forward": "+Z",
+ "fps": 30,
+ "notes": [
+  "Each character GLB holds the skeleton and three skinned meshes named LOD0, LOD1, LOD2 (one material, external WebP textures).",
+  "LOD1 and LOD2 are weighted to the first coreJointCount joints only (no fingers).",
+  "Clips live in anims_<skeleton>.glb and target joints by node name; male and female share the joint names but not the rest pose, so use the clip file of the character's skeleton.",
+  "Clips animate rotation of every joint and translation of the translatedJoints.",
+  "Locomotion clips play in place; move the character at speed (m/s) when the clip plays at normal rate.",
+  "Loops end on a copy of their first frame. authored: true marks procedural clips that are not Rocketbox motion capture."
+ ],
+ "skeletons": {
+  "male": {
+   "animationFile": "anims_male.glb",
+   "bytes": 3743844,
+   "jointCount": 52,
+   "coreJointCount": 22,
+   "joints": [
+    "pelvis",
+    "spine",
+    "spine1",
+    "spine2",
+    "neck",
+    "head",
+    "clavicle_l",
+    "upperarm_l",
+    "forearm_l",
+    "hand_l",
+    "clavicle_r",
+    "upperarm_r",
+    "forearm_r",
+    "hand_r",
+    "thigh_l",
+    "calf_l",
+    "foot_l",
+    "toe_l",
+    "thigh_r",
+    "calf_r",
+    "foot_r",
+    "toe_r",
+    "thumb1_l",
+    "thumb2_l",
+    "thumb3_l",
+    "index1_l",
+    "index2_l",
+    "index3_l",
+    "middle1_l",
+    "middle2_l",
+    "middle3_l",
+    "ring1_l",
+    "ring2_l",
+    "ring3_l",
+    "pinky1_l",
+    "pinky2_l",
+    "pinky3_l",
+    "thumb1_r",
+    "thumb2_r",
+    "thumb3_r",
+    "index1_r",
+    "index2_r",
+    "index3_r",
+    "middle1_r",
+    "middle2_r",
+    "middle3_r",
+    "ring1_r",
+    "ring2_r",
+    "ring3_r",
+    "pinky1_r",
+    "pinky2_r",
+    "pinky3_r"
+   ],
+   "parents": [
+    -1,
+    0,
+    1,
+    2,
+    3,
+    4,
+    4,
+    6,
+    7,
+    8,
+    4,
+    10,
+    11,
+    12,
+    1,
+    14,
+    15,
+    16,
+    1,
+    18,
+    19,
+    20,
+    9,
+    22,
+    23,
+    9,
+    25,
+    26,
+    9,
+    28,
+    29,
+    9,
+    31,
+    32,
+    9,
+    34,
+    35,
+    13,
+    37,
+    38,
+    13,
+    40,
+    41,
+    13,
+    43,
+    44,
+    13,
+    46,
+    47,
+    13,
+    49,
+    50
+   ],
+   "translatedJoints": [
+    "pelvis",
+    "spine",
+    "clavicle_l",
+    "clavicle_r",
+    "thigh_l",
+    "thigh_r"
+   ]
+  },
+  "female": {
+   "animationFile": "anims_female.glb",
+   "bytes": 3506364,
+   "jointCount": 52,
+   "coreJointCount": 22,
+   "joints": [
+    "pelvis",
+    "spine",
+    "spine1",
+    "spine2",
+    "neck",
+    "head",
+    "clavicle_l",
+    "upperarm_l",
+    "forearm_l",
+    "hand_l",
+    "clavicle_r",
+    "upperarm_r",
+    "forearm_r",
+    "hand_r",
+    "thigh_l",
+    "calf_l",
+    "foot_l",
+    "toe_l",
+    "thigh_r",
+    "calf_r",
+    "foot_r",
+    "toe_r",
+    "thumb1_l",
+    "thumb2_l",
+    "thumb3_l",
+    "index1_l",
+    "index2_l",
+    "index3_l",
+    "middle1_l",
+    "middle2_l",
+    "middle3_l",
+    "ring1_l",
+    "ring2_l",
+    "ring3_l",
+    "pinky1_l",
+    "pinky2_l",
+    "pinky3_l",
+    "thumb1_r",
+    "thumb2_r",
+    "thumb3_r",
+    "index1_r",
+    "index2_r",
+    "index3_r",
+    "middle1_r",
+    "middle2_r",
+    "middle3_r",
+    "ring1_r",
+    "ring2_r",
+    "ring3_r",
+    "pinky1_r",
+    "pinky2_r",
+    "pinky3_r"
+   ],
+   "parents": [
+    -1,
+    0,
+    1,
+    2,
+    3,
+    4,
+    4,
+    6,
+    7,
+    8,
+    4,
+    10,
+    11,
+    12,
+    1,
+    14,
+    15,
+    16,
+    1,
+    18,
+    19,
+    20,
+    9,
+    22,
+    23,
+    9,
+    25,
+    26,
+    9,
+    28,
+    29,
+    9,
+    31,
+    32,
+    9,
+    34,
+    35,
+    13,
+    37,
+    38,
+    13,
+    40,
+    41,
+    13,
+    43,
+    44,
+    13,
+    46,
+    47,
+    13,
+    49,
+    50
+   ],
+   "translatedJoints": [
+    "pelvis",
+    "spine",
+    "clavicle_l",
+    "clavicle_r",
+    "thigh_l",
+    "thigh_r"
+   ]
+  }
+ },
+ "characters": [
+  {
+   "id": "civ_m_polo",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "civilian",
+    "casual"
+   ],
+   "description": "young man, dark hair, striped polo shirt and shorts",
+   "source": "Rocketbox Adults/Male_Adult_01",
+   "file": "civ_m_polo.glb",
+   "bytes": 322080,
+   "height": 1.823,
+   "triangles": {
+    "LOD0": 7440,
+    "LOD1": 3499,
+    "LOD2": 1000
+   },
+   "vertices": {
+    "LOD0": 4802,
+    "LOD1": 2555,
+    "LOD2": 897
+   },
+   "textures": {
+    "color": "civ_m_polo_color.webp",
+    "normal": "civ_m_polo_normal.webp"
+   },
+   "textureBytes": {
+    "color": 152042,
+    "normal": 55416
+   },
+   "alphaMode": "MASK",
+   "doubleSided": true
+  },
+  {
+   "id": "civ_m_blazer",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "civilian",
+    "business",
+    "older"
+   ],
+   "description": "older man, grey hair, tweed blazer and dark trousers",
+   "source": "Rocketbox Adults/Male_Adult_03",
+   "file": "civ_m_blazer.glb",
+   "bytes": 305896,
+   "height": 1.806,
+   "triangles": {
+    "LOD0": 7200,
+    "LOD1": 3500,
+    "LOD2": 999
+   },
+   "vertices": {
+    "LOD0": 4483,
+    "LOD1": 2411,
+    "LOD2": 833
+   },
+   "textures": {
+    "color": "civ_m_blazer_color.webp",
+    "normal": "civ_m_blazer_normal.webp"
+   },
+   "textureBytes": {
+    "color": 208580,
+    "normal": 99302
+   },
+   "alphaMode": "MASK",
+   "doubleSided": true
+  },
+  {
+   "id": "civ_m_denim",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "civilian",
+    "casual"
+   ],
+   "description": "man, short dark hair, denim jacket and jeans",
+   "source": "Rocketbox Adults/Male_Adult_12",
+   "file": "civ_m_denim.glb",
+   "bytes": 283196,
+   "height": 1.806,
+   "triangles": {
+    "LOD0": 6722,
+    "LOD1": 3500,
+    "LOD2": 1028
+   },
+   "vertices": {
+    "LOD0": 4043,
+    "LOD1": 2230,
+    "LOD2": 742
+   },
+   "textures": {
+    "color": "civ_m_denim_color.webp",
+    "normal": "civ_m_denim_normal.webp"
+   },
+   "textureBytes": {
+    "color": 128140,
+    "normal": 121938
+   },
+   "alphaMode": "OPAQUE",
+   "doubleSided": false
+  },
+  {
+   "id": "civ_m_track",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "civilian",
+    "casual"
+   ],
+   "description": "young man, black hair, red track jacket",
+   "source": "Rocketbox Adults/Male_Adult_10",
+   "file": "civ_m_track.glb",
+   "bytes": 286528,
+   "height": 1.829,
+   "triangles": {
+    "LOD0": 6732,
+    "LOD1": 3500,
+    "LOD2": 999
+   },
+   "vertices": {
+    "LOD0": 4109,
+    "LOD1": 2267,
+    "LOD2": 760
+   },
+   "textures": {
+    "color": "civ_m_track_color.webp",
+    "normal": "civ_m_track_normal.webp"
+   },
+   "textureBytes": {
+    "color": 118166,
+    "normal": 79872
+   },
+   "alphaMode": "MASK",
+   "doubleSided": true
+  },
+  {
+   "id": "civ_m_shirt",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "civilian",
+    "casual",
+    "older"
+   ],
+   "description": "older balding man, grey shirt and khaki trousers",
+   "source": "Rocketbox Adults/Male_Adult_14",
+   "file": "civ_m_shirt.glb",
+   "bytes": 282964,
+   "height": 1.795,
+   "triangles": {
+    "LOD0": 6842,
+    "LOD1": 3499,
+    "LOD2": 1000
+   },
+   "vertices": {
+    "LOD0": 4090,
+    "LOD1": 2186,
+    "LOD2": 711
+   },
+   "textures": {
+    "color": "civ_m_shirt_color.webp",
+    "normal": "civ_m_shirt_normal.webp"
+   },
+   "textureBytes": {
+    "color": 86596,
+    "normal": 123992
+   },
+   "alphaMode": "OPAQUE",
+   "doubleSided": false
+  },
+  {
+   "id": "biz_m_navy",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "civilian",
+    "business"
+   ],
+   "description": "man, black hair, navy suit and tie",
+   "source": "Rocketbox Professions/Business_Male_02",
+   "file": "biz_m_navy.glb",
+   "bytes": 312436,
+   "height": 1.822,
+   "triangles": {
+    "LOD0": 7448,
+    "LOD1": 3500,
+    "LOD2": 1004
+   },
+   "vertices": {
+    "LOD0": 4641,
+    "LOD1": 2420,
+    "LOD2": 846
+   },
+   "textures": {
+    "color": "biz_m_navy_color.webp",
+    "normal": "biz_m_navy_normal.webp"
+   },
+   "textureBytes": {
+    "color": 87164,
+    "normal": 75628
+   },
+   "alphaMode": "MASK",
+   "doubleSided": true
+  },
+  {
+   "id": "biz_m_check",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "civilian",
+    "business"
+   ],
+   "description": "man, cropped hair, dark checked suit and purple tie",
+   "source": "Rocketbox Professions/Business_Male_05",
+   "file": "biz_m_check.glb",
+   "bytes": 303544,
+   "height": 1.801,
+   "triangles": {
+    "LOD0": 7164,
+    "LOD1": 3500,
+    "LOD2": 999
+   },
+   "vertices": {
+    "LOD0": 4450,
+    "LOD1": 2391,
+    "LOD2": 812
+   },
+   "textures": {
+    "color": "biz_m_check_color.webp",
+    "normal": "biz_m_check_normal.webp"
+   },
+   "textureBytes": {
+    "color": 67390,
+    "normal": 88876
+   },
+   "alphaMode": "OPAQUE",
+   "doubleSided": false
+  },
+  {
+   "id": "civ_f_pink",
+   "sex": "female",
+   "skeleton": "female",
+   "tags": [
+    "civilian",
+    "casual"
+   ],
+   "description": "woman, blonde ponytail, pink shirt and jeans",
+   "source": "Rocketbox Adults/Female_Adult_01",
+   "file": "civ_f_pink.glb",
+   "bytes": 347412,
+   "height": 1.739,
+   "triangles": {
+    "LOD0": 8732,
+    "LOD1": 3500,
+    "LOD2": 1000
+   },
+   "vertices": {
+    "LOD0": 5561,
+    "LOD1": 2484,
+    "LOD2": 837
+   },
+   "textures": {
+    "color": "civ_f_pink_color.webp",
+    "normal": "civ_f_pink_normal.webp"
+   },
+   "textureBytes": {
+    "color": 138214,
+    "normal": 93056
+   },
+   "alphaMode": "MASK",
+   "doubleSided": true
+  },
+  {
+   "id": "civ_f_purple",
+   "sex": "female",
+   "skeleton": "female",
+   "tags": [
+    "civilian",
+    "casual"
+   ],
+   "description": "woman, long black hair, purple top and black trousers",
+   "source": "Rocketbox Adults/Female_Adult_03",
+   "file": "civ_f_purple.glb",
+   "bytes": 378768,
+   "height": 1.739,
+   "triangles": {
+    "LOD0": 9208,
+    "LOD1": 3500,
+    "LOD2": 995
+   },
+   "vertices": {
+    "LOD0": 6228,
+    "LOD1": 2736,
+    "LOD2": 936
+   },
+   "textures": {
+    "color": "civ_f_purple_color.webp",
+    "normal": "civ_f_purple_normal.webp"
+   },
+   "textureBytes": {
+    "color": 141174,
+    "normal": 88318
+   },
+   "alphaMode": "MASK",
+   "doubleSided": true
+  },
+  {
+   "id": "civ_f_tee",
+   "sex": "female",
+   "skeleton": "female",
+   "tags": [
+    "civilian",
+    "casual"
+   ],
+   "description": "woman, long brown hair, grey T-shirt and jeans",
+   "source": "Rocketbox Adults/Female_Adult_08",
+   "file": "civ_f_tee.glb",
+   "bytes": 340960,
+   "height": 1.735,
+   "triangles": {
+    "LOD0": 8276,
+    "LOD1": 3499,
+    "LOD2": 1008
+   },
+   "vertices": {
+    "LOD0": 5387,
+    "LOD1": 2521,
+    "LOD2": 840
+   },
+   "textures": {
+    "color": "civ_f_tee_color.webp",
+    "normal": "civ_f_tee_normal.webp"
+   },
+   "textureBytes": {
+    "color": 136132,
+    "normal": 114704
+   },
+   "alphaMode": "MASK",
+   "doubleSided": true
+  },
+  {
+   "id": "civ_f_dress",
+   "sex": "female",
+   "skeleton": "female",
+   "tags": [
+    "civilian",
+    "casual"
+   ],
+   "description": "woman, dark hair in a bun, brown knit dress and boots",
+   "source": "Rocketbox Adults/Female_Adult_11",
+   "file": "civ_f_dress.glb",
+   "bytes": 400452,
+   "height": 1.736,
+   "triangles": {
+    "LOD0": 8896,
+    "LOD1": 3500,
+    "LOD2": 1142
+   },
+   "vertices": {
+    "LOD0": 6214,
+    "LOD1": 3010,
+    "LOD2": 1486
+   },
+   "textures": {
+    "color": "civ_f_dress_color.webp",
+    "normal": "civ_f_dress_normal.webp"
+   },
+   "textureBytes": {
+    "color": 122404,
+    "normal": 119274
+   },
+   "alphaMode": "MASK",
+   "doubleSided": true
+  },
+  {
+   "id": "civ_f_skirt",
+   "sex": "female",
+   "skeleton": "female",
+   "tags": [
+    "civilian",
+    "casual"
+   ],
+   "description": "woman, curly dark hair, patterned top and short skirt",
+   "source": "Rocketbox Adults/Female_Party_02",
+   "file": "civ_f_skirt.glb",
+   "bytes": 416600,
+   "height": 1.788,
+   "triangles": {
+    "LOD0": 9874,
+    "LOD1": 3500,
+    "LOD2": 1040
+   },
+   "vertices": {
+    "LOD0": 7086,
+    "LOD1": 3010,
+    "LOD2": 1003
+   },
+   "textures": {
+    "color": "civ_f_skirt_color.webp",
+    "normal": "civ_f_skirt_normal.webp"
+   },
+   "textureBytes": {
+    "color": 194608,
+    "normal": 87830
+   },
+   "alphaMode": "MASK",
+   "doubleSided": true
+  },
+  {
+   "id": "biz_f_black",
+   "sex": "female",
+   "skeleton": "female",
+   "tags": [
+    "civilian",
+    "business"
+   ],
+   "description": "woman, short dark hair, black trouser suit",
+   "source": "Rocketbox Professions/Business_Female_01",
+   "file": "biz_f_black.glb",
+   "bytes": 380988,
+   "height": 1.74,
+   "triangles": {
+    "LOD0": 8966,
+    "LOD1": 3500,
+    "LOD2": 1030
+   },
+   "vertices": {
+    "LOD0": 6110,
+    "LOD1": 2840,
+    "LOD2": 1074
+   },
+   "textures": {
+    "color": "biz_f_black_color.webp",
+    "normal": "biz_f_black_normal.webp"
+   },
+   "textureBytes": {
+    "color": 103788,
+    "normal": 65212
+   },
+   "alphaMode": "MASK",
+   "doubleSided": true
+  },
+  {
+   "id": "biz_f_red",
+   "sex": "female",
+   "skeleton": "female",
+   "tags": [
+    "civilian",
+    "business",
+    "older"
+   ],
+   "description": "older woman, blonde bob, glasses, red blazer",
+   "source": "Rocketbox Professions/Business_Female_02",
+   "file": "biz_f_red.glb",
+   "bytes": 359996,
+   "height": 1.729,
+   "triangles": {
+    "LOD0": 8640,
+    "LOD1": 3499,
+    "LOD2": 998
+   },
+   "vertices": {
+    "LOD0": 5798,
+    "LOD1": 2684,
+    "LOD2": 870
+   },
+   "textures": {
+    "color": "biz_f_red_color.webp",
+    "normal": "biz_f_red_normal.webp"
+   },
+   "textureBytes": {
+    "color": 184710,
+    "normal": 94512
+   },
+   "alphaMode": "MASK",
+   "doubleSided": true
+  },
+  {
+   "id": "police_m_uniform",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "police",
+    "uniform",
+    "armed"
+   ],
+   "description": "police officer, dark uniform, peaked cap, holstered pistol",
+   "source": "Rocketbox Professions/Police_Male_03",
+   "file": "police_m_uniform.glb",
+   "bytes": 502868,
+   "height": 1.854,
+   "triangles": {
+    "LOD0": 12445,
+    "LOD1": 3494,
+    "LOD2": 1195
+   },
+   "vertices": {
+    "LOD0": 9046,
+    "LOD1": 3251,
+    "LOD2": 1300
+   },
+   "textures": {
+    "color": "police_m_uniform_color.webp",
+    "normal": "police_m_uniform_normal.webp"
+   },
+   "textureBytes": {
+    "color": 65718,
+    "normal": 110666
+   },
+   "alphaMode": "OPAQUE",
+   "doubleSided": false
+  },
+  {
+   "id": "police_m_vest",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "police",
+    "plainclothes"
+   ],
+   "description": "police officer, white shirt, POLICE ballistic vest, jeans",
+   "source": "Rocketbox Professions/Police_Male_06",
+   "file": "police_m_vest.glb",
+   "bytes": 303380,
+   "height": 1.811,
+   "triangles": {
+    "LOD0": 7492,
+    "LOD1": 3500,
+    "LOD2": 1000
+   },
+   "vertices": {
+    "LOD0": 4526,
+    "LOD1": 2277,
+    "LOD2": 773
+   },
+   "textures": {
+    "color": "police_m_vest_color.webp",
+    "normal": "police_m_vest_normal.webp"
+   },
+   "textureBytes": {
+    "color": 82684,
+    "normal": 127924
+   },
+   "alphaMode": "OPAQUE",
+   "doubleSided": false
+  },
+  {
+   "id": "soldier_m_01",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "soldier",
+    "military",
+    "armed"
+   ],
+   "description": "soldier, camouflage uniform, helmet with goggles, load-bearing vest",
+   "source": "Rocketbox Professions/Military_Male_01",
+   "file": "soldier_m_01.glb",
+   "bytes": 572780,
+   "height": 1.841,
+   "triangles": {
+    "LOD0": 12000,
+    "LOD1": 3495,
+    "LOD2": 1280
+   },
+   "vertices": {
+    "LOD0": 10287,
+    "LOD1": 4142,
+    "LOD2": 1743
+   },
+   "textures": {
+    "color": "soldier_m_01_color.webp",
+    "normal": "soldier_m_01_normal.webp"
+   },
+   "textureBytes": {
+    "color": 202256,
+    "normal": 170436
+   },
+   "alphaMode": "OPAQUE",
+   "doubleSided": false
+  },
+  {
+   "id": "soldier_m_02",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "soldier",
+    "military",
+    "armed"
+   ],
+   "description": "soldier, camouflage uniform, helmet, vest, holstered pistol",
+   "source": "Rocketbox Professions/Military_Male_03",
+   "file": "soldier_m_02.glb",
+   "bytes": 537160,
+   "height": 1.847,
+   "triangles": {
+    "LOD0": 12000,
+    "LOD1": 3498,
+    "LOD2": 1092
+   },
+   "vertices": {
+    "LOD0": 9806,
+    "LOD1": 3868,
+    "LOD2": 1266
+   },
+   "textures": {
+    "color": "soldier_m_02_color.webp",
+    "normal": "soldier_m_02_normal.webp"
+   },
+   "textureBytes": {
+    "color": 202212,
+    "normal": 162492
+   },
+   "alphaMode": "OPAQUE",
+   "doubleSided": false
+  },
+  {
+   "id": "soldier_m_03",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "soldier",
+    "military",
+    "armed"
+   ],
+   "description": "soldier, camouflage uniform, helmet with night-vision mount",
+   "source": "Rocketbox Professions/Military_Male_04",
+   "file": "soldier_m_03.glb",
+   "bytes": 544164,
+   "height": 1.845,
+   "triangles": {
+    "LOD0": 12000,
+    "LOD1": 3419,
+    "LOD2": 1180
+   },
+   "vertices": {
+    "LOD0": 9953,
+    "LOD1": 3842,
+    "LOD2": 1393
+   },
+   "textures": {
+    "color": "soldier_m_03_color.webp",
+    "normal": "soldier_m_03_normal.webp"
+   },
+   "textureBytes": {
+    "color": 208950,
+    "normal": 169316
+   },
+   "alphaMode": "OPAQUE",
+   "doubleSided": false
+  },
+  {
+   "id": "thug_m_hood",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "thug",
+    "criminal",
+    "casual"
+   ],
+   "description": "man, grey hoodie with the hood up, dark trousers",
+   "source": "Rocketbox Adults/Male_Adult_18",
+   "file": "thug_m_hood.glb",
+   "bytes": 284908,
+   "height": 1.813,
+   "triangles": {
+    "LOD0": 6434,
+    "LOD1": 3500,
+    "LOD2": 1017
+   },
+   "vertices": {
+    "LOD0": 4043,
+    "LOD1": 2311,
+    "LOD2": 786
+   },
+   "textures": {
+    "color": "thug_m_hood_color.webp",
+    "normal": "thug_m_hood_normal.webp"
+   },
+   "textureBytes": {
+    "color": 63380,
+    "normal": 123122
+   },
+   "alphaMode": "OPAQUE",
+   "doubleSided": false
+  },
+  {
+   "id": "thug_m_hoodie",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "thug",
+    "criminal",
+    "casual"
+   ],
+   "description": "man, brown hoodie and jeans",
+   "source": "Rocketbox Adults/Male_Adult_20",
+   "file": "thug_m_hoodie.glb",
+   "bytes": 289524,
+   "height": 1.805,
+   "triangles": {
+    "LOD0": 7120,
+    "LOD1": 3499,
+    "LOD2": 1000
+   },
+   "vertices": {
+    "LOD0": 4250,
+    "LOD1": 2207,
+    "LOD2": 704
+   },
+   "textures": {
+    "color": "thug_m_hoodie_color.webp",
+    "normal": "thug_m_hoodie_normal.webp"
+   },
+   "textureBytes": {
+    "color": 74558,
+    "normal": 124372
+   },
+   "alphaMode": "OPAQUE",
+   "doubleSided": false
+  },
+  {
+   "id": "thug_m_beanie",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "thug",
+    "criminal",
+    "casual"
+   ],
+   "description": "bearded man, beanie, red flannel shirt, jeans and boots",
+   "source": "Rocketbox Professions/Delivery_Male_01",
+   "file": "thug_m_beanie.glb",
+   "bytes": 288356,
+   "height": 1.815,
+   "triangles": {
+    "LOD0": 6800,
+    "LOD1": 3499,
+    "LOD2": 1000
+   },
+   "vertices": {
+    "LOD0": 4158,
+    "LOD1": 2254,
+    "LOD2": 776
+   },
+   "textures": {
+    "color": "thug_m_beanie_color.webp",
+    "normal": "thug_m_beanie_normal.webp"
+   },
+   "textureBytes": {
+    "color": 145326,
+    "normal": 136372
+   },
+   "alphaMode": "OPAQUE",
+   "doubleSided": false
+  },
+  {
+   "id": "medic_f_01",
+   "sex": "female",
+   "skeleton": "female",
+   "tags": [
+    "medic",
+    "paramedic",
+    "emergency"
+   ],
+   "description": "paramedic, blue and white reflective uniform",
+   "source": "Rocketbox Professions/Medical_Female_03",
+   "file": "medic_f_01.glb",
+   "bytes": 317008,
+   "height": 1.735,
+   "triangles": {
+    "LOD0": 7536,
+    "LOD1": 3500,
+    "LOD2": 1068
+   },
+   "vertices": {
+    "LOD0": 4740,
+    "LOD1": 2417,
+    "LOD2": 881
+   },
+   "textures": {
+    "color": "medic_f_01_color.webp",
+    "normal": "medic_f_01_normal.webp"
+   },
+   "textureBytes": {
+    "color": 135810,
+    "normal": 104358
+   },
+   "alphaMode": "MASK",
+   "doubleSided": true
+  },
+  {
+   "id": "fire_m_01",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "firefighter",
+    "emergency"
+   ],
+   "description": "firefighter, tan turnout gear and helmet",
+   "source": "Rocketbox Professions/Fire_Male_06",
+   "file": "fire_m_01.glb",
+   "bytes": 325532,
+   "height": 1.873,
+   "triangles": {
+    "LOD0": 7678,
+    "LOD1": 3498,
+    "LOD2": 1000
+   },
+   "vertices": {
+    "LOD0": 4901,
+    "LOD1": 2509,
+    "LOD2": 919
+   },
+   "textures": {
+    "color": "fire_m_01_color.webp",
+    "normal": "fire_m_01_normal.webp"
+   },
+   "textureBytes": {
+    "color": 101534,
+    "normal": 117342
+   },
+   "alphaMode": "OPAQUE",
+   "doubleSided": false
+  }
+ ],
+ "clips": [
+  {
+   "name": "idle_a",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "relaxed standing, breathing",
+   "male": {
+    "duration": 10,
+    "frames": 301,
+    "source": "m_idle_breathe_02",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 10,
+    "frames": 301,
+    "source": "f_idle_breathe_02",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "idle_b",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "standing, small weight shifts",
+   "male": {
+    "duration": 11.6667,
+    "frames": 351,
+    "source": "m_idle_neutral_01",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 11.2333,
+    "frames": 338,
+    "source": "f_idle_neutral_02",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "idle_look",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "standing, looks around",
+   "male": {
+    "duration": 4.6333,
+    "frames": 140,
+    "source": "m_idle_look_around_01",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 4.4667,
+    "frames": 135,
+    "source": "f_idle_look_around_01",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "idle_look_b",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "standing, looks around (variation)",
+   "male": {
+    "duration": 4.5,
+    "frames": 136,
+    "source": "m_idle_look_around_02",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 3.6667,
+    "frames": 111,
+    "source": "f_idle_look_around_02",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "idle_nervous",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "uneasy standing, fidgeting",
+   "male": {
+    "duration": 8,
+    "frames": 241,
+    "source": "m_idle_nervous_03",
+    "loopBlend": {
+     "degrees": 11.02,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     1.7,
+     9.7
+    ],
+    "start": [
+     -0.014,
+     0.893,
+     -0.003
+    ]
+   },
+   "female": {
+    "duration": 5.0333,
+    "frames": 152,
+    "source": "f_idle_nervous_03",
+    "loopBlend": {
+     "degrees": 18.34,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     0.5,
+     5.53
+    ],
+    "start": [
+     0.001,
+     0.919,
+     -0.005
+    ]
+   }
+  },
+  {
+   "name": "idle_angry",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "angry standing",
+   "male": {
+    "duration": 6.2,
+    "frames": 187,
+    "source": "m_idle_angry_01",
+    "loopBlend": {
+     "degrees": 14.94,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     1,
+     7.2
+    ],
+    "start": [
+     0.011,
+     0.896,
+     0.004
+    ]
+   },
+   "female": {
+    "duration": 6.1333,
+    "frames": 185,
+    "source": "f_idle_angry_01",
+    "loopBlend": {
+     "degrees": 20.16,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     1.6,
+     7.73
+    ],
+    "start": [
+     -0.014,
+     0.926,
+     0.007
+    ]
+   }
+  },
+  {
+   "name": "scratch",
+   "loop": false,
+   "inPlace": false,
+   "kind": "once",
+   "authored": false,
+   "description": "scratches head, returns to idle",
+   "male": {
+    "duration": 4.9667,
+    "frames": 150,
+    "source": "m_idle_scratch_head_01",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 4,
+    "frames": 121,
+    "source": "f_idle_scratch_head_01",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "talk_a",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "talking with hand gestures",
+   "male": {
+    "duration": 6.7,
+    "frames": 202,
+    "source": "m_gestic_talk_neutral_01",
+    "loopBlend": {
+     "degrees": 44.95,
+     "seconds": 1.3
+    },
+    "sourceWindow": [
+     2.47,
+     9.17
+    ],
+    "start": [
+     -0.015,
+     0.895,
+     0.001
+    ]
+   },
+   "female": {
+    "duration": 8.5333,
+    "frames": 257,
+    "source": "f_gestic_talk_neutral_01",
+    "loopBlend": {
+     "degrees": 12.65,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     2.47,
+     11
+    ],
+    "start": [
+     0,
+     0.919,
+     -0.001
+    ]
+   }
+  },
+  {
+   "name": "talk_b",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "excited talking, bigger gestures",
+   "male": {
+    "duration": 7.1667,
+    "frames": 216,
+    "source": "m_gestic_talk_excited_01",
+    "loopBlend": {
+     "degrees": 56.23,
+     "seconds": 1.3
+    },
+    "sourceWindow": [
+     1.47,
+     8.63
+    ],
+    "start": [
+     0.003,
+     0.894,
+     0.003
+    ]
+   },
+   "female": {
+    "duration": 6.7333,
+    "frames": 203,
+    "source": "f_gestic_talk_excited_01",
+    "loopBlend": {
+     "degrees": 13.16,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     1.33,
+     8.07
+    ],
+    "start": [
+     -0.02,
+     0.921,
+     -0.001
+    ]
+   }
+  },
+  {
+   "name": "talk_angry",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "angry talking / arguing",
+   "male": {
+    "duration": 8.2667,
+    "frames": 249,
+    "source": "m_gestic_talk_angry_01",
+    "loopBlend": {
+     "degrees": 45.31,
+     "seconds": 1.3
+    },
+    "sourceWindow": [
+     1.6,
+     9.87
+    ],
+    "start": [
+     -0.084,
+     0.881,
+     0.076
+    ]
+   },
+   "female": {
+    "duration": 8.4,
+    "frames": 253,
+    "source": "f_gestic_talk_angry_01",
+    "loopBlend": {
+     "degrees": 93.38,
+     "seconds": 1.3
+    },
+    "sourceWindow": [
+     1.8,
+     10.2
+    ],
+    "start": [
+     -0.005,
+     0.919,
+     0.01
+    ]
+   }
+  },
+  {
+   "name": "listen",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "listening to someone",
+   "male": {
+    "duration": 7.5,
+    "frames": 226,
+    "source": "m_gestic_listen_neutral_01",
+    "loopBlend": {
+     "degrees": 13.86,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     2.47,
+     9.97
+    ],
+    "start": [
+     -0.008,
+     0.894,
+     0.014
+    ]
+   },
+   "female": {
+    "duration": 7.2667,
+    "frames": 219,
+    "source": "f_gestic_listen_neutral_01",
+    "loopBlend": {
+     "degrees": 2.93,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     2.33,
+     9.6
+    ],
+    "start": [
+     0.001,
+     0.918,
+     0.013
+    ]
+   }
+  },
+  {
+   "name": "shrug",
+   "loop": false,
+   "inPlace": false,
+   "kind": "once",
+   "authored": false,
+   "description": "shrug",
+   "male": {
+    "duration": 1.8333,
+    "frames": 56,
+    "source": "m_gestic_shrug_01",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 1.8333,
+    "frames": 56,
+    "source": "f_gestic_shrug_01",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "nod",
+   "loop": false,
+   "inPlace": false,
+   "kind": "once",
+   "authored": false,
+   "description": "nods / agrees",
+   "male": {
+    "duration": 3.7,
+    "frames": 112,
+    "source": "m_gestic_listen_accept_01",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 2.0333,
+    "frames": 62,
+    "source": "f_gestic_listen_accept_01",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "refuse",
+   "loop": false,
+   "inPlace": false,
+   "kind": "once",
+   "authored": false,
+   "description": "shakes head / refuses",
+   "male": {
+    "duration": 3,
+    "frames": 91,
+    "source": "m_gestic_listen_deny_01",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 3.1667,
+    "frames": 96,
+    "source": "f_gestic_listen_deny_01",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "laugh",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "laughing",
+   "male": {
+    "duration": 5.4667,
+    "frames": 165,
+    "source": "m_gestic_laugh_loud",
+    "loopBlend": {
+     "degrees": 5.5,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     1.6,
+     7.07
+    ],
+    "start": [
+     0.007,
+     0.896,
+     0.001
+    ]
+   },
+   "female": {
+    "duration": 3.6667,
+    "frames": 111,
+    "source": "f_gestic_laugh_loud",
+    "loopBlend": {
+     "degrees": 9.75,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     1.4,
+     5.07
+    ],
+    "start": [
+     -0.043,
+     0.919,
+     0.005
+    ]
+   }
+  },
+  {
+   "name": "phone_text",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "looks down at a phone held in the hand, typing",
+   "male": {
+    "duration": 4.5667,
+    "frames": 138,
+    "source": "m_cell_phone_textmessage",
+    "loopBlend": {
+     "degrees": 12.1,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     6.57,
+     11.13
+    ],
+    "start": [
+     0.068,
+     0.881,
+     -0.046
+    ]
+   },
+   "female": {
+    "duration": 5.3,
+    "frames": 160,
+    "source": "f_cell_phone_textmessage",
+    "loopBlend": {
+     "degrees": 6.28,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     7.43,
+     12.73
+    ],
+    "start": [
+     -0.002,
+     0.92,
+     -0.004
+    ]
+   }
+  },
+  {
+   "name": "phone_talk",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "phone held to the ear, talking",
+   "male": {
+    "duration": 7.5,
+    "frames": 226,
+    "source": "m_cell_phone_talk_01",
+    "loopBlend": {
+     "degrees": 63.8,
+     "seconds": 1.3
+    },
+    "sourceWindow": [
+     8.43,
+     15.93
+    ],
+    "start": [
+     0.016,
+     0.893,
+     -0.005
+    ]
+   },
+   "female": {
+    "duration": 7.5,
+    "frames": 226,
+    "source": "f_cell_phone_talk_01",
+    "loopBlend": {
+     "degrees": 20.3,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     9.47,
+     16.97
+    ],
+    "start": [
+     -0.003,
+     0.913,
+     0.004
+    ]
+   }
+  },
+  {
+   "name": "take_photo",
+   "loop": false,
+   "inPlace": false,
+   "kind": "once",
+   "authored": false,
+   "description": "raises a camera/phone, takes a picture, lowers it",
+   "male": {
+    "duration": 8.5,
+    "frames": 256,
+    "source": "m_take_picture",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 8.4333,
+    "frames": 254,
+    "source": "f_take_picture",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "walk",
+   "loop": true,
+   "inPlace": true,
+   "kind": "locomotion",
+   "authored": false,
+   "description": "normal walk",
+   "male": {
+    "duration": 1.0667,
+    "frames": 33,
+    "source": "m_walk_neutral",
+    "speed": 1.402,
+    "footSpeed": 1.421,
+    "start": [
+     -0.018,
+     0.902,
+     -0.002
+    ]
+   },
+   "female": {
+    "duration": 1.2333,
+    "frames": 38,
+    "source": "f_walk_neutral",
+    "speed": 1.295,
+    "footSpeed": 1.295,
+    "start": [
+     0.001,
+     0.914,
+     0.032
+    ]
+   }
+  },
+  {
+   "name": "stroll",
+   "loop": true,
+   "inPlace": true,
+   "kind": "locomotion",
+   "authored": false,
+   "description": "slow relaxed stroll",
+   "male": {
+    "duration": 1.5667,
+    "frames": 48,
+    "source": "m_walk_stroll_01",
+    "speed": 0.693,
+    "footSpeed": 0.694,
+    "start": [
+     -0.019,
+     0.893,
+     0.025
+    ]
+   },
+   "female": {
+    "duration": 1.4,
+    "frames": 43,
+    "source": "f_walk_stroll_01",
+    "speed": 0.926,
+    "footSpeed": 0.924,
+    "start": [
+     -0.003,
+     0.921,
+     -0.002
+    ]
+   }
+  },
+  {
+   "name": "walk_fast",
+   "loop": true,
+   "inPlace": true,
+   "kind": "locomotion",
+   "authored": false,
+   "description": "brisk walk",
+   "male": {
+    "duration": 1.0667,
+    "frames": 33,
+    "source": "m_walk_fast_01",
+    "speed": 1.495,
+    "footSpeed": 1.465,
+    "start": [
+     0.001,
+     0.889,
+     0.023
+    ]
+   },
+   "female": {
+    "duration": 1.0333,
+    "frames": 32,
+    "source": "f_walk_fast_01",
+    "speed": 1.53,
+    "footSpeed": 1.65,
+    "start": [
+     -0.003,
+     0.919,
+     0.022
+    ]
+   }
+  },
+  {
+   "name": "limp",
+   "loop": true,
+   "inPlace": true,
+   "kind": "locomotion",
+   "authored": false,
+   "description": "injured, limping walk",
+   "male": {
+    "duration": 2.5333,
+    "frames": 77,
+    "source": "m_walk_bruised",
+    "speed": 0.713,
+    "footSpeed": 0.705,
+    "start": [
+     -0.022,
+     0.895,
+     -0.062
+    ]
+   },
+   "female": {
+    "duration": 1.1333,
+    "frames": 35,
+    "source": "f_walk_injured",
+    "speed": 1.147,
+    "footSpeed": 1.135,
+    "start": [
+     0.008,
+     0.92,
+     0.053
+    ]
+   }
+  },
+  {
+   "name": "jog",
+   "loop": true,
+   "inPlace": true,
+   "kind": "locomotion",
+   "authored": false,
+   "description": "jog",
+   "male": {
+    "duration": 0.7667,
+    "frames": 24,
+    "source": "m_run_slow_01",
+    "speed": 2.411,
+    "footSpeed": 2.61,
+    "start": [
+     -0.002,
+     0.835,
+     0.067
+    ]
+   },
+   "female": {
+    "duration": 0.8333,
+    "frames": 26,
+    "source": "f_run_slow_01",
+    "speed": 2.269,
+    "footSpeed": 2.267,
+    "start": [
+     -0.007,
+     0.862,
+     0.083
+    ]
+   }
+  },
+  {
+   "name": "run",
+   "loop": true,
+   "inPlace": true,
+   "kind": "locomotion",
+   "authored": false,
+   "description": "run",
+   "male": {
+    "duration": 0.7667,
+    "frames": 24,
+    "source": "m_run_neutral",
+    "speed": 3.075,
+    "footSpeed": 3.158,
+    "start": [
+     -0.004,
+     0.872,
+     0.053
+    ]
+   },
+   "female": {
+    "duration": 0.8333,
+    "frames": 26,
+    "source": "f_run_neutral",
+    "speed": 3.157,
+    "footSpeed": 3.04,
+    "start": [
+     -0.005,
+     0.863,
+     0.033
+    ]
+   }
+  },
+  {
+   "name": "sprint",
+   "loop": true,
+   "inPlace": true,
+   "kind": "locomotion",
+   "authored": false,
+   "description": "sprint / fleeing",
+   "male": {
+    "duration": 0.6,
+    "frames": 19,
+    "source": "m_run_fast_01",
+    "speed": 5.839,
+    "footSpeed": 5.499,
+    "start": [
+     0.004,
+     0.766,
+     0.004
+    ]
+   },
+   "female": {
+    "duration": 0.7,
+    "frames": 22,
+    "source": "f_run_fast_01",
+    "speed": 5.379,
+    "footSpeed": 4.865,
+    "start": [
+     -0.014,
+     0.869,
+     0.069
+    ]
+   }
+  },
+  {
+   "name": "cheer_a",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "cheering, arms up",
+   "male": {
+    "duration": 4.2,
+    "frames": 127,
+    "source": "m_cheer_03",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 3.1667,
+    "frames": 96,
+    "source": "f_cheer_03",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "cheer_b",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "cheering (variation)",
+   "male": {
+    "duration": 6.7333,
+    "frames": 203,
+    "source": "m_cheer_04",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 6.6667,
+    "frames": 201,
+    "source": "f_cheer_04",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "cheer_c",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "cheering (variation)",
+   "male": {
+    "duration": 6.3333,
+    "frames": 191,
+    "source": "m_cheer_05",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 6.6667,
+    "frames": 201,
+    "source": "f_cheer_05",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "clap",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "clapping",
+   "male": {
+    "duration": 4.7333,
+    "frames": 143,
+    "source": "m_claphands_01",
+    "loopBlend": {
+     "degrees": 72.64,
+     "seconds": 1.3
+    },
+    "sourceWindow": [
+     1.13,
+     5.87
+    ],
+    "start": [
+     -0.05,
+     0.895,
+     0.034
+    ]
+   },
+   "female": {
+    "duration": 6.5667,
+    "frames": 198,
+    "source": "f_claphands_01",
+    "loopBlend": {
+     "degrees": 16.48,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     2.47,
+     9.03
+    ],
+    "start": [
+     0.006,
+     0.921,
+     -0.013
+    ]
+   }
+  },
+  {
+   "name": "wave",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "waving",
+   "male": {
+    "duration": 2.8333,
+    "frames": 86,
+    "source": "m_wave_01",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 5.5333,
+    "frames": 167,
+    "source": "f_wave_01",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "wave_b",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "waving (variation)",
+   "male": {
+    "duration": 6.2,
+    "frames": 187,
+    "source": "m_wave_02",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 8.4,
+    "frames": 253,
+    "source": "f_wave_02",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "crouch_in",
+   "loop": false,
+   "inPlace": false,
+   "kind": "once",
+   "authored": false,
+   "description": "stand to crouch",
+   "male": {
+    "duration": 4.5,
+    "frames": 136,
+    "source": "m_crouch_in",
+    "rootTravel": [
+     0,
+     -0.473,
+     0
+    ],
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 2.5,
+    "frames": 76,
+    "source": "f_crouch_in",
+    "rootTravel": [
+     -0.032,
+     -0.59,
+     -0.006
+    ],
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "crouch_idle",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "crouching low (use for cowering / hiding / kneeling)",
+   "male": {
+    "duration": 6.8667,
+    "frames": 207,
+    "source": "m_crouch_idle",
+    "start": [
+     0,
+     0.422,
+     0
+    ]
+   },
+   "female": {
+    "duration": 9.9333,
+    "frames": 299,
+    "source": "f_crouch_idle",
+    "start": [
+     -0.032,
+     0.329,
+     -0.006
+    ]
+   }
+  },
+  {
+   "name": "crouch_out",
+   "loop": false,
+   "inPlace": false,
+   "kind": "once",
+   "authored": false,
+   "description": "crouch to stand",
+   "male": {
+    "duration": 4.5,
+    "frames": 136,
+    "source": "m_crouch_out",
+    "rootTravel": [
+     0,
+     0.473,
+     0
+    ],
+    "start": [
+     0,
+     0.422,
+     0
+    ]
+   },
+   "female": {
+    "duration": 2.6667,
+    "frames": 81,
+    "source": "f_crouch_out",
+    "rootTravel": [
+     0.032,
+     0.59,
+     0.006
+    ],
+    "start": [
+     -0.032,
+     0.329,
+     -0.006
+    ]
+   }
+  },
+  {
+   "name": "sit",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "sitting on a chair/bench",
+   "male": {
+    "duration": 8.5,
+    "frames": 256,
+    "source": "m_sit_chair_idle_neutral_01",
+    "loopBlend": {
+     "degrees": 38.37,
+     "seconds": 1.3
+    },
+    "sourceWindow": [
+     2.47,
+     10.97
+    ],
+    "start": [
+     0,
+     0.591,
+     0
+    ]
+   },
+   "female": {
+    "duration": 6.5,
+    "frames": 196,
+    "source": "f_sit_chair_idle_neutral_01",
+    "loopBlend": {
+     "degrees": 8.36,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     1.9,
+     8.4
+    ],
+    "start": [
+     0.002,
+     0.611,
+     0.001
+    ]
+   }
+  },
+  {
+   "name": "sit_down",
+   "loop": false,
+   "inPlace": false,
+   "kind": "once",
+   "authored": false,
+   "description": "stand to sitting (root moves back onto the seat)",
+   "male": {
+    "duration": 2.9,
+    "frames": 88,
+    "source": "m_sit_down_chair_01",
+    "rootTravel": [
+     0,
+     -0.304,
+     -0.461
+    ],
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 4.9,
+    "frames": 148,
+    "source": "f_sit_down_chair_01",
+    "rootTravel": [
+     0,
+     -0.308,
+     -0.453
+    ],
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "stand_up",
+   "loop": false,
+   "inPlace": false,
+   "kind": "once",
+   "authored": false,
+   "description": "sitting to stand",
+   "male": {
+    "duration": 2.5,
+    "frames": 76,
+    "source": "m_sit_stand_up_chair_01",
+    "rootTravel": [
+     0.016,
+     0.304,
+     0.423
+    ],
+    "start": [
+     0,
+     0.591,
+     0
+    ]
+   },
+   "female": {
+    "duration": 3.3333,
+    "frames": 101,
+    "source": "f_sit_stand_up_chair_01",
+    "rootTravel": [
+     0,
+     0.308,
+     0.401
+    ],
+    "start": [
+     0,
+     0.611,
+     0
+    ]
+   }
+  },
+  {
+   "name": "stagger",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "swaying, unsteady on the feet (dazed)",
+   "male": {
+    "duration": 4.5,
+    "frames": 136,
+    "source": "m_idle_drunk_01",
+    "loopBlend": {
+     "degrees": 10.68,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     2.2,
+     6.7
+    ],
+    "start": [
+     -0.023,
+     0.894,
+     -0.01
+    ]
+   },
+   "female": {
+    "duration": 4.9667,
+    "frames": 150,
+    "source": "f_idle_drunk_01",
+    "loopBlend": {
+     "degrees": 19.31,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     2.33,
+     7.3
+    ],
+    "start": [
+     0.002,
+     0.914,
+     0.042
+    ]
+   }
+  },
+  {
+   "name": "present",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": false,
+   "description": "gesturing to one side",
+   "male": {
+    "duration": 6.1333,
+    "frames": 185,
+    "source": "m_gestic_presentation_right_01",
+    "loopBlend": {
+     "degrees": 11.21,
+     "seconds": 0.7
+    },
+    "sourceWindow": [
+     1.93,
+     8.07
+    ],
+    "start": [
+     -0.004,
+     0.892,
+     0.001
+    ]
+   },
+   "female": {
+    "duration": 7.5,
+    "frames": 226,
+    "source": "f_gestic_presentation_right_01",
+    "loopBlend": {
+     "degrees": 67.15,
+     "seconds": 1.3
+    },
+    "sourceWindow": [
+     1.53,
+     9.03
+    ],
+    "start": [
+     -0.026,
+     0.921,
+     0.009
+    ]
+   }
+  },
+  {
+   "name": "hands_up",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": true,
+   "description": "standing with both hands raised (surrender / do not hurt me)",
+   "male": {
+    "duration": 4,
+    "frames": 121,
+    "source": "authored",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 4,
+    "frames": 121,
+    "source": "authored",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "scared",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": true,
+   "description": "frozen in fear: leaning back, open hands held up in front of the chest, trembling",
+   "male": {
+    "duration": 4,
+    "frames": 121,
+    "source": "authored",
+    "start": [
+     0.006,
+     0.894,
+     0.027
+    ]
+   },
+   "female": {
+    "duration": 4,
+    "frames": 121,
+    "source": "authored",
+    "start": [
+     0,
+     0.919,
+     0.001
+    ]
+   }
+  },
+  {
+   "name": "cower",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": true,
+   "description": "crouched low, head down, arms over the head, trembling",
+   "male": {
+    "duration": 4,
+    "frames": 121,
+    "source": "authored",
+    "start": [
+     0,
+     0.422,
+     0
+    ]
+   },
+   "female": {
+    "duration": 4,
+    "frames": 121,
+    "source": "authored",
+    "start": [
+     -0.032,
+     0.329,
+     -0.006
+    ]
+   }
+  },
+  {
+   "name": "kneel",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": true,
+   "description": "kneeling upright on both knees, arms relaxed",
+   "male": {
+    "duration": 4,
+    "frames": 121,
+    "source": "authored",
+    "start": [
+     0.003,
+     0.462,
+     -0.023
+    ]
+   },
+   "female": {
+    "duration": 4,
+    "frames": 121,
+    "source": "authored",
+    "start": [
+     0,
+     0.489,
+     -0.049
+    ]
+   }
+  },
+  {
+   "name": "kneel_arrest",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": true,
+   "description": "kneeling on both knees with the hands behind the head (arrested)",
+   "male": {
+    "duration": 4,
+    "frames": 121,
+    "source": "authored",
+    "start": [
+     0.003,
+     0.462,
+     -0.023
+    ]
+   },
+   "female": {
+    "duration": 4,
+    "frames": 121,
+    "source": "authored",
+    "start": [
+     0,
+     0.489,
+     -0.049
+    ]
+   }
+  },
+  {
+   "name": "point",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": true,
+   "description": "right arm stretched out, pointing straight ahead (turn the character to aim it)",
+   "male": {
+    "duration": 3,
+    "frames": 91,
+    "source": "authored",
+    "start": [
+     0.005,
+     0.894,
+     0.02
+    ]
+   },
+   "female": {
+    "duration": 3,
+    "frames": 91,
+    "source": "authored",
+    "start": [
+     0,
+     0.919,
+     0.001
+    ]
+   }
+  },
+  {
+   "name": "film",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": true,
+   "description": "holding a phone up with both hands and filming (hold section of take_photo, forth and back)",
+   "male": {
+    "duration": 5.0667,
+    "frames": 153,
+    "source": "authored from take_photo",
+    "sourceWindow": [
+     1.7,
+     4.23
+    ],
+    "start": [
+     0.004,
+     0.895,
+     -0.007
+    ]
+   },
+   "female": {
+    "duration": 7.3333,
+    "frames": 221,
+    "source": "authored from take_photo",
+    "sourceWindow": [
+     1.9,
+     5.57
+    ],
+    "start": [
+     -0.008,
+     0.923,
+     0.005
+    ]
+   }
+  },
+  {
+   "name": "aim_rifle",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": true,
+   "description": "standing, long gun held up at the right shoulder, left hand forward under the barrel",
+   "male": {
+    "duration": 4,
+    "frames": 121,
+    "source": "authored",
+    "start": [
+     0.006,
+     0.893,
+     0.033
+    ]
+   },
+   "female": {
+    "duration": 4,
+    "frames": 121,
+    "source": "authored",
+    "start": [
+     0,
+     0.92,
+     0.001
+    ]
+   }
+  },
+  {
+   "name": "aim_pistol",
+   "loop": true,
+   "inPlace": false,
+   "kind": "loop",
+   "authored": true,
+   "description": "standing, both hands together at arm's length in front of the face (two-handed pistol aim)",
+   "male": {
+    "duration": 4,
+    "frames": 121,
+    "source": "authored",
+    "start": [
+     0.006,
+     0.893,
+     0.033
+    ]
+   },
+   "female": {
+    "duration": 4,
+    "frames": 121,
+    "source": "authored",
+    "start": [
+     0,
+     0.92,
+     0.001
+    ]
+   }
+  },
+  {
+   "name": "hit",
+   "loop": false,
+   "inPlace": false,
+   "kind": "once",
+   "authored": true,
+   "description": "short flinch from a blow to the chest; starts and ends in the idle_a pose",
+   "male": {
+    "duration": 0.7,
+    "frames": 22,
+    "source": "authored",
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 0.7,
+    "frames": 22,
+    "source": "authored",
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  },
+  {
+   "name": "fall_back",
+   "loop": false,
+   "inPlace": false,
+   "kind": "once",
+   "authored": true,
+   "description": "knocked over backwards onto the back; ends lying still (hold the last frame for a body)",
+   "male": {
+    "duration": 1.3,
+    "frames": 40,
+    "source": "authored",
+    "rootTravel": [
+     0,
+     -0.757,
+     -0.873
+    ],
+    "start": [
+     0,
+     0.895,
+     0
+    ]
+   },
+   "female": {
+    "duration": 1.3,
+    "frames": 40,
+    "source": "authored",
+    "rootTravel": [
+     0,
+     -0.739,
+     -0.94
+    ],
+    "start": [
+     0,
+     0.919,
+     0
+    ]
+   }
+  }
+ ],
+ "totalBytes": 21791631
+}

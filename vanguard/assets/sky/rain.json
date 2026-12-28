@@ -1,0 +1,70 @@
+{
+ "id": "kloofendal_overcast_puresky",
+ "source": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+ "license": "CC0",
+ "exposure": 0.47643862130573966,
+ "clip": 24,
+ "below": 0.035,
+ "sunDir": [
+  -0.38284,
+  0.67308,
+  -0.63277
+ ],
+ "sunElevationDeg": 42.31,
+ "sunU": 0.6634,
+ "sunPeakLuminance": 2.9,
+ "sunColor": [
+  0.9111,
+  0.9289,
+  1
+ ],
+ "zenith": [
+  0.4621,
+  0.5297,
+  0.6612
+ ],
+ "horizonSunSide": [
+  0.3949,
+  0.436,
+  0.4952
+ ],
+ "horizonAway": [
+  0.2967,
+  0.3146,
+  0.3584
+ ],
+ "horizonAll": [
+  0.3234,
+  0.3445,
+  0.3859
+ ],
+ "skyAverage": [
+  0.5281,
+  0.5755,
+  0.6794
+ ],
+ "sunIrradiance": [
+  0.004,
+  0.004,
+  0.004
+ ],
+ "skyIrradiance": [
+  1.776,
+  1.927,
+  2.27
+ ],
+ "files": {
+  "4k": {
+   "file": "rain_4k.webp",
+   "width": 4096,
+   "height": 1096,
+   "bytes": 133204
+  },
+  "2k": {
+   "file": "rain_2k.webp",
+   "width": 2048,
+   "height": 548,
+   "bytes": 24426
+  }
+ }
+}

@@ -1,0 +1,70 @@
+{
+ "id": "qwantani_night_puresky",
+ "source": "https://polyhaven.com/a/qwantani_night_puresky",
+ "license": "CC0",
+ "exposure": 1.0556936113216542,
+ "clip": 24,
+ "below": 0.035,
+ "sunDir": [
+  -0.25309,
+  0.86832,
+  -0.42658
+ ],
+ "sunElevationDeg": 60.26,
+ "sunU": 0.66477,
+ "sunPeakLuminance": 1310.8,
+ "sunColor": [
+  1,
+  0.7518,
+  0.3908
+ ],
+ "zenith": [
+  0.5069,
+  0.4663,
+  0.4775
+ ],
+ "horizonSunSide": [
+  6.0303,
+  8.3335,
+  8.5213
+ ],
+ "horizonAway": [
+  0.4369,
+  0.407,
+  0.3564
+ ],
+ "horizonAll": [
+  1.7169,
+  2.2265,
+  2.2245
+ ],
+ "skyAverage": [
+  0.7619,
+  0.7917,
+  0.7908
+ ],
+ "sunIrradiance": [
+  0.002,
+  0.002,
+  0.002
+ ],
+ "skyIrradiance": [
+  2.152,
+  2.124,
+  2.134
+ ],
+ "files": {
+  "4k": {
+   "file": "night_4k.webp",
+   "width": 4096,
+   "height": 1096,
+   "bytes": 699906
+  },
+  "2k": {
+   "file": "night_2k.webp",
+   "width": 2048,
+   "height": 548,
+   "bytes": 75094
+  }
+ }
+}

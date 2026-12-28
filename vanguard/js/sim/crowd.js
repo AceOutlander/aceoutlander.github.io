@@ -1,0 +1,606 @@
+// The crowd: pedestrians who walk the sidewalks, cross at the crosswalks, stand talking or on their phones, and
+// react to what happens around them (watch and film, flee, cower). Drawn through gfx/people.js.
+
+import { Vector3 } from 'three/webgpu';
+import { segSeg } from './hits.js';
+const A1 = new Vector3(), A2 = new Vector3(), BODY = { a: new Vector3(), b: new Vector3(), r: 0.26 };
+const INSET = 2.4;                 // walking line, metres in from the curb (lines up with the crosswalks)
+export const S = { WALK: 0, STAND: 1, WATCH: 2, FLEE: 3, COWER: 4, DOWN: 5, FROZEN: 6, HELD: 7, SCRIPT: 8, INDOOR: 9 };
+export const PSTATE = S;
+
+const STAND_ACTS = [
+  ['idle_a', 3], ['idle_b', 3], ['idle_look', 2], ['idle_look_b', 2], ['phone_text', 4], ['phone_talk', 3], ['scratch', 0.6],
+];
+const TALK_ACTS = ['talk_a', 'talk_b', 'listen', 'listen', 'laugh', 'shrug', 'nod', 'present'];
+const GAITS = [['stroll', 2], ['walk', 6], ['walk_fast', 2]];
+
+function pickW(rng, list) {
+  let t = 0; for (const [, w] of list) t += w;
+  let r = rng() * t;
+  for (const [v, w] of list) { r -= w; if (r <= 0) return v; }
+  return list[0][0];
+}
+
+export class Crowd {
+  constructor(app, people, rng) {
+    this.S = S;
+    this._gone = [];
+    this.app = app; this.people = people; this.rng = rng;
+    this.list = [];                  // agents
+    this.grid = new Map(); this.cell = 3;
+    const city = app.city;
+    this.blocks = city.blocks; this.all = city.blocks;
+    // neighbours of each block across the avenue (east/west) and the street (north/south)
+    // (city.js says who is across the road from each corner of a block: block.nb)
+    this.civ = people.withTag('civilian').concat(people.withTag('business'));
+    if (!this.civ.length) this.civ = people.chars.map((c, i) => i).filter(i => /^(civ|biz)_/.test(people.chars[i].id));
+    this._alarms = [];
+    this.byPerson = new Map();
+  }
+
+  // corner k of a block's walking rectangle, shifted in by `lat`: 0 NW, 1 NE, 2 SE, 3 SW (north is -Z)
+  corner(b, k, lat, out) {
+    const d = INSET + lat;
+    out.x = (k === 0 || k === 3) ? b.x0 + d : b.x1 - d;
+    out.z = (k === 0 || k === 1) ? b.z0 + d : b.z1 - d;
+    return out;
+  }
+
+  // blocks whose centre is within r of the hero
+  _nearBlocks(r) { const p = this.app.player.pos; return this.all.filter(b => b.i === b.i1 && b.j === b.j1 ? Math.hypot(b.cx - p.x, b.cz - p.z) < r : Math.hypot(Math.max(b.x0 - p.x, p.x - b.x1, 0), Math.max(b.z0 - p.z, p.z - b.z1, 0)) < r - 90); }
+
+  // The city is bigger than the crowd: people far behind him are quietly moved to streets near him.
+  _recycle(dt) {
+    this._recT = (this._recT || 0) - dt; if (this._recT > 0) return; this._recT = 0.2;
+    const app = this.app, p = app.player.pos, list = this.list, rng = this.rng, P = this.people, cam = app.env.gfx.camera;
+    const near = this._nearBlocks(170); if (!near.length || !list.length) return;
+    const e = cam.matrixWorld.elements, fx = -e[8], fz = -e[10];
+    let moved = 0; const trail = this._trails(p), onTrail = trail.length ? Math.min(0.45, trail.length / (trail.length + near.length * 9)) : 0;
+    for (let k = 0; k < 60 && moved < 14; k++) {
+      const ag = list[this._recI = ((this._recI || 0) + 1) % list.length];
+      if (ag.kind || ag.victim || ag.crossing || (ag.state !== S.WALK && ag.state !== S.STAND)) continue;
+      { const gx = ag.x - p.x, gz = ag.z - p.z, g = Math.hypot(gx, gz); if (g < (gx * fx + gz * fz < 0 ? 105 : p.y > 60 ? 230 : 165)) continue; }          /* behind him they are needed ahead sooner */
+      if (ag.trail) { ag.trail = null; ag.gait = null; ag.pace = 0; }
+      if (rng() < onTrail) { if (this._stroll(ag, trail, p, fx, fz, cam)) moved++; continue; }
+      for (let t = 0; t < 7; t++) {
+        const b = near[Math.floor(rng() * near.length)];
+        const dir = rng() < 0.5 ? 1 : -1, stand = rng() < 0.25, lat = stand ? 1.25 + rng() * 0.5 : this._lat(dir), side = Math.floor(rng() * 4), tt = 0.05 + rng() * 0.9;
+        const from = dir > 0 ? side : (side + 1) % 4, to = dir > 0 ? (side + 1) % 4 : side;
+        const a = this.corner(b, from, lat, {}), c = this.corner(b, to, lat, {});
+        const x = a.x + (c.x - a.x) * tt, z = a.z + (c.z - a.z) * tt, d = Math.hypot(x - p.x, z - p.z);
+        const ahead = (x - cam.position.x) * fx + (z - cam.position.z) * fz > 0;
+        if (d < 26 || d > 175 || (d > 120 && rng() < 0.5) || (d < 130 && ahead && p.y < 60 && app.solids.clear(cam.position.x, cam.position.y, cam.position.z, x, 1.4, z))) continue;                 // never pop in where he is looking, close by
+        ag.b = b; ag.x = x; ag.z = z; ag.y = app.solids.groundAt(x, z); ag.crossing = false; ag.alarm = 0; ag.filming = false;
+        if (stand) { ag.state = S.STAND; ag.speed = 0; ag.talk = false; ag.act = 'idle_a'; ag.yaw = rng() * 6.283; ag.t = rng() * 5; P.play(ag.id, 'idle_a', 0, { time: 'random' }); }
+        else { ag.state = S.WALK; ag.yaw = Math.atan2(c.x - a.x, c.z - a.z); ag.dir = dir; ag.lat = lat; ag.to = to; ag.tx = c.x; ag.tz = c.z; this._gait(ag); }
+        P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw);
+        moved++; break;
+      }
+    }
+  }
+
+  // Where people stroll and jog away from the streets: the paths of the big park and the promenade. Points within reach of him.
+  _trails(p) {
+    if (!this.trails) { const L = this.app.land.promRect, z = []; for (let q = L.z0 + 12; q < L.z1 - 8; q += 22) z.push([(L.x0 + L.x1) / 2, q]); this.trails = [...this.app.outland.park.paths.map(([q, w]) => ({ p: q, w: w * 0.36 })), { p: z, w: 5 }]; }
+    const out = []; for (const T of this.trails) for (let i = 0; i < T.p.length; i++) if (Math.hypot(T.p[i][0] - p.x, T.p[i][1] - p.z) < 200) out.push([T, i]); return out;
+  }
+  _aimTrail(ag) { const T = ag.trail, q = T.p[ag.ti], o = T.p[Math.max(0, Math.min(T.p.length - 1, ag.ti - ag.td))], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1; ag.tx = q[0] - (q[1] - o[1]) / l * ag.toff * ag.td; ag.tz = q[1] + (q[0] - o[0]) / l * ag.toff * ag.td; }
+  _along(ag) { const n = ag.trail.p.length; ag.ti += ag.td; if (ag.ti < 0 || ag.ti >= n) { const a = ag.trail.p[0], b = ag.trail.p[n - 1]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 6) ag.ti = ag.td > 0 ? 1 : n - 2; else { ag.td = -ag.td; ag.ti = Math.max(0, Math.min(n - 1, ag.ti + ag.td * 2)); } } this._aimTrail(ag); }
+  _stroll(ag, trail, p, fx, fz, cam) {
+    const rng = this.rng, [T, i] = trail[Math.floor(rng() * trail.length)], q = T.p[i], d = Math.hypot(q[0] - p.x, q[1] - p.z), ahead = (q[0] - cam.position.x) * fx + (q[1] - cam.position.z) * fz > 0; if (d < 30 || (d < 110 && ahead && p.y < 60)) return false;
+    ag.trail = T; ag.td = rng() < 0.5 ? 1 : -1; ag.ti = i; ag.toff = 0.25 + rng() * T.w; ag.b = this.app.city.blocks.find(b => b.common) || ag.b; ag.crossing = false; ag.alarm = 0; ag.filming = false; ag.x = q[0]; ag.z = q[1]; this._along(ag); ag.y = this.app.solids.groundAt(ag.x, ag.z); ag.yaw = Math.atan2(ag.tx - ag.x, ag.tz - ag.z);
+    ag.state = S.WALK; ag.lat = 0; ag.gait = rng() < 0.24 ? 'jog' : rng() < 0.6 ? 'stroll' : 'walk'; ag.pace = 0; this._gait(ag); this.people.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); return true;
+  }
+
+  populate(count) {
+    const rng = this.rng, P = this.people;
+    const near = this._nearBlocks(210);
+    this.blocks = near.length ? near : this.all;
+    const per = [];
+    let total = 0;
+    for (const b of this.blocks) { const len = 2 * ((b.x1 - b.x0) + (b.z1 - b.z0)); per.push(len); total += len; }
+    const standers = Math.round(count * 0.3);
+    let made = 0;
+    // groups and lone standers by the walls
+    while (made < standers) {
+      const b = this.blocks[Math.floor(rng() * this.blocks.length)];
+      const side = Math.floor(rng() * 4), t = 0.08 + rng() * 0.84;
+      const lat = 1.25 + rng() * 0.5;
+      const a = this.corner(b, side, lat, {}), c = this.corner(b, (side + 1) % 4, lat, {});
+      const x = a.x + (c.x - a.x) * t, z = a.z + (c.z - a.z) * t;
+      // facing out to the street
+      const ox = side === 3 ? -1 : side === 1 ? 1 : 0, oz = side === 0 ? -1 : side === 2 ? 1 : 0;
+      const group = rng() < 0.45 ? 2 + (rng() < 0.3 ? 1 : 0) : 1;
+      if (group === 1) {
+        this._add(b, x, z, Math.atan2(ox, oz) + (rng() - 0.5) * 1.4, S.STAND, { act: pickW(rng, STAND_ACTS) });
+        made++;
+      } else {
+        const r = 0.55 + group * 0.08, a0 = rng() * 6.283;
+        for (let g = 0; g < group; g++) {
+          const an = a0 + g / group * 6.283;
+          const gx = x + Math.sin(an) * r, gz = z + Math.cos(an) * r;
+          this._add(b, gx, gz, Math.atan2(x - gx, z - gz), S.STAND, { talk: true, act: TALK_ACTS[Math.floor(rng() * TALK_ACTS.length)] });
+          made++;
+        }
+      }
+    }
+    // walkers
+    for (let bi = 0; bi < this.blocks.length; bi++) {
+      const b = this.blocks[bi];
+      const n = Math.round((count - standers) * per[bi] / total);
+      for (let i = 0; i < n; i++) {
+        const dir = rng() < 0.5 ? 1 : -1;
+        const lat = this._lat(dir);
+        const side = Math.floor(rng() * 4), t = rng();
+        const from = dir > 0 ? side : (side + 1) % 4, to = dir > 0 ? (side + 1) % 4 : side;
+        const a = this.corner(b, from, lat, {}), c = this.corner(b, to, lat, {});
+        const x = a.x + (c.x - a.x) * t, z = a.z + (c.z - a.z) * t;
+        const ag = this._add(b, x, z, Math.atan2(c.x - a.x, c.z - a.z), S.WALK, {});
+        if (!ag) continue;
+        ag.dir = dir; ag.lat = lat; ag.to = to; ag.tx = c.x; ag.tz = c.z;
+        this._gait(ag);
+      }
+    }
+  }
+
+  // (populate leaves this.blocks narrowed to the start area; everything else uses the whole city)
+
+  // keep right: walking clockwise (block on the right) uses the building side, the other way the curb side
+  _lat(dir) { return dir > 0 ? 0.25 + this.rng() * 0.95 : -0.25 - this.rng() * 0.85; }
+
+  _add(b, x, z, yaw, state, o) {
+    const P = this.people, rng = this.rng; if (!b || b.x0 === undefined) { let bd = 1e9; for (const q of this.all) { const d = Math.hypot(Math.max(q.x0 - x, x - q.x1, 0), Math.max(q.z0 - z, z - q.z1, 0)); if (d < bd) { bd = d; b = q; } } }          /* everybody belongs to a block, or they have nowhere to run to */
+    const ci = o.char !== undefined ? o.char : this.civ[Math.floor(rng() * this.civ.length)];
+    const y = this.app.solids.groundAt(x, z);
+    const id = P.spawn(ci, x, y, z, yaw, 0.95 + rng() * 0.09);
+    if (id < 0) return null;
+    const ag = { id, b, x, y, z, yaw, state, t: rng() * 6, speed: 0, want: 0, dir: 1, lat: 0, to: 0, tx: x, tz: z, act: o.act || 'idle_a', talk: !!o.talk,
+      home: { x, z, yaw, state, act: o.act || 'idle_a' }, calm: 0.4 + rng() * 0.6, brave: rng(), fx: 0, fz: 0, alarm: 0, seen: 0 };
+    if (state === S.STAND) P.play(id, ag.act, 0, { time: 'random' });
+    this.list.push(ag);
+    this.byPerson.set(id, ag);
+    return ag;
+  }
+
+  _gait(ag, hurry = 0) {
+    const P = this.people, rng = this.rng;
+    const name = hurry > 1 ? 'sprint' : hurry > 0 ? 'run' : (ag.gait || (ag.gait = pickW(rng, GAITS)));
+    const clip = P.clip(ag.id, name) || P.clip(ag.id, 'walk');
+    const rate = hurry ? 0.92 + ag.calm * 0.2 : (ag.pace || (ag.pace = 0.9 + rng() * 0.22));
+    ag.want = clip.speed * rate;
+    P.play(ag.id, clip.name, hurry ? 0.18 : 0.3, { rate, time: P.current(ag.id) === clip.name ? undefined : 'random' });
+  }
+
+  // Hit hard enough to leave the ground: the person becomes a ragdoll moving at (vx, vy, vz).
+  knock(ag, vx, vy, vz, o = {}) {
+    const R = this.app.ragdolls;
+    if (ag.state === S.DOWN) { if (o.dead !== false) ag.dead = true; ag.lie = Math.max(ag.lie || 0, 3); return R.impulse(ag.id, vx * 0.5, vy * 0.5, vz * 0.5) || !ag.rising; }
+    if (!R.launch(ag.id, vx, vy, vz, o.spin !== undefined ? o.spin : 3)) return false;
+    ag.state = S.DOWN; ag.dead = o.dead !== false; ag.speed = 0; ag.lie = o.lie || 3 + this.rng() * 4; ag.rising = false; ag.filming = false;
+    this.app.audio?.punch(ag.x, ag.y + 1, ag.z, 0.9);
+    return true;
+  }
+
+  // knocked down but alive: lies there a while, then gets up and makes off (a crook does as his scene says)
+  _lying(ag, dt) {
+    const R = this.app.ragdolls, P = this.people; if (ag.rising || !R.resting(ag.id)) return; ag.lie -= dt; if (ag.lie > 0) return;
+    const y = P.py[ag.id], h = this.app.solids.raycast(ag.x, y + 0.5, ag.z, 0, -1, 0, 3, this._lay || (this._lay = {})), gy = h ? h.y : this.app.solids.groundAt(ag.x, ag.z);
+    ag.rising = R.rise(ag.id, gy, (yaw, x, yy, z) => {
+      ag.rising = false; ag.x = x; ag.y = yy; ag.z = z; ag.yaw = yaw; ag.dodge = null; P.play(ag.id, 'crouch_out', 0, { restart: true });
+      if (ag.kind === 'thug') { ag.state = S.SCRIPT; ag.woke = true; return; }
+      ag.state = S.STAND; ag.t = 1.2; const h = this.app.player.pos; ag.fx = h.x; ag.fz = h.z; if (ag.shop) { ag.state = S.INDOOR; this._bolt(ag, 1, false); } else if (ag.b) { ag.state = S.WALK; this._flee(ag, 1, 0.9); }
+    }); if (!ag.rising) ag.lie = 5;
+  }
+
+  // Somebody rushes at them: they jump out of the lane. (dx, dz) is the direction it comes along.
+  jumpAside(ag, x, z, dx, dz) {
+    if (ag.dodge || ag.state === S.DOWN || ag.state === S.HELD || ag.state === S.COWER || ag.kind === 'thug') return; const side = (ag.x - x) * dz - (ag.z - z) * dx >= 0 ? 1 : -1; ag.dodge = { x: dz * side, z: -dx * side, t: 0.38 + this.rng() * 0.12 };
+    if (ag.state !== S.SCRIPT && ag.state !== S.INDOOR && ag.seen !== 30) { ag.fx = x; ag.fz = z; if (this.rng() < 0.5 && !ag.crossing) this._watch(ag, true); }
+  }
+
+  remove(ag) {
+    const k = this.list.indexOf(ag);
+    if (k >= 0) this.list.splice(k, 1);
+    this.byPerson.delete(ag.id);
+    this.app.ragdolls?.release(ag.id);
+    this.people.despawn(ag.id);
+  }
+
+  // nearest living person to a point within r (optionally only in front of a direction)
+  nearest(x, y, z, r, dx, dy, dz, minDot = -1) {
+    let best = null, bd = r * r;
+    for (const ag of this.list) {
+      const ex = ag.x - x, ey = ag.y + 0.9 - y, ez = ag.z - z, d2 = ex * ex + ey * ey + ez * ez;
+      if (d2 > bd) continue;
+      if (dx !== undefined) { const d = Math.sqrt(d2) || 1; if ((ex * dx + ey * dy + ez * dz) / d < minDot) continue; }
+      bd = d2; best = ag;
+    }
+    return best;
+  }
+
+  // people within r of (x, z), any state
+  around(x, z, r) {
+    const out = this._around || (this._around = []); out.length = 0;
+    const cell = this.cell, x0 = Math.floor((x - r) / cell), x1 = Math.floor((x + r) / cell), z0 = Math.floor((z - r) / cell), z1 = Math.floor((z + r) / cell);
+    if ((x1 - x0) * (z1 - z0) > 400) { for (const ag of this.list) if (Math.abs(ag.x - x) < r && Math.abs(ag.z - z) < r) out.push(ag); return out; }
+    for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const c = this.grid.get(gx * 4096 + gz); if (c) for (const ag of c) out.push(ag); }
+    return out;
+  }
+
+  // first living person a ray meets before tMax; out.t is the distance
+  rayHit(ox, oy, oz, dx, dy, dz, tMax, out) {
+    let best = null, bt = tMax;
+    for (const ag of this.list) {
+      if (ag.state === S.DOWN || ag.state === S.HELD) continue;
+      const ex = ag.x - ox, ey = ag.y + 0.95 - oy, ez = ag.z - oz;
+      const t = ex * dx + ey * dy + ez * dz;
+      if (t < 0.3 || t > bt) continue;
+      const px = ox + dx * t - ag.x, pz = oz + dz * t - ag.z, py = oy + dy * t - ag.y;
+      if (px * px + pz * pz > 0.36 || py < -0.3 || py > 2.1) continue;
+      A1.set(ox, oy, oz); A2.set(ox + dx * (t + 0.5), oy + dy * (t + 0.5), oz + dz * (t + 0.5)); const b = this.app.hits.body(ag, BODY); if (segSeg(A1, A2, b.a, b.b) > b.r + 0.05) continue;
+      bt = t; best = ag;
+    }
+    if (best) out.t = bt;
+    return best;
+  }
+
+  // The glowing eyes sweep over people: those in the cone with a clear view freeze. Returns how many newly did.
+  intimidate(ox, oy, oz, dx, dy, dz, cosCone, range) {
+    const P = this.people, solids = this.app.solids, rng = this.rng;
+    let n = 0;
+    for (const ag of this.list) {
+      if (ag.state === S.DOWN || ag.state === S.HELD) continue;
+      const ex = ag.x - ox, ey = ag.y + 1.5 - oy, ez = ag.z - oz, d = Math.hypot(ex, ey, ez);
+      if (d > range || d < 0.01) continue;
+      if ((ex * dx + ey * dy + ez * dz) / d < cosCone) continue;
+      if (ag.state === S.FROZEN) { ag.t = Math.max(ag.t, 1.5); continue; }
+      if (solids.raycast(ox, oy, oz, ex / d, ey / d, ez / d, d - 0.4, this._ray || (this._ray = {}))) continue;
+      ag.state = S.FROZEN; ag.t = 2.5 + rng() * 3; ag.speed = 0; ag.filming = false; ag.crossing = false;
+      ag.fx = ox; ag.fz = oz;
+      const act = ag.brave < 0.3 ? 'cower' : ag.brave < 0.8 ? 'hands_up' : 'scared';
+      P.play(ag.id, P.hasClip(ag.id, act) ? act : 'crouch_idle', 0.25);
+      n++;
+    }
+    return n;
+  }
+
+  // What the people who saw an event do next.
+  witnessed(e, w) {
+    const rng = this.rng, P = this.people;
+    const bad = e.type === 'civilian_hurt' || e.type === 'attack_police' || e.type === 'building_down' || (e.type === 'property' && e.method !== 'ram');
+    const good = e.type === 'rescue' || (e.type === 'crime_stopped' && e.method === 'arrest');
+    for (const id of w.ids) {
+      const ag = this.byPerson.get(id);
+      if (!ag || ag.state === S.DOWN || ag.state === S.HELD || ag.state === S.FROZEN || ag.state === S.COWER) continue;
+      const d = Math.hypot(ag.x - e.x, ag.z - e.z);
+      if (bad && e.minor) {          /* one accident: those next to it back away, a few further off look round. Nobody else changes their day */
+        if (ag.state === S.FLEE || ag.state === S.SCRIPT || ag.state === S.INDOOR) continue; if (d < 7) { ag.fx = e.x; ag.fz = e.z; this._flee(ag, 1, 0); } else if (d < 16 && rng() < 0.5) { ag.fx = e.x; ag.fz = e.z; this._watch(ag, true); ag.t = 3 + rng() * 3; } continue;
+      }
+      if (bad) {
+        if (d > 16 && ag.brave > 0.55 && rng() < 0.5 && ag.state !== S.FLEE) {
+          // stays back and films it
+          ag.prev = S.WALK; ag.state = S.WATCH; ag.t = 5 + rng() * 6; ag.act = 'film'; ag.filming = true; ag.speed = 0; ag.fleeAfter = true;
+          P.play(ag.id, 'film', 0.3);
+        } else { ag.fx = e.x; ag.fz = e.z; this._flee(ag, d < 25 ? 2 : 1, 0); }
+      } else if (good && ag.state !== S.FLEE) {
+        ag.prev = ag.state === S.STAND ? S.STAND : S.WALK; ag.state = S.WATCH; ag.t = 5 + rng() * 6; ag.speed = 0;
+        const r = rng();
+        ag.act = r < 0.35 ? 'film' : r < 0.6 ? 'cheer_a' : r < 0.8 ? 'clap' : 'cheer_c'; ag.filming = ag.act === 'film';
+        P.play(ag.id, ag.act, 0.3);
+      }
+    }
+  }
+
+  // people near (x, z) who are not afraid cheer and clap
+  cheer(x, z, r) {
+    this.app.audio?.cheer(x, 1.5, z, 1);
+    const P = this.people, rng = this.rng;
+    for (const ag of this.around(x, z, r)) {
+      if (ag.state !== S.WATCH && ag.state !== S.STAND && ag.state !== S.WALK) continue;
+      if (ag.kind === 'thug' || Math.hypot(ag.x - x, ag.z - z) > r || rng() < 0.35) continue;
+      if (ag.state !== S.WATCH) { ag.prev = ag.state; ag.state = S.WATCH; ag.speed = 0; }
+      ag.t = 4 + rng() * 5; ag.act = ['cheer_a', 'cheer_b', 'cheer_c', 'clap'][Math.floor(rng() * 4)]; ag.filming = false;
+      P.play(ag.id, ag.act, 0.3);
+    }
+  }
+
+  // grabbed by the collar
+  hold(ag) {
+    if (ag.state === S.DOWN) return false;
+    ag.state = S.HELD; ag.speed = 0; ag.filming = false;
+    this.people.play(ag.id, this.people.hasClip(ag.id, 'scared') ? 'scared' : 'idle_nervous', 0.12, { rate: 1.6 });
+    return true;
+  }
+  carry(ag, x, y, z, yaw) { ag.x = x; ag.y = y; ag.z = z; ag.yaw = yaw; }
+  release(ag) { if (ag.state === S.HELD) ag.state = S.WALK; }
+
+  // knocked off balance by a blast, then runs
+  stagger(ag, x, z) {
+    if (ag.state === S.DOWN || ag.state === S.HELD) return;
+    ag.fx = x; ag.fz = z;
+    this.people.play(ag.id, 'hit', 0.08, { restart: true });
+    ag.state = S.COWER; ag.t = 0.7;
+  }
+
+  // Something frightening happened at (x, z): people within the radius run from it; the nearest may drop and cower.
+  // the street forgets: nobody runs, hides or films any more
+  calm() { this._alarms.length = 0; for (const ag of this.list) { ag.seen = 0; ag.fleeAfter = false; if (ag.kind || (ag.state !== S.FLEE && ag.state !== S.COWER && ag.state !== S.WATCH && ag.state !== S.FROZEN)) continue; ag.filming = false; if (ag.b) { ag.state = S.WALK; ag.t = 8 + this.rng() * 10; this._gait(ag); } } }
+
+  alarm(x, z, radius, level = 1) { this._alarms.push({ x, z, radius, level }); this.app.traffic?.alarm(x, z, radius, level); }
+
+  _nextTarget(ag) {
+    // reached corner ag.to: go on round the block, or cross to the neighbouring block
+    const rng = this.rng, b = ag.b, k = ag.to;
+    const fleeing = ag.state === S.FLEE;
+    const opts = [];
+    // carry on round this block (either way when fleeing)
+    opts.push({ b, to: (k + ag.dir + 4) % 4, dir: ag.dir, w: 3 });
+    if (fleeing) opts.push({ b, to: (k - ag.dir + 4) % 4, dir: -ag.dir, w: 3 });
+    // crossings from this corner: across the avenue (east or west) and across the street (north or south)
+    const { ew, ns } = b.nb[k];
+    if (ew) { const k2 = k === 1 ? 0 : k === 2 ? 3 : k === 0 ? 1 : 2; opts.push({ b: ew, arrive: k2, w: 1.1, axis: 0 }); }
+    if (ns) { const k2 = k === 0 ? 3 : k === 1 ? 2 : k === 3 ? 0 : 1; opts.push({ b: ns, arrive: k2, w: 0.9, axis: 1 }); }
+    let pick;
+    const tmp = {};
+    if (fleeing) {
+      // the way that gets furthest from the danger
+      let best = -1e9;
+      for (const o of opts) {
+        const c = this.corner(o.b, o.arrive !== undefined ? o.arrive : o.to, 0, tmp);
+        const sc = Math.hypot(c.x - ag.fx, c.z - ag.fz) + rng() * 8;
+        if (sc > best) { best = sc; pick = o; }
+      }
+    } else {
+      let t = 0; for (const o of opts) t += o.w;
+      let r = rng() * t;
+      for (const o of opts) { r -= o.w; if (r <= 0) { pick = o; break; } }
+      pick = pick || opts[0];
+    }
+    if (pick.arrive !== undefined) {
+      // the signals: wait at the kerb for the walk light (nobody running for their life does)
+      const T = this.app.traffic, axis = pick.axis;
+      if (T && !fleeing && !T.net.walkOpen(T.net.nodeNear(ag.x, ag.z), axis, T._t)) {
+        ag.state = S.STAND; ag.act = 'idle_look'; ag.speed = 0; ag.t = 60; ag.talk = false; ag.cross = { pick, axis, node: T.net.nodeNear(ag.x, ag.z), b };
+        const q = this.corner(pick.b, pick.arrive, ag.lat, tmp); ag.want2 = Math.atan2(q.x - ag.x, q.z - ag.z); this.people.play(ag.id, rng() < 0.3 ? 'phone_text' : 'idle_look', 0.35); return;
+      }
+      // cross: walk to the matching corner of the other block, then choose a way round it
+      ag.b = pick.b; ag.to = pick.arrive; ag.crossing = true;
+      ag.dir = rng() < 0.5 ? 1 : -1;
+      if (!fleeing) ag.lat = this._lat(ag.dir);
+    } else {
+      ag.b = pick.b; ag.to = pick.to;
+      if (pick.dir !== ag.dir) { ag.dir = pick.dir; if (!fleeing) ag.lat = this._lat(ag.dir); }
+      ag.crossing = false;
+    }
+    const c = this.corner(ag.b, ag.to, ag.lat, tmp);
+    ag.tx = c.x; ag.tz = c.z;
+  }
+
+  update(dt) {
+    if (dt <= 0) return;
+    this._recycle(dt);
+    const P = this.people, app = this.app, rng = this.rng, list = this.list;
+    const hero = app.player, hx = hero.pos.x, hy = hero.pos.y, hz = hero.pos.z;
+    // spatial grid for keeping apart
+    const grid = this.grid, cell = this.cell;
+    grid.clear();
+    for (const ag of list) {
+      const key = Math.floor(ag.x / cell) * 4096 + Math.floor(ag.z / cell);
+      let c = grid.get(key); if (!c) grid.set(key, c = []);
+      c.push(ag);
+    }
+    const alarms = this._alarms;
+    for (const ag of list) {
+      if (ag.state === S.DOWN) { ag.x = P.px[ag.id]; ag.y = P.py[ag.id] - 0.9; ag.z = P.pz[ag.id]; if (!ag.dead) this._lying(ag, dt); continue; }
+      if (ag.state === S.HELD) { P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); continue; }        // in his hand: no running from alarms
+      if (ag.dodge) { const D = ag.dodge; D.t -= dt; const k = Math.min(1, Math.max(0, D.t) * 5) * 5.4 * dt, nx = ag.x + D.x * k, nz = ag.z + D.z * k; if (D.t <= 0 || this.app.solids.boxAt(nx, ag.y + 1, nz)) ag.dodge = null; else { ag.x = nx; ag.z = nz; } }
+      if (ag.state === S.SCRIPT) { P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); continue; }      // driven by a scenario (crimes, police)
+      if (ag.despawnAt && this.app.time > ag.despawnAt && Math.hypot(hx - ag.x, hz - ag.z) > 60) { this._gone.push(ag); continue; }
+      ag.t -= dt;
+      // ---- alarms ----
+      for (const al of alarms) {
+        const d = Math.hypot(ag.x - al.x, ag.z - al.z);
+        if (d > al.radius) continue;
+        ag.fx = al.x; ag.fz = al.z; ag.alarm = Math.max(ag.alarm, al.level);
+        if (ag.shop && ag.state === S.INDOOR) { this._bolt(ag, al.level, d < al.radius * 0.3); continue; }
+        if (ag.shop && ag.state === S.COWER) { ag.t = Math.max(ag.t, 5); continue; }
+        const close = d < al.radius * 0.28;
+        if (close && al.level >= 2 && rng() < 0.3 + (1 - ag.brave) * 0.3) this._cower(ag);
+        else this._flee(ag, d < al.radius * 0.6 ? 2 : 1, d / 60 * (0.6 + rng() * 0.8));
+      }
+      const dxh = hx - ag.x, dzh = hz - ag.z, dh = Math.hypot(dxh, dzh);
+      // he walks through a crowd: people give way
+      if (dh < 0.8 && Math.abs(hy - ag.y) < 1.4 && dh > 0.01) { const push = (0.8 - dh); ag.x -= dxh / dh * push; ag.z -= dzh / dh * push; }
+      const near = dh < 18 && hy - ag.y < 24;
+      switch (ag.state) {
+        case S.INDOOR: this._indoors(ag, dt); break;
+        case S.WALK: {
+          this._walk(ag, dt);
+          // notice the hero close by and low: stop and watch
+          if (near && ag.t < 0 && !ag.crossing) {
+            ag.t = 0.4 + rng() * 0.8;
+            this._notice(ag, dh);
+          }
+          break;
+        }
+        case S.STAND: {
+          if (ag.cross) {
+            ag.yaw = turn(ag.yaw, ag.want2, dt * 3); const T = app.traffic, w = ag.cross;
+            if (T.net.walkOpen(w.node, w.axis, T._t)) {
+              ag.cross = null; ag.state = S.WALK; ag.b = w.pick.b; ag.to = w.pick.arrive; ag.crossing = true; ag.dir = rng() < 0.5 ? 1 : -1; const q = this.corner(ag.b, ag.to, ag.lat, {}); ag.tx = q.x; ag.tz = q.z; ag.t = 5; this._gait(ag);
+            } else if (P.finished(ag.id)) P.play(ag.id, 'idle_look', 0.4);
+            break;
+          }
+          if (ag.t < 0) {
+            ag.t = 4 + rng() * 9;
+            ag.act = ag.talk ? TALK_ACTS[Math.floor(rng() * TALK_ACTS.length)] : pickW(rng, STAND_ACTS);
+            P.play(ag.id, ag.act, 0.45);
+          } else if (P.finished(ag.id)) P.play(ag.id, ag.talk ? 'listen' : 'idle_a', 0.4);
+          if (near && ag.seen <= 0 && rng() < dt * 1.5) this._notice(ag, dh);
+          ag.seen -= dt;
+          break;
+        }
+        case S.WATCH: {
+          // face him
+          ag.yaw = turn(ag.yaw, Math.atan2(dxh, dzh), dt * 4);
+          if (P.finished(ag.id) && ag.act === 'take_photo') { ag.act = 'film'; P.play(ag.id, 'film', 0.2); }
+          if (dh > 30 || hy - ag.y > 45 || ag.t < 0) { ag.filming = false; if (ag.fleeAfter) { ag.fleeAfter = false; ag.fx = hx; ag.fz = hz; this._flee(ag, 1, 0); } else this._resume(ag); }
+          break;
+        }
+        case S.FLEE: {
+          this._walk(ag, dt);
+          const d = Math.hypot(ag.x - ag.fx, ag.z - ag.fz);
+          if (ag.t < 0 && d > 45) {
+            if (ag.hurry > 1) { ag.hurry = 1; this._gait(ag, 1); ag.t = 2 + rng() * 4; }
+            else { ag.alarm = 0; ag.state = S.WALK; ag.gait = 'walk_fast'; this._gait(ag); if (!ag.trail) ag.lat = this._lat(ag.dir); }
+          }
+          break;
+        }
+        case S.FROZEN: {
+          ag.yaw = turn(ag.yaw, Math.atan2(dxh, dzh), dt * 5);
+          if (ag.t < 0) { ag.fx = hx; ag.fz = hz; this._flee(ag, ag.brave < 0.5 ? 2 : 1, 0); }
+          break;
+        }
+        case S.COWER: {
+          if (ag.t < 0 && ag.shop) { ag.state = S.INDOOR; ag.alarm = 0; ag.t = 4; if (!ag.clerk) this._bolt(ag, 1, false); else P.play(ag.id, 'idle_look', 0.5); break; }
+          if (ag.t < 0) { ag.alarm = 0; this._flee(ag, 1, 0); }
+          break;
+        }
+      }
+      if (ag.shop || P.indoor[ag.id] > 0) { const v = ag.shop && this.app.shops._inside(ag.shop, ag.x, ag.y, ag.z) ? 1 : 0; P.indoor[ag.id] += Math.sign(v - P.indoor[ag.id]) * Math.min(Math.abs(v - P.indoor[ag.id]), dt * 5); }
+      P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw);
+    }
+    alarms.length = 0;
+    if (this._gone.length) { for (const ag of this._gone) this.remove(ag); this._gone.length = 0; }
+  }
+
+  // He is close: what this person does depends on how the city feels about him.
+  _notice(ag, dh) {
+    const rng = this.rng, mood = this.app.rep ? this.app.rep.mood : 'adored';
+    if (mood === 'adored' || mood === 'liked') { if (rng() < (mood === 'adored' ? 0.6 : 0.35)) this._watch(ag); return; }
+    const hero = this.app.player;
+    if (mood === 'wary') {
+      if (rng() < 0.25) this._watch(ag, true);
+      else if (dh < 9) { ag.fx = hero.pos.x; ag.fz = hero.pos.z; this._flee(ag, 1, 0); }
+      return;
+    }
+    // afraid or terrified: get away, or freeze where they stand
+    ag.fx = hero.pos.x; ag.fz = hero.pos.z;
+    if (mood === 'terrified' && dh < 10 && rng() < 0.4) { ag.state = S.FROZEN; ag.t = 3 + rng() * 3; ag.speed = 0; this.people.play(ag.id, ag.brave < 0.5 ? 'cower' : 'hands_up', 0.25); }
+    else this._flee(ag, dh < 12 ? 2 : 1, 0);
+  }
+
+  _watch(ag, quiet = false) {
+    const P = this.people, rng = this.rng;
+    ag.prev = ag.state; ag.state = S.WATCH; ag.t = 6 + rng() * 14; ag.seen = 30;
+    const r = rng();
+    ag.act = quiet ? (r < 0.6 ? 'take_photo' : 'idle_nervous') : r < 0.42 ? 'take_photo' : r < 0.58 ? 'wave' : r < 0.7 ? 'cheer_a' : r < 0.78 ? 'clap' : r < 0.86 ? 'cheer_b' : 'idle_look';
+    ag.filming = ag.act === 'take_photo'; ag.fleeAfter = false;
+    P.play(ag.id, ag.act, 0.3, ag.act === 'take_photo' ? { time: 1.2 } : undefined);
+    ag.speed = 0;
+  }
+
+  _resume(ag) {
+    const P = this.people;
+    if (ag.prev === S.STAND) { ag.state = S.STAND; ag.t = 3 + this.rng() * 5; P.play(ag.id, ag.talk ? 'listen' : 'idle_a', 0.4); }
+    else { ag.state = S.WALK; ag.t = 8 + this.rng() * 10; this._gait(ag); }
+  }
+
+  _flee(ag, hurry, delay) {
+    if (ag.state === S.FLEE && ag.hurry >= hurry) { ag.t = Math.max(ag.t, 4); return; }
+    if (ag.state === S.COWER) return;
+    ag.cross = null;
+    const wasStanding = ag.state === S.STAND || ag.state === S.WATCH;
+    ag.state = S.FLEE; ag.hurry = hurry; ag.t = 5 + this.rng() * 5; ag.crossing = false;
+    if (ag.trail) {                                          // in the park: whichever way along the path gets away
+      const p = ag.trail.p, i = ag.ti, a = p[Math.max(0, Math.min(p.length - 1, i))], b = p[Math.max(0, Math.min(p.length - 1, i - ag.td))]; if (Math.hypot(b[0] - ag.fx, b[1] - ag.fz) > Math.hypot(a[0] - ag.fx, a[1] - ag.fz)) { ag.ti = Math.max(0, Math.min(p.length - 1, i - ag.td)); ag.td = -ag.td; } this._aimTrail(ag);
+    } else if (wasStanding || true) {
+      // join the walking line of this block, heading for the corner furthest from the danger
+      const tmp = {};
+      let best = -1e9, bk = 0;
+      for (let k = 0; k < 4; k++) {
+        const c = this.corner(ag.b, k, 0, tmp);
+        // only the two corners at the ends of the side this person is on are sensible
+        const along = Math.min(Math.abs(c.x - ag.x), Math.abs(c.z - ag.z));
+        if (along > 6) continue;
+        const sc = Math.hypot(c.x - ag.fx, c.z - ag.fz);
+        if (sc > best) { best = sc; bk = k; }
+      }
+      ag.to = bk;
+      ag.lat = (this.rng() - 0.5) * 2.4;
+      const c = this.corner(ag.b, bk, ag.lat, tmp);
+      ag.tx = c.x; ag.tz = c.z;
+      // which way round is that?
+      const prev = this.corner(ag.b, (bk + 3) % 4, ag.lat, {});
+      const onPrevSide = Math.min(Math.abs(prev.x - ag.x), Math.abs(prev.z - ag.z)) < 6;
+      ag.dir = onPrevSide ? 1 : -1;
+    }
+    this._gait(ag, hurry);
+  }
+
+  // In a shop: stands about until something frightens them, then out by the door, or down behind the counter.
+  _indoors(ag, dt) {
+    const P = this.people, sh = this.app.shops;
+    if (!ag.leaving) { if (ag.t < 0) { ag.t = 5 + this.rng() * 9; P.play(ag.id, ag.clerk ? ['idle_a', 'idle_look', 'listen'][Math.floor(this.rng() * 3)] : pickW(this.rng, STAND_ACTS), 0.45); } else if (P.finished(ag.id)) P.play(ag.id, 'idle_a', 0.4); return; }
+    const L = ag.leaving, q = L.path[0]; if (!q) { ag.leaving = null; ag.shop = null; ag.state = S.WALK; ag.alarm = 0; this._flee(ag, 2, 0); return; }
+    const dx = q[0] - ag.x, dz = q[1] - ag.z; if (Math.hypot(dx, dz) < 0.55 || (L.t += dt) > 9) { L.path.shift(); L.t = 0; return; }
+    let side = this.app.props.steer(ag, Math.sin(ag.yaw), Math.cos(ag.yaw)); ag.yaw = turn(ag.yaw, Math.atan2(dx, dz) + Math.max(-1.1, Math.min(1.1, side)), dt * 7); ag.speed += (ag.want - ag.speed) * Math.min(1, dt * 4); ag.x += Math.sin(ag.yaw) * ag.speed * dt; ag.z += Math.cos(ag.yaw) * ag.speed * dt; void sh;
+  }
+  _bolt(ag, level, close) {
+    if (ag.clerk || !ag.shop.door || (close && ag.brave < 0.35)) { if (level >= 2 || close) this._cower(ag); return; }
+    if (ag.leaving) return; ag.leaving = { path: this.app.shops.doorOut(ag.shop), t: 0 }; this._gait(ag, 2);
+  }
+
+  _cower(ag) {
+    const P = this.people;
+    if (ag.state === S.COWER) { ag.t = Math.max(ag.t, 5); return; }
+    ag.state = S.COWER; ag.t = 7 + this.rng() * 8; ag.speed = 0;
+    P.play(ag.id, P.hasClip(ag.id, 'cower') ? 'cower' : 'crouch_idle', 0.3);
+  }
+
+  _walk(ag, dt) {
+    const rng = this.rng;
+    let dx = ag.tx - ag.x, dz = ag.tz - ag.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < (ag.trail ? 1.4 : 0.7)) { if (ag.trail) this._along(ag); else this._nextTarget(ag); dx = ag.tx - ag.x; dz = ag.tz - ag.z; }
+    let want = Math.atan2(dx, dz);
+    // keep apart from the people just ahead
+    const cell = this.cell, gx = Math.floor(ag.x / cell), gz = Math.floor(ag.z / cell);
+    const fx = Math.sin(ag.yaw), fz = Math.cos(ag.yaw);
+    let slow = 1, side = 0;
+    for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
+      const c = this.grid.get((gx + ox) * 4096 + gz + oz);
+      if (!c) continue;
+      for (const o of c) {
+        if (o === ag) continue;
+        const rx = o.x - ag.x, rz = o.z - ag.z, d2 = rx * rx + rz * rz;
+        if (d2 > 3.2 || d2 < 1e-6) continue;
+        const d = Math.sqrt(d2), ahead = (rx * fx + rz * fz) / d;
+        if (ahead < 0.25) continue;
+        const lateral = rx * fz - rz * fx;              // + means the other is to the right
+        side += (lateral > 0 ? -1 : 1) * (1.8 - d) * 0.55;
+        if (d < 0.8) slow = Math.min(slow, 0.35 + d * 0.5);
+        // push apart if overlapping
+        if (d < 0.5) { ag.x -= rx / d * (0.5 - d) * 0.5; ag.z -= rz / d * (0.5 - d) * 0.5; }
+      }
+    }
+    // round trees, shelters and whatever lies about
+    if (this.app.props && !ag.crossing) side += this.app.props.steer(ag, fx, fz);
+    want += Math.max(-0.9, Math.min(0.9, side));
+    ag.yaw = turn(ag.yaw, want, dt * (ag.state === S.FLEE ? 5 : 3));
+    const target = ag.want * slow;
+    ag.speed += (target - ag.speed) * Math.min(1, dt * 3);
+    ag.x += Math.sin(ag.yaw) * ag.speed * dt; ag.z += Math.cos(ag.yaw) * ag.speed * dt;
+    const gy = this.app.solids.groundAt(ag.x, ag.z);
+    ag.y += (gy - ag.y) * Math.min(1, dt * 12);
+    // feet follow the real speed
+    const clip = this.people.c1[ag.id];
+    if (clip && clip.speed > 0) this.people.rate1[ag.id] = Math.max(0.4, ag.speed / clip.speed);
+  }
+}
+
+function turn(a, b, max) {
+  let d = b - a;
+  d = ((d + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  return a + Math.max(-max, Math.min(max, d));
+}

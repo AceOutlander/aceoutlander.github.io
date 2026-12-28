@@ -1,0 +1,283 @@
+// Vanguard: movement. Walks, runs at super speed, hovers and flies up to supersonic. Nearly nothing stops him:
+// walls stop him only when he is slow; fast enough and he goes through them.
+import * as THREE from 'three/webgpu';
+
+export const MACH1 = 343;
+const RADIUS = 0.55, HALF_H = 0.55;            // body sphere for collisions; centre height above the feet
+const WALK = 5.2, SPRINT = 62;                 // ground speeds, m/s
+const HOVER_SPEED = 26, CRUISE = 95, MAX_SPEED = 520;
+const SMASH_SPEED = 38;                        // faster than this, walls break instead of stopping him
+
+const v3 = () => new THREE.Vector3();
+const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+
+export class Player {
+  constructor(app) {
+    this.app = app;
+    this.pos = new THREE.Vector3(-64, 0, 48);  // feet
+    this.prev = this.pos.clone();              // position one step ago
+    this.view = this.pos.clone();              // position to draw at (between steps, for smooth motion at any frame rate)
+    this.vel = v3();
+    this.yaw = 0.6;                            // body heading (radians, 0 = facing -Z)
+    this.pitch = 0; this.roll = 0;             // body attitude in flight (visual)
+    this.mode = 'ground';                      // ground | air
+    this.onGround = true;
+    this.speed = 0;
+    this.throttle = 0;                         // 0..1 boost build-up in the air
+    this.supersonic = false;
+    this.inside = null;                        // the building box he is currently passing through
+    this.slam = null;                          // { t } while diving for a shockwave landing
+    this.landTimer = 0;                        // landing pose time left
+    this.stagger = 0;                          // seconds of being knocked off course (tank shells, the rival)
+    this.fwd = new THREE.Vector3(0, 0, -1);    // unit vector he faces (with pitch in flight)
+    this.aim = new THREE.Vector3(0, 0, -1);    // where the camera looks: heat vision and throws go this way
+    this.takeoffT = 0;
+    this._wish = v3(); this._tmp = v3(); this._n = v3();
+    this.altitude = 0;
+    this.listeners = {};
+  }
+
+  on(name, fn) { (this.listeners[name] || (this.listeners[name] = [])).push(fn); }
+  emit(name, data) { for (const fn of this.listeners[name] || []) fn(data); }
+
+  get centre() { return this._tmp.set(this.pos.x, this.pos.y + HALF_H, this.pos.z); }
+  get mach() { return this.speed / MACH1; }
+
+  teleport(x, y, z) { this.pos.set(x, y, z); this.prev.copy(this.pos); this.view.copy(this.pos); this.vel.set(0, 0, 0); this.mode = y > 0.2 ? 'air' : 'ground'; this.inside = null; this.slam = null; }
+
+  // alpha: how far the current frame is between the last two simulation steps
+  interpolate(alpha) { this.view.lerpVectors(this.prev, this.pos, alpha); }
+
+  step(dt, input, cam) {
+    const solids = this.app.solids;
+    this.prev.copy(this.pos);
+    const move = input.move;
+    // camera basis: forward on the ground plane and the full look direction
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), spi = Math.sin(cam.pitch);
+    const lookX = -sy * cp, lookY = spi, lookZ = -cy * cp;          // where the camera looks
+    const flatX = -sy, flatZ = -cy, rightX = cy, rightZ = -sy;
+    this.aim.set(lookX, lookY, lookZ);
+    const boost = input.down('boost');
+    if (this.stagger > 0) this.stagger -= dt / (this.app.progress?.k.tough || 1);
+    if (this.app.powers?.held?.kind === 'plane') return this.app.airliners.steer(dt, input, cam, this);      // he goes where the airliner goes
+
+    if (this.mode === 'ground') {
+      const top = boost ? SPRINT * (this.app.progress?.k.speed || 1) : WALK;
+      const wx = (flatX * move.y + rightX * move.x) * top, wz = (flatZ * move.y + rightZ * move.x) * top;
+      const k = boost ? 3.2 : 9;
+      this.vel.x = damp(this.vel.x, wx, k, dt); this.vel.z = damp(this.vel.z, wz, k, dt);
+      this.vel.y = 0;
+      if (Math.hypot(wx, wz) > 0.3) this.yaw = angleDamp(this.yaw, Math.atan2(-this.vel.x, -this.vel.z), 12, dt);
+      this.pitch = damp(this.pitch, 0, 10, dt); this.roll = damp(this.roll, 0, 10, dt);
+      if (input.pressed('ascend')) {                 // take off
+        this.mode = 'air'; this.onGround = false; this.vel.y = 9; this.takeoffT = 0.5;
+        this.emit('takeoff', { speed: this.speed });
+      }
+    } else {
+      // ---- flight ----
+      const up = (input.down('ascend') ? 1 : 0) - (input.down('descend') ? 1 : 0);
+      if (this.slam) {
+        // dive for a shockwave landing: straight down, faster and faster
+        this.slam.t += dt;
+        this.vel.x = damp(this.vel.x, 0, 3, dt); this.vel.z = damp(this.vel.z, 0, 3, dt);
+        this.vel.y = Math.max(this.vel.y - 260 * dt, -230);
+      } else {
+        // throttle builds while boost is held and he is pushing forward; it bleeds off otherwise
+        const pushing = boost && move.y > 0.3;
+        this.throttle = Math.max(0, Math.min(1, this.throttle + (pushing ? dt / 4.5 * (this.app.progress?.k.speed || 1) : -dt / 1.2)));
+        const fast = boost ? CRUISE + (MAX_SPEED * (this.app.progress?.k.speed || 1) - CRUISE) * this.throttle * this.throttle : HOVER_SPEED;
+        const w = this._wish.set(
+          lookX * move.y + rightX * move.x,
+          lookY * move.y + up * 0.9,
+          lookZ * move.y + rightZ * move.x);
+        const wl = w.length();
+        if (wl > 1) w.multiplyScalar(1 / wl);
+        w.multiplyScalar(fast);
+        if (!boost) w.y = lookY * move.y * fast + up * 20;
+        // quick to respond when slow, heavier when fast
+        const k = this.stagger > 0 ? 0.4 : (this.speed > 150 ? 1.6 : (boost ? 2.4 : 4.5));
+        this.vel.x = damp(this.vel.x, w.x, k, dt); this.vel.y = damp(this.vel.y, w.y, k, dt); this.vel.z = damp(this.vel.z, w.z, k, dt);
+        if (input.pressed('slam') && this.altitude > 6) { this.slam = { t: 0, from: this.pos.y }; this.emit('slamStart', {}); }
+      }
+      // body attitude: lean into the direction of travel, bank in turns
+      const hs = Math.hypot(this.vel.x, this.vel.z);
+      const targetYaw = hs > 2 ? Math.atan2(-this.vel.x, -this.vel.z) : cam.yaw;
+      const prevYaw = this.yaw;
+      this.yaw = angleDamp(this.yaw, this.speed > 14 ? targetYaw : cam.yaw, 7, dt);
+      const turn = angleDiff(this.yaw, prevYaw) / Math.max(dt, 1e-4);
+      const lean = Math.min(1, this.speed / 45);                                // 0 upright hover, 1 fully prone
+      const climb = Math.atan2(this.vel.y, Math.max(hs, 0.01));
+      this.pitch = damp(this.pitch, lean * (-Math.PI / 2 + 0.12) + lean * climb, 6, dt);
+      this.roll = damp(this.roll, Math.max(-0.9, Math.min(0.9, -turn * 0.35 * lean - move.x * 0.25 * (1 - lean))), 5, dt);
+    }
+
+    // ---- move and collide ----
+    const speedBefore = this.vel.length();
+    const steps = Math.max(1, Math.min(8, Math.ceil(speedBefore * dt / 0.45)));
+    const sdt = dt / steps;
+    const c = { x: 0, y: 0, z: 0 };
+    for (let i = 0; i < steps; i++) {
+      this.pos.addScaledVector(this.vel, sdt);
+      c.x = this.pos.x; c.y = this.pos.y + HALF_H; c.z = this.pos.z;
+      if (this.inside && !pointInBox(c, this.inside, RADIUS)) { const b = solids.boxAt(c.x, c.y, c.z); if (b && b.ref === this.inside.ref) this.inside = b; }      // still in the same building
+      if (this.inside && !pointInBox(c, this.inside, RADIUS)) {      // came out the other side
+        this.emit('smash', { box: this.inside, x: c.x, y: c.y, z: c.z, nx: -this.vel.x / (speedBefore || 1), ny: 0, nz: -this.vel.z / (speedBefore || 1), speed: speedBefore, exit: true });
+        this.inside = null;
+      }
+      let hit = solids.resolveSphere(c, RADIUS, this.inside);
+      // his head counts too: upright in the air, a ceiling stops him before it goes through
+      if (this.mode === 'air' && this.speed < 16 && !this.inside) { const h = this._head || (this._head = { x: 0, y: 0, z: 0 }); h.x = c.x; h.y = c.y + 0.88; h.z = c.z; const y = h.y, up = solids.resolveSphere(h, 0.42, null); if (up && up.box && h.y < y - 1e-4 && up.ny < -0.5) { c.y += h.y - y; if (this.vel.y > 0) this.vel.y = 0; } }
+      const car = this.app.traffic && c.y < 30 ? this.app.traffic.resolve(c, RADIUS, this) : null;
+      if (car) {
+        const vn = this.vel.x * car.nx + this.vel.y * car.ny + this.vel.z * car.nz;
+        if (vn < 0) { this.vel.x -= car.nx * vn; this.vel.y -= car.ny * vn; this.vel.z -= car.nz * vn; }
+        if (car.ny > 0.7 && this.mode === 'air' && this.takeoffT <= 0) this._land(-vn, null);
+        if (hit && hit.ground) hit = null;
+      }
+      const prop = this.app.props ? this.app.props.resolve(c, RADIUS, this) : null;
+      if (prop) {
+        if (prop.vn < 0) { this.vel.x -= prop.nx * prop.vn; this.vel.y -= prop.ny * prop.vn; this.vel.z -= prop.nz * prop.vn; }
+        if (prop.ny > 0.7 && this.mode === 'air' && this.takeoffT <= 0) this._land(-prop.vn, null);
+      }
+      if (hit && hit.box && hit.box.glass) {                          // a shop window: gives way unless he only walks into it
+        const vn = this.vel.x * hit.nx + this.vel.y * hit.ny + this.vel.z * hit.nz, u = hit.box.ref.u;
+        if (-vn > 7) { c.x -= hit.nx * hit.depth; c.y -= hit.ny * hit.depth; c.z -= hit.nz * hit.depth; this.app.shops.shatter(c.x, c.y, c.z, 1.5, this.vel.x, this.vel.y, this.vel.z, 'hero'); hit.box.off = true; this.app.physics.refresh(hit.box); void u; }
+        else if (vn < 0) { this.vel.x -= hit.nx * vn; this.vel.y -= hit.ny * vn; this.vel.z -= hit.nz * vn; }
+        hit = null;
+      }
+      if (hit && hit.box) {
+        const vn = this.vel.x * hit.nx + this.vel.y * hit.ny + this.vel.z * hit.nz;      // negative when moving into it
+        const breakable = hit.box.ref && hit.box.ref.type === 'building' && Math.abs(hit.ny) < 0.5;
+        if (-vn > SMASH_SPEED && breakable) {
+          // through the wall: undo the push-out, lose some speed, remember the building so it is ignored until he leaves
+          c.x -= hit.nx * hit.depth; c.y -= hit.ny * hit.depth; c.z -= hit.nz * hit.depth;
+          this.inside = hit.box;
+          this.vel.multiplyScalar(0.72);
+          this.throttle *= 0.6;
+          this.emit('smash', { box: hit.box, x: c.x, y: c.y, z: c.z, nx: hit.nx, ny: hit.ny, nz: hit.nz, speed: -vn, exit: false });
+        } else {
+          if (vn < 0) { this.vel.x -= hit.nx * vn; this.vel.y -= hit.ny * vn; this.vel.z -= hit.nz * vn; }
+          if (-vn > 9) this.emit('bump', { box: hit.box, x: c.x, y: c.y, z: c.z, nx: hit.nx, ny: hit.ny, nz: hit.nz, speed: -vn });
+          if (hit.ny > 0.7 && this.mode === 'air' && (this.vel.y <= 0.5 || this.slam)) this._land(-vn, hit.box);
+        }
+      } else if (hit && hit.ground) {
+        const vn = this.vel.y;
+        if (vn < 0) this.vel.y = 0;
+        if (this.mode === 'air' && (this.takeoffT <= 0)) this._land(-vn, null);
+      }
+      this.pos.set(c.x, c.y - HALF_H, c.z);
+    }
+    if (this.takeoffT > 0) this.takeoffT -= dt;
+    if (this.landTimer > 0) this.landTimer -= dt;
+
+    // standing on a roof or the ground? step off an edge and he simply hovers
+    this.altitude = this.pos.y - solids.groundAt(this.pos.x, this.pos.z);
+    if (this.mode === 'ground') {
+      const below = solids.raycast(this.pos.x, this.pos.y + 0.6, this.pos.z, 0, -1, 0, 1.2, this._ray || (this._ray = {}));
+      let roof = this.app.traffic ? this.app.traffic.topAt(this.pos.x, this.pos.z, this.pos.y) : null; const top = this.app.props ? this.app.props.topAt(this.pos.x, this.pos.z, this.pos.y) : null; if (top !== null && (roof === null || top > roof)) roof = top;
+      if (roof !== null && (!below || below.ground || roof > below.y)) { this.pos.y = roof; this.onGround = true; }
+      else if (solids.groundAt(this.pos.x, this.pos.z) - solids.groundY > 0.2 && (!below || below.ground) && this.pos.y - solids.groundAt(this.pos.x, this.pos.z) < 1.1) { const gy = solids.groundAt(this.pos.x, this.pos.z); this.pos.y = damp(this.pos.y, gy, this.pos.y > gy ? 14 : 24, dt); this.onGround = true; }
+      else if (!below) { this.mode = 'air'; this.onGround = false; }
+      else { this.pos.y = below.ground ? solids.groundAt(this.pos.x, this.pos.z) : below.y; this.onGround = true; }
+    }
+
+    const sp = this.vel.length();
+    const wasSuper = this.supersonic;
+    this.supersonic = sp > MACH1 * (wasSuper ? 0.94 : 1.0);
+    if (this.supersonic && !wasSuper) this.emit('sonicBoom', { x: this.pos.x, y: this.pos.y, z: this.pos.z, altitude: this.altitude });
+    this.speed = sp;
+    const cpitch = Math.cos(this.pitch);
+    this.fwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    if (this.mode === 'air' && sp > 3) this.fwd.copy(this.vel).multiplyScalar(1 / sp);
+  }
+
+  _land(impact, box) {
+    const slam = this.slam;
+    this.slam = null;
+    this.mode = 'ground'; this.onGround = true;
+    this.throttle = 0;
+    const hard = slam ? Math.max(impact, 60) : impact;
+    this.vel.set(slam ? 0 : this.vel.x * 0.4, 0, slam ? 0 : this.vel.z * 0.4);
+    this.landTimer = hard > 25 ? 0.7 : 0.25;
+    this.emit('land', { x: this.pos.x, y: this.pos.y, z: this.pos.z, impact: hard, slam: !!slam, box });
+  }
+}
+
+function pointInBox(p, b, pad) {
+  return p.x > b.minX - pad && p.x < b.maxX + pad && p.y > b.minY - pad && p.y < b.maxY + pad && p.z > b.minZ - pad && p.z < b.maxZ + pad;
+}
+function angleDiff(a, b) { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
+function angleDamp(a, b, k, dt) { return a + angleDiff(b, a) * (1 - Math.exp(-k * dt)); }
+
+// Third-person camera: orbits the hero, pulls back and widens with speed, stays out of walls, shakes on impacts.
+export class ChaseCamera {
+  constructor(app) {
+    this.app = app;
+    this.yaw = 0.6; this.pitch = -0.05;
+    this.dist = 5; this.fov = 62;
+    this.shake = 0; this.shakeT = 0;
+    this.pos = new THREE.Vector3(); this.target = new THREE.Vector3();
+    this._ray = {};
+    this.zoom = 1;
+  }
+
+  addShake(a) { this.shake = Math.min(1.6, this.shake + a); }
+
+  update(dt, input, player, camera) {
+    this.yaw -= input.look.x;
+    this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - input.look.y));
+    const sp = player.speed;
+    const fast = Math.min(1, sp / 300);
+    const wantDist = (player.mode === 'air' ? 5.6 : 4.4) + fast * 3.2;
+    const load = (k => k === 'plane' ? 7.5 : k === 'car' ? 1 : k === 'prop' && this.app.powers.held.p.long ? 0.9 : 0)(this.app.powers?.held?.kind); this.load = (this.load || 0) + (load - (this.load || 0)) * (1 - Math.exp(-4 * dt));
+    this.dist += (wantDist + this.load * 3.4 - this.dist) * (1 - Math.exp(-3 * dt));
+    const wantFov = 62 + Math.min(1, sp / 380) * 22;
+    this.fov += (wantFov - this.fov) * (1 - Math.exp(-3.5 * dt));
+    // look-at point: above the hips, shifted a little to the right so he does not block the view
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp_ = Math.sin(this.pitch);
+    const pv = player.view;
+    const tx = pv.x + cy * 0.55, ty = pv.y + 1.45 + (player.mode === 'air' ? 0.15 : 0) + (this.load > 1.2 ? -this.load * 0.5 : this.load * 0.5), tz = pv.z - sy * 0.55;
+    const k = 1 - Math.exp(-14 * dt);
+    this.target.x += (tx - this.target.x) * k; this.target.y += (ty - this.target.y) * k; this.target.z += (tz - this.target.z) * k;
+    // never fall more than a short way behind, however fast he goes
+    const lx = this.target.x - tx, ly = this.target.y - ty, lz = this.target.z - tz, ll = Math.hypot(lx, ly, lz), maxLag = 0.9 + fast * 1.6;
+    if (ll > maxLag) { const s = maxLag / ll; this.target.set(tx + lx * s, ty + ly * s, tz + lz * s); }
+    // the point it turns around stays on his side of walls and ceilings
+    { const ox = pv.x, oy = pv.y + 1.05, oz = pv.z, ex = this.target.x - ox, ey = this.target.y - oy, ez = this.target.z - oz, l = Math.hypot(ex, ey, ez); if (l > 0.01 && l < 6) { const h = this.app.solids.raycast(ox, oy, oz, ex / l, ey / l, ez / l, l + 0.22, this._ray, player.inside); if (h) { const s = Math.max(0, h.t - 0.22) / l; this.target.set(ox + ex * s, oy + ey * s, oz + ez * s); } } }
+    // camera sits behind the look direction
+    let dx = sy * cp, dy = -sp_, dz = cy * cp;
+    let d = this.dist * this.zoom;
+    const hit = this.app.solids.raycast(this.target.x, this.target.y, this.target.z, dx, dy, dz, d + 0.4, this._ray, player.inside);
+    if (hit) d = Math.max(0.6, hit.t - 0.35);
+    // in a shop: out through the window or the door is fine, through the wall above them is not
+    { const S = this.app.shops, u = S?.roomAt?.(pv.x, pv.y + 0.6, pv.z); if (u) { const o0 = S.local(u, this.target.x, this.target.z)[1], o1 = S.local(u, this.target.x + dx * d, this.target.z + dz * d)[1], lim = -0.42; if (o1 > lim && o1 > o0 + 1e-3) { const t = Math.max(0, (lim - o0) / (o1 - o0)) * d; if (this.target.y + dy * t > 2.9) d = Math.max(0.35, Math.min(d, t)); } } }
+    this.pos.set(this.target.x + dx * d, this.target.y + dy * d, this.target.z + dz * d);
+    if (this.pos.y < 0.25) this.pos.y = 0.25;
+    // a car in the way: over its roof, not through it, and high enough to see him behind it
+    let lift = 0; const T = this.app.traffic; if (T && this.pos.y < 6 && !player.inside) for (const c of T.cars) { if (c.dead || Math.abs(c.x - this.pos.x) > 7 || Math.abs(c.z - this.pos.z) > 7 || this.app.powers?.held?.c === c) continue; const L = T.toLocal(c, this.pos.x, this.pos.y, this.pos.z, this._w || (this._w = new THREE.Vector3())); if (Math.abs(L.x) < c.hw + 0.45 && L.z > c.z0 - 0.45 && L.z < c.z1 + 0.45 && L.y < c.h + 0.55 && L.y > -1) lift = Math.max(lift, c.h + 0.55 - L.y);
+      const cxl = L.x, cyl = L.y, czl = L.z, H = T.toLocal(c, pv.x, pv.y + 1.15, pv.z, this._w), hx = c.hw + 0.05; let t0 = 0, t1 = 1; for (const [o, e, lo, hi] of [[H.x, cxl - H.x, -hx, hx], [H.z, czl - H.z, c.z0 * 0.9, c.z1 * 0.72]]) { if (Math.abs(e) < 1e-4) { if (o < lo || o > hi) t1 = -1; continue; } const a = (lo - o) / e, b = (hi - o) / e; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
+      if (t0 < t1 && t0 > 0.02) { const roof = c.h + 0.12, need = Math.max(H.y + (roof - H.y) / t0, 0); if (need > cyl) lift = Math.max(lift, Math.min(2.1, need - cyl)); } }
+    // the same for cabinets, bins and boxes on the pavement
+    const PR = this.app.props; if (PR && this.pos.y < 6 && !player.inside) for (const c of PR.near((this.pos.x + pv.x) / 2, (this.pos.z + pv.z) / 2, 3.2, this._np || (this._np = []))) {
+      if (c.pole || c.sp.flat || c.deco || c.hi < 0.9 || c.hi > 2.3 || c.x1 - c.x0 < 0.4 || this.app.powers?.held?.p === c) continue; const L = PR.local(c, this.pos.x, this.pos.y, this.pos.z, this._w || (this._w = new THREE.Vector3())), cx = L.x, cy = L.y, cz = L.z, H = PR.local(c, pv.x, pv.y + 1.15, pv.z, this._w); let t0 = 0, t1 = 1;
+      for (const [o, e, lo, hi] of [[H.x, cx - H.x, c.x0 - 0.12, c.x1 + 0.12], [H.z, cz - H.z, c.z0 - 0.12, c.z1 + 0.12]]) { if (Math.abs(e) < 1e-4) { if (o < lo || o > hi) t1 = -1; continue; } const a = (lo - o) / e, b = (hi - o) / e; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
+      if (t0 < t1 && t0 > 0.02) { const need = H.y + (c.hi + 0.14 - H.y) / t0; if (need > cy) lift = Math.max(lift, Math.min(1.7, need - cy)); } }
+    this.lift = (this.lift || 0) + (lift - (this.lift || 0)) * (1 - Math.exp(-(lift > (this.lift || 0) ? 12 : 4) * dt)); if (this.lift > 0.01) { const h = this.app.solids.raycast(this.pos.x, this.pos.y, this.pos.z, 0, 1, 0, this.lift + 0.3, this._ray, player.inside); this.pos.y += h ? Math.max(0, Math.min(this.lift, h.t - 0.3)) : this.lift; }
+    this.close = d;
+    camera.position.copy(this.pos);
+    if (this.shake > 0.001) {
+      this.shakeT += dt * 38;
+      const a = this.shake * this.shake * 0.5;
+      camera.position.x += Math.sin(this.shakeT * 1.3) * a * 0.22;
+      camera.position.y += Math.sin(this.shakeT * 1.7 + 1.1) * a * 0.22;
+      this.shake *= Math.exp(-3.2 * dt);
+    }
+    // high speed: a constant small tremble
+    if (sp > 200) {
+      const a = Math.min(1, (sp - 200) / 250) * 0.03;
+      camera.position.x += (Math.random() - 0.5) * a; camera.position.y += (Math.random() - 0.5) * a;
+    }
+    camera.lookAt(this.target.x - dx * 30, this.target.y - dy * 30, this.target.z - dz * 30);
+    if (Math.abs(camera.fov - this.fov) > 0.01) { camera.fov = this.fov; camera.updateProjectionMatrix(); }
+  }
+}

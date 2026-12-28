@@ -1,0 +1,284 @@
+// Vanguard's body: the skinned model, its animation state machine, and the attitude of the body in flight.
+import * as THREE from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { interleavedGradientNoise, screenCoordinate, uniform, float, vec3, mix, normalWorld, materialColor, normalView, positionViewDirection, saturate, dot } from 'three/tsl';
+
+const HIP = 1.0;      // height of the pivot used for tilting the body in flight
+
+const HA = new THREE.Vector3(), HB = new THREE.Vector3(), HD = new THREE.Vector3(), HQ = new THREE.Quaternion(), HQ2 = new THREE.Quaternion();
+
+export class Hero {
+  constructor(app) {
+    this.app = app;
+    this.root = new THREE.Group();          // at the feet
+    this.pivot = new THREE.Group();         // at the hips: flight attitude turns around this
+    this.pivot.position.y = HIP;
+    this.root.add(this.pivot);
+    this.clips = {};
+    this.actions = {};
+    this.current = null;
+    this.oneShot = null;
+    this.morphs = {};
+    this.raise = 0.5;         // radians the phone arm is lifted beyond the clip's own pose
+  }
+
+  // files: { model, anims: [..] } relative to assets/
+  async load(files, onProgress) {
+    const base = new URL('../../assets/', import.meta.url).href;
+    const loader = new GLTFLoader();
+    const [model, ...anims] = await Promise.all([files.model, ...files.anims].map(f => loader.loadAsync(base + f)));
+    onProgress?.(1);
+    const scene = model.scene;
+    scene.position.y = -HIP;
+    scene.rotation.y = Math.PI;             // the model faces +Z; the game's forward is -Z
+    this.pivot.add(scene);
+    this.model = scene;
+    this.meshes = [];
+    this.lods = [[], [], []]; this.lod = 0; this.eyeMats = [];
+    scene.traverse(o => {
+      if (!o.isSkinnedMesh) return;
+      const lod = /LOD(\d)/.exec(o.name) || /LOD(\d)/.exec(o.parent ? o.parent.name : '');
+      o.visible = !lod || lod[1] === '0';
+      this.lods[lod ? +lod[1] : 0].push(o);
+      if (o.material && o.material.name === 'eyes') {
+        // the eyes burn from inside when he lets it show
+        o.material = o.material.clone(); o.material.emissive = new THREE.Color(1.0, 0.16, 0.03); o.material.emissiveIntensity = 0; o.material.emissiveMap = null;
+        this.eyeMats.push(o.material); o.isEyes = true;
+      }
+      // under a roof the sky does not reach him, the lamps do
+      // at night the city lights him: street lamps from below, the sky behind him as a cool edge
+      const ind = this.indoor || (this.indoor = uniform(0)), nk = this.nightK || (this.nightK = uniform(0)), rim = float(1).sub(saturate(dot(normalView, positionViewDirection))).pow(2.6), glow = vec3(0.34, 0.46, 0.74).mul(rim).mul(materialColor.rgb.add(0.16)).mul(0.62).add(vec3(1, 0.72, 0.42).mul(materialColor.rgb.add(0.02)).mul(saturate(normalWorld.y.negate().mul(0.6).add(0.5))).mul(0.34)).mul(nk); if (o.material && !o.isEyes && o.material.name !== 'glow' && !o.material.aoNode) { o.material.aoNode = float(1).sub(ind.mul(0.84)); o.material.emissiveNode = materialColor.rgb.mul(vec3(1, 0.9, 0.76)).mul(mix(0.3, 0.72, normalWorld.y.mul(0.5).add(0.5))).mul(ind).add(glow); }
+      // the camera right behind his neck: he thins out so that one can see past him
+      const thin = this.thin || (this.thin = uniform(0)), turn = this.turn || (this.turn = uniform(0)); if (o.material && !o.isEyes) o.material.maskNode = interleavedGradientNoise(screenCoordinate.xy.add(turn.mul(5.588238))).greaterThanEqual(thin);
+      o.castShadow = true; o.receiveShadow = true;
+      o.frustumCulled = false;
+      this.meshes.push(o);
+      if (o.morphTargetDictionary) for (const [k, i] of Object.entries(o.morphTargetDictionary)) (this.morphs[k] || (this.morphs[k] = [])).push([o, i]);
+    });
+    this.bones = {};
+    scene.traverse(o => { if (o.isBone) this.bones[o.name] = o; });
+    this.rest = {};                                                  // the bind pose: open hands, used to lay the fingers flat under a phone
+    for (const [n, b] of Object.entries(this.bones)) this.rest[n] = b.quaternion.clone();
+    this.grip = { l: 0, r: 0, raise: 0 };
+    // where the eyes are, in the head bone's own frame (from the rest pose: model faces +Z, up +Y)
+    {
+      const mesh = this.meshes[0], sk = mesh.skeleton, hi = sk.bones.findIndex(b => b.name === 'head');
+      const rest = new THREE.Matrix4().copy(sk.boneInverses[hi]).invert();
+      const q = new THREE.Quaternion().setFromRotationMatrix(rest).invert();
+      this.eyeLocal = [-1, 1].map(sx => new THREE.Vector3(0.032 * sx, 0.078, 0.092).applyQuaternion(q));
+      this.head = sk.bones[hi];
+      // a model with its own eye meshes: take the real eye centres from them (rest pose)
+      const eyeMesh = this.meshes.find(m => m.isEyes && m.visible);
+      if (eyeMesh) {
+        scene.updateMatrixWorld(true);
+        const pos = eyeMesh.geometry.attributes.position, v = new THREE.Vector3(), c = [new THREE.Vector3(), new THREE.Vector3()], n = [0, 0];
+        const mid = new THREE.Vector3().setFromMatrixPosition(this.head.matrixWorld), right = new THREE.Vector3(1, 0, 0).transformDirection(scene.matrixWorld);
+        for (let i = 0; i < pos.count; i++) { eyeMesh.getVertexPosition(i, v).applyMatrix4(eyeMesh.matrixWorld); const k = v.clone().sub(mid).dot(right) < 0 ? 0 : 1; c[k].add(v); n[k]++; }
+        if (n[0] && n[1]) { const inv = new THREE.Matrix4().copy(this.head.matrixWorld).invert(); this.eyeLocal = c.map((p, k) => p.multiplyScalar(1 / n[k]).applyMatrix4(inv)); }
+      }
+    }
+    this.mixer = new THREE.AnimationMixer(scene);
+    for (const g of [model, ...anims]) for (const clip of g.animations) {
+      // clips animate the skeleton by bone name; keep rotations and the pelvis height only (in-place)
+      this.clips[clip.name] = clip;
+    }
+    this.mixer.addEventListener('finished', e => { if (this.oneShot && e.action === this.oneShot) this.oneShot = null; });
+    this.app.gfx.scene.add(this.root);
+    return this;
+  }
+
+  has(name) { return !!this.clips[name]; }
+  first(...names) { for (const n of names) if (this.clips[n]) return n; return null; }
+
+  _action(name) {
+    let a = this.actions[name];
+    if (!a) { a = this.actions[name] = this.mixer.clipAction(this.clips[name]); }
+    return a;
+  }
+
+  // Cross-fade to a looping clip.
+  play(name, fade = 0.22, timeScale = 1) {
+    if (!name) return;
+    const a = this._action(name);
+    a.timeScale = timeScale;
+    if (this.current === a) return;
+    a.reset(); a.setLoop(THREE.LoopRepeat); a.enabled = true; a.setEffectiveWeight(1); a.play();
+    if (this.current) this.current.crossFadeTo(a, fade, false);
+    this.current = a;
+  }
+
+  // Play a clip once on top; the state machine resumes when it ends.
+  once(name, fade = 0.08, timeScale = 1) {
+    if (!name || !this.clips[name]) return false;
+    const a = this._action(name);
+    a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = timeScale; a.enabled = true; a.setEffectiveWeight(1); a.play();
+    if (this.current && this.current !== a) this.current.crossFadeTo(a, fade, false);
+    this.oneShot = a; this.current = a;
+    return true;
+  }
+
+  // world positions of the two eyes
+  eyes(l, r) {
+    const m = this.head.matrixWorld;
+    l.copy(this.eyeLocal[0]).applyMatrix4(m); r.copy(this.eyeLocal[1]).applyMatrix4(m);
+  }
+
+  // face: 0 neutral, smile for the cameras, smirk alone, anger when the eyes burn
+  _face(dt) {
+    const app = this.app, pw = app.powers, rep = app.rep; if (!pw || !rep) return;
+    this._faceT = (this._faceT || 0) - dt;
+    if (this._faceT <= 0) {
+      this._faceT = 0.5;
+      const p = app.player.pos, seen = app.player.altitude < 30 && rep.witnessesOf(p.x, p.y, p.z, 30).count > 0;
+      this._want = { smile: seen && rep.love > 45 ? 0.42 : 0, smirk: !seen ? 0.55 : 0 };
+    }
+    const w = this._want || { smile: 0, smirk: 0 }, anger = Math.min(1, pw.glow * 1.3);
+    const k = Math.min(1, dt * 5), f = this._f || (this._f = { smile: 0, smirk: 0, angry: 0, blink: 0 });
+    f.smile += (w.smile * (1 - anger) - f.smile) * k; f.smirk += (w.smirk * (1 - anger) - f.smirk) * k; f.angry += (anger - f.angry) * k;
+    this._blinkT = (this._blinkT || 2) - dt;
+    if (this._blinkT < 0) this._blinkT = 2.5 + Math.random() * 4;
+    f.blink = this._blinkT < 0.12 && anger < 0.3 ? 1 : 0;
+    for (const n in f) this.setMorph(n, f[n]);
+    for (const m of this.eyeMats) m.emissiveIntensity = pw.firing ? 40 : pw.glow * pw.glow * 22;
+  }
+
+  // Holding the phone: the fingers lie flat behind it and the arm comes up so the screen faces him.
+  _grip(dt) {
+    const ph = this.app.phone, g = this.grip, k = Math.min(1, dt * 8);
+    const wantL = ph && ph.isOpen && ph.mode !== 'selfie' ? 1 : 0, wantR = ph && ph.isOpen && ph.mode === 'selfie' ? 1 : 0;
+    g.l += (wantL - g.l) * k; g.r += (wantR - g.r) * k;
+    for (const [side, amt] of [['l', g.l], ['r', g.r]]) {
+      if (amt < 0.01) continue;
+      for (const f of ['thumb', 'index', 'middle', 'ring', 'pinky']) for (let i = 1; i <= 3; i++) { const b = this.bones[f + i + '_' + side]; if (b) b.quaternion.slerp(this.rest[f + i + '_' + side], amt * (f === 'thumb' ? 0.97 : 0.88)); }
+    }
+    if (g.l > 0.01 && this.raise) {
+      const b = this.bones.upperarm_l, q = this._gq || (this._gq = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Vector3()]);
+      this.root.updateMatrixWorld(true);
+      b.parent.getWorldQuaternion(q[0]);
+      q[3].setFromMatrixColumn(this.root.matrixWorld, 0).normalize();
+      q[1].setFromAxisAngle(q[3], this.raise * g.l);
+      q[2].copy(q[0]).invert().multiply(q[1]).multiply(q[0]);
+      b.quaternion.premultiply(q[2]);
+    }
+  }
+
+  setLod(camera) {
+    const d = camera.position.distanceTo(this.root.position), lod = d < 14 ? 0 : d < 45 ? 1 : 2;
+    if (lod === this.lod || !this.lods[lod].length) return;
+    for (const m of this.lods[this.lod]) m.visible = false;
+    for (const m of this.lods[lod]) m.visible = true;
+    this.lod = lod;
+  }
+
+  setMorph(name, v) { for (const [m, i] of this.morphs[name] || []) m.morphTargetInfluences[i] = v; }
+
+  // Somebody in his right hand: the arm, hand and fingers take the holding pose on top of whatever the rest of him is
+  // doing, so he can walk and fly while carrying them.
+  _hold(dt) {
+    if (!this.handL) { this.handL = this.root.getObjectByName('hand_l'); this.handR = this.root.getObjectByName('hand_r'); }
+    const held = this.app.powers?.held; if (held) this.holdKind = held.kind === 'prop' || held.kind === 'plane' ? 'car' : held.kind;
+    const on = !!held, k = this.holdK = Math.max(0, Math.min(1, (this.holdK || 0) + (on ? dt / 0.18 : -dt / 0.22)));
+    if (k <= 0) return;
+    if (this.holdKind === 'car') { const u = held && held.T ? Math.min(1, (this.app.time - held.t0) / held.T) : 1; if (u < 1 && held.low) this._squat(u); return this._holdUp(k * k * (3 - 2 * k), u); }
+    if (!this._holdPose) {
+      this._holdPose = [];
+      for (const t of this.clips.hold_one_hand?.tracks || []) {
+        const m = /^(.*)\.quaternion$/.exec(t.name); if (!m || !/^(clavicle|upperarm|forearm|hand|thumb\d|index\d|middle\d|ring\d|pinky\d)_r$/.test(m[1])) continue;
+        const b = this.root.getObjectByName(m[1]), i = Math.floor(t.times.length / 2) * 4;
+        if (b) this._holdPose.push([b, new THREE.Quaternion(t.values[i], t.values[i + 1], t.values[i + 2], t.values[i + 3])]);
+      }
+      this.handR = this.root.getObjectByName('hand_r');
+    }
+    const w = k * k * (3 - 2 * k);
+    for (const [b, q] of this._holdPose) b.quaternion.slerp(q, w);
+    // The clip bends the elbow, which brings them into his chest: straighten the arm out in front, hand at collar height.
+    this.armU ||= this.root.getObjectByName('upperarm_r'); this.armF ||= this.root.getObjectByName('forearm_r');
+    const yaw = this.root.rotation.y, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    this.root.updateMatrixWorld(true);
+    this._aimBone(this.armU, this.armF, HD.set(fx, 0.2, fz).normalize(), w);
+    this._aimBone(this.armF, this.handR, HD.set(fx, 0.55, fz).normalize(), w);          // high enough that their feet hang clear of the ground
+  }
+
+  // The blow itself: while the fist is out the arm lies along it, so it goes where he aims, level, down from the air or prone.
+  _strike(dt) {
+    const s = this.app.powers?.sw; if (!s) return; s.t0 = s.t; s.t += dt; const t = s.t, w = t < 0.045 ? t / 0.045 : t < 0.15 ? 1 : Math.max(0, 1 - (t - 0.15) / 0.09); if (w <= 0) return;
+    const A = this._armOf || (this._armOf = {}), [u, f, h] = A[s.side] || (A[s.side] = ['upperarm_', 'forearm_', 'hand_'].map(n => this.root.getObjectByName(n + s.side))); if (!u || !f || !h) return;
+    this.root.updateMatrixWorld(true); this._aimBone(u, f, s.dir, w); this._aimBone(f, h, s.dir, w);
+  }
+
+  // Down on his haunches to get under something heavy, then up with it from the legs.
+  _squat(u) {
+    if (!this._squatPose) {
+      this._squatPose = []; for (const t of this.clips.crouch_idle?.tracks || []) { const m = /^(pelvis|spine\d?|thigh_[lr]|calf_[lr]|foot_[lr]|toe_[lr])\.(quaternion|position)$/.exec(t.name), b = m && this.root.getObjectByName(m[1]); if (!b || (m[2] === 'position' && m[1] !== 'pelvis')) continue; const v = t.values; this._squatPose.push([b, m[2] === 'position' ? new THREE.Vector3(v[0], v[1], v[2]) : new THREE.Quaternion(v[0], v[1], v[2], v[3])]); }
+    }
+    const s = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }, w = s(u / 0.24) * (1 - s((u - 0.4) / 0.5)) * 0.92;
+    for (const [b, q] of this._squatPose) if (q.isQuaternion) b.quaternion.slerp(q, w); else b.position.lerp(q, w);
+  }
+
+  // Something heavy over his head: both arms straight up, palms under it. u: how far the lift has come (0 hands at its sill, 1 overhead).
+  _holdUp(w, u = 1) {
+    if (!this._upPose) {
+      this._upPose = []; this._arms = {};
+      for (const t of this.clips.hold_overhead?.tracks || []) {
+        const m = /^(.*)\.quaternion$/.exec(t.name); if (!m || !/^(clavicle|upperarm|forearm|hand|thumb\d|index\d|middle\d|ring\d|pinky\d)_[lr]$/.test(m[1])) continue;
+        const b = this.root.getObjectByName(m[1]), i = Math.floor(t.times.length / 2) * 4; if (b) this._upPose.push([b, new THREE.Quaternion(t.values[i], t.values[i + 1], t.values[i + 2], t.values[i + 3])]);
+      }
+      for (const s of ['l', 'r']) this._arms[s] = [this.root.getObjectByName('upperarm_' + s), this.root.getObjectByName('forearm_' + s), this.root.getObjectByName('hand_' + s)];
+    }
+    for (const [b, q] of this._upPose) b.quaternion.slerp(q, w);
+    const yaw = this.root.rotation.y, rx = Math.cos(yaw), rz = -Math.sin(yaw); this.root.updateMatrixWorld(true);
+    if (u < 1) {
+      let e = Math.max(0, Math.min(1, (u - 0.28) / 0.62)); e = e * e * (3 - 2 * e); const a = -0.8 + (Math.PI / 2 + 0.8) * e, bend = Math.sin(e * Math.PI) * 0.7, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      for (const [s, k] of [['l', -1], ['r', 1]]) { const [up, fo, ha] = this._arms[s]; this._aimBone(up, fo, HD.set(fx * Math.cos(a - bend) + rx * k * 0.3, Math.sin(a - bend), fz * Math.cos(a - bend) + rz * k * 0.3).normalize(), w); this._aimBone(fo, ha, HD.set(fx * Math.cos(a + bend) + rx * k * 0.05, Math.sin(a + bend), fz * Math.cos(a + bend) + rz * k * 0.05).normalize(), w); }
+      return;
+    }
+    for (const [s, k] of [['l', -1], ['r', 1]]) { const [u, f, h] = this._arms[s]; this._aimBone(u, f, HD.set(rx * k * 0.3, 1, rz * k * 0.3).normalize(), w); this._aimBone(f, h, HD.set(-rx * k * 0.02, 1, -rz * k * 0.02).normalize(), w); }
+  }
+
+  // Turn a bone (in the world) so that it points at its child along dir, by share w.
+  _aimBone(bone, child, dir, w) {
+    bone.getWorldPosition(HA); child.getWorldPosition(HB); HB.sub(HA).normalize();
+    HQ.identity().slerp(HQ2.setFromUnitVectors(HB, dir), w);
+    bone.getWorldQuaternion(HQ2).premultiply(HQ);
+    bone.quaternion.copy(bone.parent.getWorldQuaternion(HQ).invert().multiply(HQ2));
+    bone.updateMatrixWorld(true);
+  }
+
+  update(dt, player) {
+    const p = player;
+    if (this.indoor) { const r = this.app.shops?.roomAt(p.view.x, p.view.y + 0.5, p.view.z) ? 1 : this.app.penthouse?.inside(p.view.x, p.view.y + 0.5, p.view.z) ? 0.45 + 0.35 * this.app.env.nightU.value : 0; this.indoor.value += (r - this.indoor.value) * (1 - Math.exp(-6 * dt)); }
+    { const cam = this.app.cam, n = this.app.cameraHeld || this.app.phone?.isOpen ? 0 : Math.max(0, Math.min(0.78, (1.75 - (cam.close ?? 9)) / 1.0)); this.thin.value += (n - this.thin.value) * (1 - Math.exp(-10 * dt)); if (this.thin.value < 0.004) this.thin.value = 0; if (this.app.gfx.traaPass) this.turn.value = (this.turn.value + 1) % 32; }
+    this.nightK.value = this.app.env.nightU.value * (1 - this.indoor.value);
+    this.root.position.copy(p.view);
+    this.root.rotation.set(0, p.yaw, 0);
+    this.pivot.rotation.set(p.pitch, 0, p.roll, 'YXZ');
+    const ph = this.app.phone;
+    if (this.app.photo?.on) {                       // photo mode: the pose he was asked for, or frozen as he was
+      const o = this.posing; if (!o) dt = 0; else { this.oneShot = null; this.play(o.clip, 0.25); if (o.still) dt = 0; this.pivot.rotation.set(o.prone ? p.pitch : 0, 0, 0, 'YXZ'); }
+    } else if (ph && ph.isOpen && p.speed < 30 && (this.has('phone_hold') || this.has('selfie'))) {
+      // the phone is out: he stands or hovers and looks at it
+      this.oneShot = null;
+      this.play(ph.mode === 'selfie' && this.has('selfie') ? 'selfie' : 'phone_hold', 0.25);
+    } else if (!this.oneShot) {
+      if (p.mode === 'ground') {
+        const s = Math.hypot(p.vel.x, p.vel.z);
+        const pw = this.app.powers;
+        if (pw && pw.firing && s < 2 && this.has('heat_vision')) this.play('heat_vision', 0.12);
+        else if (s < 0.4) this.play(this.first('idle_a'));
+        else if (s < 8) this.play(this.first('walk_proud', 'walk'), 0.2, Math.max(0.6, s / 1.5));
+        else this.play(this.first('run_super', 'sprint'), 0.15, Math.min(2.2, 0.9 + s / 60));
+      } else {
+        const pw = this.app.powers;
+        if (p.speed < 6 && pw && pw.glow > 0.25 && !pw.firing && this.has('hover_arms_crossed')) this.play('hover_arms_crossed', 0.35);
+        else if (p.speed < 22) this.play(this.first('hover_idle', 'idle_a'), 0.3);
+        else if (p.speed < 230) this.play(this.first('fly_cruise', 'idle_a'), 0.35);
+        else this.play(this.first('fly_fast', 'fly_cruise', 'idle_a'), 0.35);
+      }
+    }
+    this._face(dt);
+    this.mixer.update(dt);
+    this._grip(dt);
+    this._hold(dt); this._strike(dt);
+    this.root.updateMatrixWorld(true);
+  }
+}

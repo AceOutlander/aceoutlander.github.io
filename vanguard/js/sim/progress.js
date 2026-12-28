@@ -1,0 +1,84 @@
+// What he keeps between visits: public image, suit, experience and the powers he has trained, his record and the front
+// pages he made. Kept in this browser only (localStorage); nothing is sent anywhere.
+//
+// Every deed teaches him something, good or bad. Enough experience is a new rank, a rank is a training point, and
+// points buy steps in six powers from the pause menu or at home.
+import { EV } from '../core/events.js';
+import { params } from '../core/config.js';
+
+const KEY = 'vanguard.save.v1';
+export const POWERS = {
+  speed: { label: 'Speed', steps: [1, 1.15, 1.32, 1.5], text: ['Higher top speed, and he gets there sooner', '+15 % speed', '+32 % speed', '+50 % speed'] },
+  heat: { label: 'Heat vision', steps: [1, 1.35, 1.8, 2.4], text: ['Burns through walls, cars and steel sooner', 'Burns 35 % faster', 'Burns 80 % faster', 'Burns 2.4 times as fast'] },
+  strength: { label: 'Strength', steps: [1, 1.25, 1.55, 1.9], text: ['Harder punches, longer throws', '+25 % force', '+55 % force', '+90 % force'] },
+  shock: { label: 'Shockwave', steps: [1, 1.2, 1.45, 1.75], text: ['A wider shockwave when he slams down', '+20 % reach', '+45 % reach', '+75 % reach'] },
+  tough: { label: 'Endurance', steps: [1, 0.75, 0.55, 0.35], text: ['Shells, missiles and Halcyon throw him about less', '25 % less knocked about', '45 % less knocked about', '65 % less knocked about'] },
+  presence: { label: 'Presence', steps: [1, 1.15, 1.3, 1.5], text: ['Good deeds win more hearts, his stare reaches further', '+15 % love won', '+30 % love won', '+50 % love won'] },
+};
+const COST = [1, 1, 2], need = n => 100 * n + 15 * n * n;        // experience for rank n
+const XP = {
+  [EV.RESCUE]: e => Math.min(300, 30 + 15 * (e.saved || 1)), [EV.CRIME_STOPPED]: e => e.method === 'arrest' ? 80 : 55, [EV.CIVILIAN_HURT]: () => 6, [EV.ATTACK_POLICE]: () => 14, [EV.ATTACK_MILITARY]: () => 28,
+  [EV.BUILDING_DOWN]: e => e.method === 'rival' ? 0 : 40, [EV.INTIMIDATE]: () => 10, [EV.SELFIE]: () => 12, [EV.PLANE]: e => /saved|landed/.test(e.outcome) ? 500 : 0,
+  [EV.RIVAL]: e => ({ beaten: 300, arrested: 200, spared: 200, killed: 200 }[e.outcome] || 0),
+};
+const STATS = [['saved', 'People saved'], ['crimes', 'Criminals stopped'], ['arrests', 'Arrests'], ['planes', 'Airliners saved'], ['rival', 'Times he beat Halcyon'], ['press', 'Press conferences and fan meets'], ['selfies', 'Selfies'], ['km', 'Kilometres flown'], ['top', 'Fastest, km/h'], ['killed', 'People killed'], ['buildings', 'Buildings brought down']];
+
+export class Progress {
+  constructor(app) {
+    this.app = app; this.on = !params.nolock || params.save; this.xp = 0; this.spent = 0; this.lv = {}; this.stats = {}; this.pages = []; this.suit = 'standard'; this.time = 0; this.t = 0; this.lastPos = null;
+    for (const k in POWERS) this.lv[k] = 0; for (const [k] of STATS) this.stats[k] = 0;
+    this.k = {}; this._apply(); this.found = this.on && this._load(); this.rank0 = this.rank;
+    app.log.on(e => this._event(e)); app.news.on(i => this._page(i));
+    addEventListener('pagehide', () => this.save()); addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
+  }
+  _apply() { for (const k in POWERS) this.k[k] = POWERS[k].steps[this.lv[k]]; }
+
+  _load() {
+    let d; try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return false; } if (!d || d.v !== 1) return false;
+    const n = (x, lo, hi, or) => Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : or, rep = this.app.rep;
+    rep.love = n(d.love, 0, 100, rep.love); rep.fear = n(d.fear, 0, 100, rep.fear); rep.followers = n(d.followers, 0, 8e9, rep.followers); rep.owed = n(d.owed, 0, 15, 0); rep.blood = n(d.blood, 0, 40, 0); rep.history = (Array.isArray(d.hist) ? d.hist : []).filter(h => h && typeof h.why === 'string').slice(0, 40).map(h => ({ at: String(h.at || '').slice(0, 8), t: -1e9, love: n(h.love, -100, 100, 0), fear: n(h.fear, -100, 100, 0), why: h.why.slice(0, 90), who: String(h.who || '').slice(0, 40), n: n(h.n, 1, 9999, 1) }));
+    // Saves made while punches still hit people they never touched: nothing in them says which hits were real, so the
+    // reputation starts again from neutral, once. Everything else stays, and the old numbers are kept in the save.
+    if (d.r !== 2) { this.before = { love: rep.love, fear: rep.fear, followers: rep.followers }; rep.history = []; rep.reset('repaired: punches had counted hits that never happened'); this.repaired = true; } else this.before = d.before || null;
+    this.xp = n(d.xp, 0, 1e7, 0); this.time = n(d.time, 0, 1e9, 0); this.suit = typeof d.suit === 'string' ? d.suit : 'standard';
+    for (const k in POWERS) this.lv[k] = Math.round(n(d.lv?.[k], 0, 3, 0)); for (const [k] of STATS) this.stats[k] = n(d.stats?.[k], 0, 1e9, 0);
+    this.spent = 0; for (const k in POWERS) for (let i = 0; i < this.lv[k]; i++) this.spent += COST[i]; if (this.spent > this.rank) { for (const k in POWERS) this.lv[k] = 0; this.spent = 0; }
+    this.pages = (Array.isArray(d.pages) ? d.pages : []).filter(p => p && typeof p.headline === 'string').slice(-8).map(p => ({ headline: p.headline.slice(0, 200), outlet: String(p.outlet || '').slice(0, 40), date: String(p.date || '').slice(0, 30), img: typeof p.img === 'string' && p.img.startsWith('data:image/jpeg') ? p.img : null }));
+    this._apply(); return true;
+  }
+  save() {
+    if (!this.on || this.gone) return; const r = this.app.rep, d = { v: 1, r: 2, before: this.before || undefined, owed: +r.owed.toFixed(2), blood: +r.blood.toFixed(2), hist: r.history.slice(0, 40).map(h => ({ at: h.at, love: +h.love.toFixed(2), fear: +h.fear.toFixed(2), why: h.why, who: h.who, n: h.n })), love: +r.love.toFixed(2), fear: +r.fear.toFixed(2), followers: r.followers, xp: this.xp, time: Math.round(this.time), suit: this.suit, lv: this.lv, stats: this.stats, pages: this.pages };
+    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { try { d.pages = d.pages.map(p => ({ ...p, img: null })); localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* no storage: play on */ } }
+  }
+  wipe() { this.gone = true; try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
+
+  get rank() { let n = 0; while (this.xp >= need(n + 1)) n++; return n; }
+  get points() { return this.rank - this.spent; }
+  get toNext() { const r = this.rank; return (this.xp - (r ? need(r) : 0)) / (need(r + 1) - (r ? need(r) : 0)); }
+  gain(n) {
+    if (!n) return; const r = this.rank; this.xp += Math.round(n); if (this.rank > r) { this.app.hud.toast(`Rank ${this.rank}`, `${this.points === 1 ? 'A training point' : this.points + ' training points'} to spend. Pause and open Training.`, 'rank'); this.app.audio?.ui?.('notify'); this.save(); }
+  }
+  cost(k) { return COST[this.lv[k]] ?? 0; }
+  buy(k) { const c = this.cost(k); if (!c || this.points < c) return false; this.lv[k]++; this.spent += c; this._apply(); this.save(); return true; }
+
+  _event(e) {
+    const s = this.stats; this.gain(XP[e.type]?.(e) || 0); if (e.saved) s.saved += e.saved;
+    if (e.type === EV.CRIME_STOPPED) { s.crimes++; if (e.method === 'arrest') s.arrests++; } if (e.type === EV.PLANE && /saved|landed/.test(e.outcome)) s.planes++; if (e.type === EV.SELFIE) s.selfies++;
+    if (e.type === EV.RIVAL && e.outcome === 'beaten') s.rival++; if (e.method !== 'rival') { s.killed += e.type === EV.LEAK ? 0 : e.killed || 0; if (e.type === EV.BUILDING_DOWN) s.buildings++; }
+  }
+  appeared(good) { if (good) { this.stats.press++; this.gain(120); } }
+
+  // the big stories are kept for the wall at home
+  _page(item) {
+    const e = item.ev, big = item.keep || (e && ([EV.PLANE, EV.BUILDING_DOWN, EV.LEAK, EV.RIVAL].includes(e.type) || (e.type === EV.RESCUE && e.saved > 2) || e.killed > 2 || (e.type === EV.CRIME_STOPPED && this.pages.length < 4))); if (!big) return;
+    const p = { headline: item.text, outlet: item.outlet, date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), img: null, ev: e }; Object.defineProperty(p, 'ev', { enumerable: false }); this.pages.push(p); if (this.pages.length > 8) this.pages.shift(); this.onPage?.();
+  }
+  picture(ev, img) {                                       // the photo of that story has been developed
+    const p = this.pages.find(q => q.ev === ev); if (!p) return; const c = document.createElement('canvas'), w = img.width, h = img.height, k = Math.min(w / 16, h / 9); c.width = 320; c.height = 180; c.getContext('2d').drawImage(img, (w - k * 16) / 2, (h - k * 9) / 2, k * 16, k * 9, 0, 0, 320, 180); try { p.img = c.toDataURL('image/jpeg', 0.72); } catch { return; } this.onPage?.();
+  }
+
+  step(dt) {
+    this.time += dt; const p = this.app.player, s = this.stats; if (p.mode === 'air') s.km += p.speed * dt / 1000; s.top = Math.max(s.top, Math.round(p.speed * 3.6)); if ((this.t += dt) > 10) { this.t = 0; this.save(); }
+  }
+  record() { const f = v => v >= 1000 ? Math.round(v).toLocaleString('en-US') : v % 1 ? v.toFixed(1) : String(v), m = Math.round(this.time / 60); return [['Time played', m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'], ...STATS.map(([k, l]) => [l, f(this.stats[k])])]; }
+}

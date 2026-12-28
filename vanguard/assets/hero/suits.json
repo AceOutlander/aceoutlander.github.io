@@ -1,0 +1,37 @@
+{
+ "standard": {
+  "label": "Standard",
+  "description": "Charcoal suit, bone-white plates, copper trim.",
+  "color": "vanguard_color.webp",
+  "orm": "vanguard_orm.webp",
+  "normal": "vanguard_normal.webp"
+ },
+ "parade": {
+  "label": "Parade",
+  "description": "White and gold, for the days with a brass band.",
+  "color": "suit_parade_color.webp",
+  "orm": "suit_parade_orm.webp",
+  "normal": "vanguard_normal.webp"
+ },
+ "midnight": {
+  "label": "Midnight",
+  "description": "Matte black and dark copper. Made not to be seen.",
+  "color": "suit_midnight_color.webp",
+  "orm": "suit_midnight_orm.webp",
+  "normal": "vanguard_normal.webp"
+ },
+ "ember": {
+  "label": "Ember",
+  "description": "Oxblood red that burns down to charcoal.",
+  "color": "suit_ember_color.webp",
+  "orm": "suit_ember_orm.webp",
+  "normal": "vanguard_normal.webp"
+ },
+ "worn": {
+  "label": "Worn",
+  "description": "The standard suit after a very long day.",
+  "color": "suit_worn_color.webp",
+  "orm": "suit_worn_orm.webp",
+  "normal": "suit_worn_normal.webp"
+ }
+}

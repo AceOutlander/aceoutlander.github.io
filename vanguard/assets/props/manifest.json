@@ -1,0 +1,4579 @@
+{
+ "about": "VANGUARD street furniture, rooftop set, shop and room furniture, and trees. Written by tools/vanguard/props/manifest.mjs.",
+ "units": "metres",
+ "up": "+Y",
+ "front": "+Z",
+ "pivot": "origin at the base centre, standing on y = 0, unless the asset has its own \"pivot\" text",
+ "files": "one GLB can hold many assets: pick nodes by name. All nodes sit at the scene origin. GLBs use EXT_meshopt_compression, KHR_mesh_quantization and EXT_texture_webp (textures are external .webp files next to the GLB).",
+ "lod": "lod_switch_m: camera distances at which to step to the next LOD; cull_m: stop drawing (props); trees go from the last LOD to the impostor at the last switch distance",
+ "special_materials": {
+  "lamp": {
+   "on": [
+    1,
+    0.9,
+    0.72
+   ],
+   "note": "Lamp lens. Emissive; the game adds a light here at night and may dim the emissive by day."
+  },
+  "red": {
+   "on": [
+    1,
+    0.06,
+    0.04
+   ],
+   "note": "Signal lens. Off in the file; set emissive to \"on\" to light it."
+  },
+  "amber": {
+   "on": [
+    1,
+    0.55,
+    0.03
+   ],
+   "note": "Signal lens. Off in the file; set emissive to \"on\" to light it."
+  },
+  "green": {
+   "on": [
+    0.06,
+    1,
+    0.5
+   ],
+   "note": "Signal lens. Off in the file; set emissive to \"on\" to light it."
+  },
+  "walk": {
+   "on": [
+    0.85,
+    0.95,
+    1
+   ],
+   "note": "Pedestrian \"walk\" figure (emissive texture). Off in the file; set emissive to \"on\" to light it."
+  },
+  "stop": {
+   "on": [
+    1,
+    0.33,
+    0.03
+   ],
+   "note": "Pedestrian \"stop\" hand (emissive texture). Off in the file; set emissive to \"on\" to light it."
+  },
+  "glass": {
+   "note": "Clear glazing: alpha blended, double sided. Replace with the game's glass material."
+  },
+  "screen": {
+   "on": [
+    1,
+    1,
+    1
+   ],
+   "note": "Display face, UV 0..1 (u left to right, v top to bottom as read from the front). The game puts its picture or video here as an emissive map."
+  },
+  "sign_text": {
+   "note": "Street-name blade along X, both faces, UV 0..1 with upright text on each face. The game draws the name."
+  },
+  "sign_text_b": {
+   "note": "Street-name blade along Z (the cross street), both faces, UV 0..1. The game draws the name."
+  },
+  "ad_panel": {
+   "on": [
+    1,
+    1,
+    1
+   ],
+   "note": "Advert poster face of the bus shelter light box, both sides, UV 0..1. The game draws the poster (lit from behind at night)."
+  }
+ },
+ "atlas_materials": {
+  "props_street": "baked atlas for all street props: props_street_c.webp (sRGB), props_street_n.webp (normal, +Y up), props_street_orm.webp (R occlusion, G roughness, B metal)",
+  "props_roof": "same for the rooftop set, billboard frame and wall screen: props_roof_{c,n,orm}.webp",
+  "props_shop": "same for the shop, cafe and diner furniture (kind \"shop\"): props_shop_{c,n,orm}.webp, colour 4096, the others 2048",
+  "props_rooms": "same for the bank, office and home furniture (kind \"room\"): props_rooms_{c,n,orm}.webp, colour 4096, the others 2048"
+ },
+ "furniture": "kind \"shop\" and \"room\": mass is in kg; \"wall\": true means the back plane is z = 0 and touches the wall, the piece reaches to +Z (its pivot text says whether it stands on the floor or hangs)",
+ "trees": {
+  "channels": {
+   "TEXCOORD_0": "bark: tiling UV (repeat wrap); leaves: leaf-cluster atlas UV, 2 x 2 clusters",
+   "TEXCOORD_1": "x = sway weight, 0 at the trunk base rising to 1 at branch tips (bend the vertex sideways by this); y = phase 0..1, the same for everything on one main limb",
+   "TEXCOORD_2": "x = leaf flutter weight, 0 on bark and at the stem of a leaf card, 1 at its outer edge; y = crown occlusion, 0.42 deep inside the crown .. 1 outside",
+   "COLOR_0": "rgb = per-card leaf tint times crown occlusion (bark: occlusion only), alpha always 1; multiply into base colour (three.js does this by itself)",
+   "NORMAL": "bark: surface normal; leaves: card normal bent 70 % towards outward-from-crown-centre, so a crown shades like one soft volume"
+  },
+  "leaf_material": "alpha test 0.4, double sided, no back-face normal flip wanted. leaves_<species>_t.webp (one channel, linear) is how much light passes through: use it for back-lit glow. The name is also in the glTF material extras.translucency_texture.",
+  "leaf_atlas": "leaves_<species>_c.webp colour + alpha (sRGB), leaves_<species>_n.webp normal (+Y up), leaves_<species>_t.webp translucency; 1024 px, 2 x 2 clusters, each cluster has its stem at the bottom centre of its cell",
+  "bark": "bark_<species>_c.webp (sRGB), _n.webp (normal, +Y up), _orm.webp (R occlusion, G roughness, B metal = 0); tiles in U and V",
+  "impostor": "tree_<species>_imp_c.webp colour + alpha (sRGB, unlit base colour with crown occlusion) and tree_<species>_imp_n.webp normal. 8 columns = views, rows = variants a, b, c from the top. View k is seen from direction (sin(k*45 deg), 0, cos(k*45 deg)) from the tree, so k = 0 is the front (+Z). Each cell is a square of size_m metres standing on the ground with the trunk in the middle. Normal: +X right, +Y up, +Z towards the viewer, stored as 0.5 + 0.5 n."
+ },
+ "textures": {
+  "barrier_concrete_c.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 196334,
+   "srgb": true
+  },
+  "barrier_concrete_orm.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 72766,
+   "srgb": false
+  },
+  "barrier_concrete_n.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 344410,
+   "srgb": false
+  },
+  "props_roof_c.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 301410,
+   "srgb": true
+  },
+  "props_roof_orm.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 450448,
+   "srgb": false
+  },
+  "props_roof_n.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 260420,
+   "srgb": false
+  },
+  "props_rooms_c.webp": {
+   "width": 4096,
+   "height": 4096,
+   "bytes": 897386,
+   "srgb": true
+  },
+  "props_rooms_orm.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 380532,
+   "srgb": false
+  },
+  "props_rooms_n.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 539802,
+   "srgb": false
+  },
+  "props_shop_c.webp": {
+   "width": 4096,
+   "height": 4096,
+   "bytes": 1266796,
+   "srgb": true
+  },
+  "props_shop_orm.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 426204,
+   "srgb": false
+  },
+  "props_shop_n.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 477122,
+   "srgb": false
+  },
+  "props_street_c.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 271776,
+   "srgb": true
+  },
+  "props_street_orm.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 407082,
+   "srgb": false
+  },
+  "props_street_n.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 261538,
+   "srgb": false
+  },
+  "lens.webp": {
+   "width": 128,
+   "height": 128,
+   "bytes": 5740,
+   "srgb": true
+  },
+  "icon_stop.webp": {
+   "width": 160,
+   "height": 272,
+   "bytes": 9472,
+   "srgb": true
+  },
+  "icon_walk.webp": {
+   "width": 160,
+   "height": 272,
+   "bytes": 8016,
+   "srgb": true
+  },
+  "bark_orn_c.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 289158,
+   "srgb": true
+  },
+  "bark_orn_orm.webp": {
+   "width": 512,
+   "height": 512,
+   "bytes": 61660,
+   "srgb": false
+  },
+  "bark_orn_n.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 470832,
+   "srgb": false
+  },
+  "leaves_orn_c.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 103236,
+   "srgb": true
+  },
+  "leaves_orn_n.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 367940,
+   "srgb": false
+  },
+  "leaves_orn_t.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 100800,
+   "srgb": false
+  },
+  "bark_park_c.webp": {
+   "width": 1024,
+   "height": 2048,
+   "bytes": 598680,
+   "srgb": true
+  },
+  "bark_park_orm.webp": {
+   "width": 512,
+   "height": 1024,
+   "bytes": 124406,
+   "srgb": false
+  },
+  "bark_park_n.webp": {
+   "width": 1024,
+   "height": 2048,
+   "bytes": 1237318,
+   "srgb": false
+  },
+  "leaves_park_c.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 108860,
+   "srgb": true
+  },
+  "leaves_park_n.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 382556,
+   "srgb": false
+  },
+  "leaves_park_t.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 103420,
+   "srgb": false
+  },
+  "bark_street_c.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 264526,
+   "srgb": true
+  },
+  "bark_street_orm.webp": {
+   "width": 512,
+   "height": 512,
+   "bytes": 25156,
+   "srgb": false
+  },
+  "bark_street_n.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 563246,
+   "srgb": false
+  },
+  "leaves_street_c.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 68854,
+   "srgb": true
+  },
+  "leaves_street_n.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 358678,
+   "srgb": false
+  },
+  "leaves_street_t.webp": {
+   "width": 1024,
+   "height": 1024,
+   "bytes": 92642,
+   "srgb": false
+  },
+  "tree_orn_imp_c.webp": {
+   "width": 2048,
+   "height": 768,
+   "bytes": 289162,
+   "srgb": true
+  },
+  "tree_orn_imp_n.webp": {
+   "width": 2048,
+   "height": 768,
+   "bytes": 179348,
+   "srgb": false
+  },
+  "tree_park_imp_c.webp": {
+   "width": 2048,
+   "height": 768,
+   "bytes": 373430,
+   "srgb": true
+  },
+  "tree_park_imp_n.webp": {
+   "width": 2048,
+   "height": 768,
+   "bytes": 226330,
+   "srgb": false
+  },
+  "tree_street_imp_c.webp": {
+   "width": 2048,
+   "height": 768,
+   "bytes": 246820,
+   "srgb": true
+  },
+  "tree_street_imp_n.webp": {
+   "width": 2048,
+   "height": 768,
+   "bytes": 186446,
+   "srgb": false
+  }
+ },
+ "assets": [
+  {
+   "id": "street_light",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "9 m LED street light: stepped cast base, tapered pole, braced arm over the road (-Y), a lower pedestrian lamp",
+   "nodes": [
+    "street_light_LOD0",
+    "street_light_LOD1"
+   ],
+   "tris": [
+    926,
+    260
+   ],
+   "size_m": [
+    1.08,
+    9.08,
+    4.392
+   ],
+   "bbox_min": [
+    -0.85,
+    0,
+    -1.11
+   ],
+   "bbox_max": [
+    0.23,
+    9.08,
+    3.282
+   ],
+   "materials": [
+    "lamp",
+    "props_street"
+   ],
+   "pivot": "base centre of the pole; the main arm reaches over the road along +Z",
+   "lod_switch_m": [
+    45
+   ],
+   "cull_m": 400
+  },
+  {
+   "id": "traffic_signal",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "Mast-arm signal: pole on the pavement corner, arm reaching 7 m over the road to -X, two heads on the arm,",
+   "nodes": [
+    "traffic_signal_LOD0",
+    "traffic_signal_LOD1"
+   ],
+   "tris": [
+    1322,
+    456
+   ],
+   "size_m": [
+    7.852,
+    6.94,
+    0.8
+   ],
+   "bbox_min": [
+    -7.102,
+    0,
+    -0.28
+   ],
+   "bbox_max": [
+    0.75,
+    6.94,
+    0.52
+   ],
+   "materials": [
+    "amber",
+    "green",
+    "props_street",
+    "red",
+    "stop",
+    "walk"
+   ],
+   "pivot": "base centre of the pole; the arm reaches along -X",
+   "lod_switch_m": [
+    45
+   ],
+   "cull_m": 400
+  },
+  {
+   "id": "ped_signal",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "Stand-alone pedestrian signal on a pedestal pole.",
+   "nodes": [
+    "ped_signal_LOD0",
+    "ped_signal_LOD1"
+   ],
+   "tris": [
+    394,
+    91
+   ],
+   "size_m": [
+    0.502,
+    2.84,
+    0.531
+   ],
+   "bbox_min": [
+    -0.251,
+    0,
+    -0.181
+   ],
+   "bbox_max": [
+    0.251,
+    2.84,
+    0.35
+   ],
+   "materials": [
+    "props_street",
+    "stop",
+    "walk"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    30
+   ],
+   "cull_m": 250
+  },
+  {
+   "id": "street_sign",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "Street name blades on a post. 'sign_text' is the blade along X (read from front and back),",
+   "nodes": [
+    "street_sign_LOD0",
+    "street_sign_LOD1"
+   ],
+   "tris": [
+    140,
+    20
+   ],
+   "size_m": [
+    0.92,
+    3.4,
+    0.92
+   ],
+   "bbox_min": [
+    -0.46,
+    0,
+    -0.46
+   ],
+   "bbox_max": [
+    0.46,
+    3.4,
+    0.46
+   ],
+   "materials": [
+    "props_street",
+    "sign_text",
+    "sign_text_b"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    30
+   ],
+   "cull_m": 200
+  },
+  {
+   "id": "pay_station",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "Parking pay station with a solar lid and a blue P plate.",
+   "nodes": [
+    "pay_station_LOD0",
+    "pay_station_LOD1"
+   ],
+   "tris": [
+    176,
+    52
+   ],
+   "size_m": [
+    0.42,
+    2.08,
+    0.334
+   ],
+   "bbox_min": [
+    -0.21,
+    0,
+    -0.171
+   ],
+   "bbox_max": [
+    0.21,
+    2.08,
+    0.163
+   ],
+   "materials": [
+    "props_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 150
+  },
+  {
+   "id": "fire_hydrant",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "Dry-barrel fire hydrant: bolted base and break flanges, two hose nozzles (left/right), pumper nozzle (front),",
+   "nodes": [
+    "fire_hydrant_LOD0",
+    "fire_hydrant_LOD1"
+   ],
+   "tris": [
+    1186,
+    258
+   ],
+   "size_m": [
+    0.42,
+    0.735,
+    0.374
+   ],
+   "bbox_min": [
+    -0.21,
+    0,
+    -0.15
+   ],
+   "bbox_max": [
+    0.21,
+    0.735,
+    0.224
+   ],
+   "materials": [
+    "props_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    15
+   ],
+   "cull_m": 120
+  },
+  {
+   "id": "litter_bin",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "Perforated steel street bin with a domed rain hood.",
+   "nodes": [
+    "litter_bin_LOD0",
+    "litter_bin_LOD1"
+   ],
+   "tris": [
+    412,
+    134
+   ],
+   "size_m": [
+    0.62,
+    1.11,
+    0.62
+   ],
+   "bbox_min": [
+    -0.31,
+    0,
+    -0.31
+   ],
+   "bbox_max": [
+    0.31,
+    1.11,
+    0.31
+   ],
+   "materials": [
+    "props_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 150
+  },
+  {
+   "id": "bench",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "1.8 m street bench: steel end frames with armrests, timber slats.",
+   "nodes": [
+    "bench_LOD0",
+    "bench_LOD1"
+   ],
+   "tris": [
+    774,
+    220
+   ],
+   "size_m": [
+    1.8,
+    0.872,
+    0.667
+   ],
+   "bbox_min": [
+    -0.9,
+    -0.005,
+    -0.352
+   ],
+   "bbox_max": [
+    0.9,
+    0.867,
+    0.315
+   ],
+   "materials": [
+    "props_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    25
+   ],
+   "cull_m": 180
+  },
+  {
+   "id": "bollard",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "Steel security bollard with a reflective band.",
+   "nodes": [
+    "bollard_LOD0",
+    "bollard_LOD1"
+   ],
+   "tris": [
+    276,
+    78
+   ],
+   "size_m": [
+    0.26,
+    1.008,
+    0.26
+   ],
+   "bbox_min": [
+    -0.13,
+    0,
+    -0.13
+   ],
+   "bbox_max": [
+    0.13,
+    1.008,
+    0.13
+   ],
+   "materials": [
+    "props_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    15
+   ],
+   "cull_m": 120
+  },
+  {
+   "id": "bike_rack",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "Stainless inverted-U cycle stand with a cross bar; wheels go along Y.",
+   "nodes": [
+    "bike_rack_LOD0",
+    "bike_rack_LOD1"
+   ],
+   "tris": [
+    444,
+    96
+   ],
+   "size_m": [
+    0.88,
+    0.874,
+    0.124
+   ],
+   "bbox_min": [
+    -0.44,
+    0,
+    -0.062
+   ],
+   "bbox_max": [
+    0.44,
+    0.874,
+    0.062
+   ],
+   "materials": [
+    "props_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    15
+   ],
+   "cull_m": 120
+  },
+  {
+   "id": "news_box",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "Newspaper vending box (no branding): pedestal, cabinet with a glazed pull-down door, coin head.",
+   "nodes": [
+    "news_box_LOD0",
+    "news_box_LOD1"
+   ],
+   "tris": [
+    152,
+    42
+   ],
+   "size_m": [
+    0.5,
+    1.25,
+    0.46
+   ],
+   "bbox_min": [
+    -0.25,
+    0,
+    -0.21
+   ],
+   "bbox_max": [
+    0.25,
+    1.25,
+    0.25
+   ],
+   "materials": [
+    "glass",
+    "props_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 150
+  },
+  {
+   "id": "mailbox",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "Street collection box with an arched top (no markings), on four legs.",
+   "nodes": [
+    "mailbox_LOD0",
+    "mailbox_LOD1"
+   ],
+   "tris": [
+    140,
+    56
+   ],
+   "size_m": [
+    0.5,
+    1.24,
+    0.517
+   ],
+   "bbox_min": [
+    -0.25,
+    0,
+    -0.24
+   ],
+   "bbox_max": [
+    0.25,
+    1.24,
+    0.277
+   ],
+   "materials": [
+    "props_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 150
+  },
+  {
+   "id": "tree_grate",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "1.2 m cast-iron tree grate with a soil opening (origin at pavement level, top 30 mm above it).",
+   "nodes": [
+    "tree_grate_LOD0",
+    "tree_grate_LOD1"
+   ],
+   "tris": [
+    86,
+    46
+   ],
+   "size_m": [
+    1.2,
+    0.03,
+    1.2
+   ],
+   "bbox_min": [
+    -0.6,
+    0,
+    -0.6
+   ],
+   "bbox_max": [
+    0.6,
+    0.03,
+    0.6
+   ],
+   "materials": [
+    "props_street"
+   ],
+   "pivot": "centre at pavement level; the grate top is 30 mm above the origin",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 100
+  },
+  {
+   "id": "planter",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "Precast concrete planter with a thick rim and soil.",
+   "nodes": [
+    "planter_LOD0",
+    "planter_LOD1"
+   ],
+   "tris": [
+    86,
+    70
+   ],
+   "size_m": [
+    1.56,
+    0.58,
+    0.68
+   ],
+   "bbox_min": [
+    -0.78,
+    0,
+    -0.34
+   ],
+   "bbox_max": [
+    0.78,
+    0.58,
+    0.34
+   ],
+   "materials": [
+    "props_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    25
+   ],
+   "cull_m": 200
+  },
+  {
+   "id": "barrier_construction",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "A-frame barricade with striped boards and a warning lamp.",
+   "nodes": [
+    "barrier_construction_LOD0",
+    "barrier_construction_LOD1"
+   ],
+   "tris": [
+    338,
+    104
+   ],
+   "size_m": [
+    1.22,
+    1.275,
+    0.629
+   ],
+   "bbox_min": [
+    -0.61,
+    -0.004,
+    -0.315
+   ],
+   "bbox_max": [
+    0.61,
+    1.271,
+    0.315
+   ],
+   "materials": [
+    "props_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 150
+  },
+  {
+   "id": "traffic_cone",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "710 mm cone with two reflective bands on a rubber base.",
+   "nodes": [
+    "traffic_cone_LOD0",
+    "traffic_cone_LOD1"
+   ],
+   "tris": [
+    204,
+    90
+   ],
+   "size_m": [
+    0.37,
+    0.71,
+    0.37
+   ],
+   "bbox_min": [
+    -0.185,
+    0,
+    -0.185
+   ],
+   "bbox_max": [
+    0.185,
+    0.71,
+    0.185
+   ],
+   "materials": [
+    "props_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    12
+   ],
+   "cull_m": 100
+  },
+  {
+   "id": "utility_cabinet",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "Signal controller cabinet on a concrete pad: door with louvres and handle, rain lid.",
+   "nodes": [
+    "utility_cabinet_LOD0",
+    "utility_cabinet_LOD1"
+   ],
+   "tris": [
+    150,
+    30
+   ],
+   "size_m": [
+    0.95,
+    1.495,
+    0.74
+   ],
+   "bbox_min": [
+    -0.475,
+    0,
+    -0.39
+   ],
+   "bbox_max": [
+    0.475,
+    1.495,
+    0.35
+   ],
+   "materials": [
+    "props_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    25
+   ],
+   "cull_m": 200
+  },
+  {
+   "id": "bus_shelter",
+   "kind": "prop",
+   "file": "props_street.glb",
+   "about": "Bus shelter 4.2 x 1.6 m: steel posts, glazed back and side, cantilever roof, perch bench, double-sided",
+   "nodes": [
+    "bus_shelter_LOD0",
+    "bus_shelter_LOD1"
+   ],
+   "tris": [
+    880,
+    176
+   ],
+   "size_m": [
+    4.73,
+    3.25,
+    2
+   ],
+   "bbox_min": [
+    -2.365,
+    0,
+    -0.88
+   ],
+   "bbox_max": [
+    2.365,
+    3.25,
+    1.12
+   ],
+   "materials": [
+    "ad_panel",
+    "glass",
+    "lamp",
+    "props_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    40
+   ],
+   "cull_m": 350
+  },
+  {
+   "id": "billboard_roof",
+   "kind": "prop",
+   "file": "props_roof.glb",
+   "about": "Rooftop billboard: 14 x 5 m screen in a steel frame on four columns with back stays, a service catwalk",
+   "nodes": [
+    "billboard_roof_LOD0",
+    "billboard_roof_LOD1"
+   ],
+   "tris": [
+    582,
+    196
+   ],
+   "size_m": [
+    14.492,
+    7.58,
+    4.805
+   ],
+   "bbox_min": [
+    -7.18,
+    0,
+    -3.9
+   ],
+   "bbox_max": [
+    7.312,
+    7.58,
+    0.905
+   ],
+   "materials": [
+    "props_roof",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    120
+   ],
+   "cull_m": 900
+  },
+  {
+   "id": "screen_wall",
+   "kind": "prop",
+   "file": "props_roof.glb",
+   "about": "Wall-mounted LED screen, 8 x 4.5 m. Origin: bottom centre on the wall plane; the cabinet hangs in front (-Y).",
+   "nodes": [
+    "screen_wall_LOD0",
+    "screen_wall_LOD1"
+   ],
+   "tris": [
+    138,
+    14
+   ],
+   "size_m": [
+    8.4,
+    5.455,
+    0.36
+   ],
+   "bbox_min": [
+    -4.2,
+    -0.62,
+    0
+   ],
+   "bbox_max": [
+    4.2,
+    4.835,
+    0.36
+   ],
+   "materials": [
+    "props_roof",
+    "screen"
+   ],
+   "pivot": "bottom centre of the back face: put the origin on the wall surface, the screen faces +Z",
+   "lod_switch_m": [
+    100
+   ],
+   "cull_m": 900
+  },
+  {
+   "id": "roof_hvac",
+   "kind": "prop",
+   "file": "props_roof.glb",
+   "about": "Packaged rooftop air-handling unit on a curb: two condenser fans, coil side, intake hood, service doors.",
+   "nodes": [
+    "roof_hvac_LOD0",
+    "roof_hvac_LOD1"
+   ],
+   "tris": [
+    310,
+    32
+   ],
+   "size_m": [
+    3.75,
+    1.48,
+    1.905
+   ],
+   "bbox_min": [
+    -1.85,
+    0,
+    -1.035
+   ],
+   "bbox_max": [
+    1.9,
+    1.48,
+    0.87
+   ],
+   "materials": [
+    "props_roof"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    60
+   ],
+   "cull_m": 500
+  },
+  {
+   "id": "roof_cooling_tower",
+   "kind": "prop",
+   "file": "props_roof.glb",
+   "about": "Induced-draught cooling tower: steel base frame, basin, louvred casing, fan stack, ladder and pipes.",
+   "nodes": [
+    "roof_cooling_tower_LOD0",
+    "roof_cooling_tower_LOD1"
+   ],
+   "tris": [
+    810,
+    294
+   ],
+   "size_m": [
+    4.087,
+    4.2,
+    3.8
+   ],
+   "bbox_min": [
+    -2.355,
+    0,
+    -1.7
+   ],
+   "bbox_max": [
+    1.732,
+    4.2,
+    2.1
+   ],
+   "materials": [
+    "props_roof"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    80
+   ],
+   "cull_m": 600
+  },
+  {
+   "id": "roof_water_tank",
+   "kind": "prop",
+   "file": "props_roof.glb",
+   "about": "Wood-stave rooftop water tank with a conical roof on a braced steel frame, ladder and riser pipe.",
+   "nodes": [
+    "roof_water_tank_LOD0",
+    "roof_water_tank_LOD1"
+   ],
+   "tris": [
+    848,
+    308
+   ],
+   "size_m": [
+    4.2,
+    7.22,
+    4.243
+   ],
+   "bbox_min": [
+    -2.1,
+    0,
+    -2.143
+   ],
+   "bbox_max": [
+    2.1,
+    7.22,
+    2.1
+   ],
+   "materials": [
+    "props_roof"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    90
+   ],
+   "cull_m": 700
+  },
+  {
+   "id": "roof_hut",
+   "kind": "prop",
+   "file": "props_roof.glb",
+   "about": "Stair bulkhead: painted block walls, sloping roof, steel door with a bulkhead light, vent and conduits.",
+   "nodes": [
+    "roof_hut_LOD0",
+    "roof_hut_LOD1"
+   ],
+   "tris": [
+    210,
+    46
+   ],
+   "size_m": [
+    3.3,
+    3.02,
+    4.524
+   ],
+   "bbox_min": [
+    -1.65,
+    0,
+    -2.268
+   ],
+   "bbox_max": [
+    1.65,
+    3.02,
+    2.256
+   ],
+   "materials": [
+    "lamp",
+    "props_roof"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    80
+   ],
+   "cull_m": 600
+  },
+  {
+   "id": "roof_dish",
+   "kind": "prop",
+   "file": "props_roof.glb",
+   "about": "1.8 m satellite dish on a ballasted non-penetrating mount, pointing forward (-Y) at 35 degrees elevation.",
+   "nodes": [
+    "roof_dish_LOD0",
+    "roof_dish_LOD1"
+   ],
+   "tris": [
+    664,
+    288
+   ],
+   "size_m": [
+    1.83,
+    2.542,
+    1.901
+   ],
+   "bbox_min": [
+    -0.915,
+    0,
+    -0.8
+   ],
+   "bbox_max": [
+    0.915,
+    2.542,
+    1.101
+   ],
+   "materials": [
+    "props_roof"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    50
+   ],
+   "cull_m": 400
+  },
+  {
+   "id": "roof_antenna",
+   "kind": "prop",
+   "file": "props_roof.glb",
+   "about": "Telecom mast on a ballasted tripod: three sector panels, a microwave drum, a yagi, whips and a beacon.",
+   "nodes": [
+    "roof_antenna_LOD0",
+    "roof_antenna_LOD1"
+   ],
+   "tris": [
+    570,
+    197
+   ],
+   "size_m": [
+    2.556,
+    10.6,
+    2.217
+   ],
+   "bbox_min": [
+    -1.278,
+    0,
+    -0.857
+   ],
+   "bbox_max": [
+    1.278,
+    10.6,
+    1.36
+   ],
+   "materials": [
+    "props_roof"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    60
+   ],
+   "cull_m": 500
+  },
+  {
+   "id": "roof_vent_gooseneck",
+   "kind": "prop",
+   "file": "props_roof.glb",
+   "about": "",
+   "nodes": [
+    "roof_vent_gooseneck_LOD0",
+    "roof_vent_gooseneck_LOD1"
+   ],
+   "tris": [
+    376,
+    98
+   ],
+   "size_m": [
+    0.56,
+    1.11,
+    0.96
+   ],
+   "bbox_min": [
+    -0.28,
+    0,
+    -0.28
+   ],
+   "bbox_max": [
+    0.28,
+    1.11,
+    0.68
+   ],
+   "materials": [
+    "props_roof"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    35
+   ],
+   "cull_m": 250
+  },
+  {
+   "id": "roof_vent_mushroom",
+   "kind": "prop",
+   "file": "props_roof.glb",
+   "about": "",
+   "nodes": [
+    "roof_vent_mushroom_LOD0",
+    "roof_vent_mushroom_LOD1"
+   ],
+   "tris": [
+    204,
+    77
+   ],
+   "size_m": [
+    0.76,
+    0.87,
+    0.741
+   ],
+   "bbox_min": [
+    -0.38,
+    0,
+    -0.37
+   ],
+   "bbox_max": [
+    0.38,
+    0.87,
+    0.37
+   ],
+   "materials": [
+    "props_roof"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    35
+   ],
+   "cull_m": 250
+  },
+  {
+   "id": "roof_vent_turbine",
+   "kind": "prop",
+   "file": "props_roof.glb",
+   "about": "",
+   "nodes": [
+    "roof_vent_turbine_LOD0",
+    "roof_vent_turbine_LOD1"
+   ],
+   "tris": [
+    284,
+    114
+   ],
+   "size_m": [
+    0.68,
+    0.885,
+    0.663
+   ],
+   "bbox_min": [
+    -0.34,
+    0,
+    -0.331
+   ],
+   "bbox_max": [
+    0.34,
+    0.885,
+    0.331
+   ],
+   "materials": [
+    "props_roof"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    35
+   ],
+   "cull_m": 250
+  },
+  {
+   "id": "roof_vent_stack",
+   "kind": "prop",
+   "file": "props_roof.glb",
+   "about": "",
+   "nodes": [
+    "roof_vent_stack_LOD0",
+    "roof_vent_stack_LOD1"
+   ],
+   "tris": [
+    340,
+    120
+   ],
+   "size_m": [
+    1.49,
+    0.88,
+    0.323
+   ],
+   "bbox_min": [
+    -0.72,
+    0,
+    -0.162
+   ],
+   "bbox_max": [
+    0.77,
+    0.88,
+    0.162
+   ],
+   "materials": [
+    "props_roof"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    30
+   ],
+   "cull_m": 200
+  },
+  {
+   "id": "roof_parapet_light",
+   "kind": "prop",
+   "file": "props_roof.glb",
+   "about": "Facade floodlight on a parapet bracket. Origin: centre of the parapet top; the lamp hangs out over -Y and",
+   "nodes": [
+    "roof_parapet_light_LOD0",
+    "roof_parapet_light_LOD1"
+   ],
+   "tris": [
+    238,
+    48
+   ],
+   "size_m": [
+    0.4,
+    0.976,
+    0.998
+   ],
+   "bbox_min": [
+    -0.2,
+    -0.17,
+    -0.17
+   ],
+   "bbox_max": [
+    0.2,
+    0.806,
+    0.828
+   ],
+   "materials": [
+    "lamp",
+    "props_roof"
+   ],
+   "pivot": "centre of the parapet top: the bracket hangs over the edge, the lamp points to +Z and down",
+   "lod_switch_m": [
+    30
+   ],
+   "cull_m": 250
+  },
+  {
+   "id": "barrier_concrete",
+   "kind": "prop",
+   "file": "barrier_concrete.glb",
+   "about": "Concrete road barrier (Poly Haven model, reduced).",
+   "nodes": [
+    "barrier_concrete_LOD0",
+    "barrier_concrete_LOD1"
+   ],
+   "tris": [
+    1200,
+    270
+   ],
+   "size_m": [
+    1.544,
+    0.823,
+    0.633
+   ],
+   "bbox_min": [
+    -0.772,
+    0.006,
+    -0.316
+   ],
+   "bbox_max": [
+    0.772,
+    0.829,
+    0.317
+   ],
+   "materials": [
+    "barrier_concrete"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    30
+   ],
+   "cull_m": 250,
+   "source": {
+    "polyhaven": "concrete_road_barrier",
+    "author": "Amal Kumar",
+    "license": "CC0",
+    "source_tris": 60928
+   }
+  },
+  {
+   "id": "tree_street_a",
+   "kind": "tree",
+   "file": "tree_street.glb",
+   "about": "Street tree (London plane / maple type), 10-12 m, clear trunk to about 2.6 m.",
+   "nodes": [
+    "tree_street_a_LOD0",
+    "tree_street_a_LOD1",
+    "tree_street_a_LOD2"
+   ],
+   "tris": [
+    15258,
+    3892,
+    824
+   ],
+   "size_m": [
+    10.532,
+    12.141,
+    11.017
+   ],
+   "bbox_min": [
+    -5.189,
+    0,
+    -5.841
+   ],
+   "bbox_max": [
+    5.343,
+    12.141,
+    5.176
+   ],
+   "materials": [
+    "bark_street",
+    "leaves_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    35,
+    90,
+    220
+   ],
+   "species": "street",
+   "tree": {
+    "seed": 11,
+    "height": 12.14,
+    "crown_radius": 6.02,
+    "crown_centre_y": 6.39,
+    "crown_half_height": 4.85,
+    "trunk_radius_base": 0.347,
+    "trunk_radius_1m3": 0.173,
+    "first_limb_y": 2.72,
+    "lowest_leaf_y": 2.05,
+    "leaf_cards": 1680
+   },
+   "impostor": {
+    "colour": "tree_street_imp_c.webp",
+    "normal": "tree_street_imp_n.webp",
+    "row": 0,
+    "rows": 3,
+    "columns": 8,
+    "cell_px": 256,
+    "size_m": 12.626
+   }
+  },
+  {
+   "id": "tree_street_b",
+   "kind": "tree",
+   "file": "tree_street.glb",
+   "about": "Street tree (London plane / maple type), 10-12 m, clear trunk to about 2.6 m.",
+   "nodes": [
+    "tree_street_b_LOD0",
+    "tree_street_b_LOD1",
+    "tree_street_b_LOD2"
+   ],
+   "tris": [
+    15258,
+    3936,
+    780
+   ],
+   "size_m": [
+    10.144,
+    12.378,
+    10.575
+   ],
+   "bbox_min": [
+    -5.104,
+    0,
+    -5.018
+   ],
+   "bbox_max": [
+    5.04,
+    12.378,
+    5.557
+   ],
+   "materials": [
+    "bark_street",
+    "leaves_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    35,
+    90,
+    220
+   ],
+   "species": "street",
+   "tree": {
+    "seed": 23,
+    "height": 12.38,
+    "crown_radius": 5.8,
+    "crown_centre_y": 6.33,
+    "crown_half_height": 5.02,
+    "trunk_radius_base": 0.37,
+    "trunk_radius_1m3": 0.173,
+    "first_limb_y": 2.82,
+    "lowest_leaf_y": 1.91,
+    "leaf_cards": 1680
+   },
+   "impostor": {
+    "colour": "tree_street_imp_c.webp",
+    "normal": "tree_street_imp_n.webp",
+    "row": 1,
+    "rows": 3,
+    "columns": 8,
+    "cell_px": 256,
+    "size_m": 12.874
+   }
+  },
+  {
+   "id": "tree_street_c",
+   "kind": "tree",
+   "file": "tree_street.glb",
+   "about": "Street tree (London plane / maple type), 10-12 m, clear trunk to about 2.6 m.",
+   "nodes": [
+    "tree_street_c_LOD0",
+    "tree_street_c_LOD1",
+    "tree_street_c_LOD2"
+   ],
+   "tris": [
+    15258,
+    4044,
+    862
+   ],
+   "size_m": [
+    10.125,
+    12.47,
+    10.409
+   ],
+   "bbox_min": [
+    -4.964,
+    0,
+    -5.627
+   ],
+   "bbox_max": [
+    5.161,
+    12.47,
+    4.782
+   ],
+   "materials": [
+    "bark_street",
+    "leaves_street"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    35,
+    90,
+    220
+   ],
+   "species": "street",
+   "tree": {
+    "seed": 37,
+    "height": 12.47,
+    "crown_radius": 5.65,
+    "crown_centre_y": 6.38,
+    "crown_half_height": 4.82,
+    "trunk_radius_base": 0.355,
+    "trunk_radius_1m3": 0.173,
+    "first_limb_y": 2.53,
+    "lowest_leaf_y": 2.2,
+    "leaf_cards": 1680
+   },
+   "impostor": {
+    "colour": "tree_street_imp_c.webp",
+    "normal": "tree_street_imp_n.webp",
+    "row": 2,
+    "rows": 3,
+    "columns": 8,
+    "cell_px": 256,
+    "size_m": 12.969
+   }
+  },
+  {
+   "id": "tree_park_a",
+   "kind": "tree",
+   "file": "tree_park.glb",
+   "about": "Park tree (broad oak type), 14-18 m, wide spreading crown.",
+   "nodes": [
+    "tree_park_a_LOD0",
+    "tree_park_a_LOD1",
+    "tree_park_a_LOD2"
+   ],
+   "tris": [
+    19174,
+    4852,
+    958
+   ],
+   "size_m": [
+    19.212,
+    16.199,
+    19.949
+   ],
+   "bbox_min": [
+    -9.356,
+    0,
+    -9.983
+   ],
+   "bbox_max": [
+    9.857,
+    16.199,
+    9.966
+   ],
+   "materials": [
+    "bark_park",
+    "leaves_park"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    45,
+    120,
+    300
+   ],
+   "species": "park",
+   "tree": {
+    "seed": 5,
+    "height": 16.2,
+    "crown_radius": 10.83,
+    "crown_centre_y": 7.55,
+    "crown_half_height": 7.11,
+    "trunk_radius_base": 0.754,
+    "trunk_radius_1m3": 0.392,
+    "first_limb_y": 2.46,
+    "lowest_leaf_y": 1.64,
+    "leaf_cards": 2140
+   },
+   "impostor": {
+    "colour": "tree_park_imp_c.webp",
+    "normal": "tree_park_imp_n.webp",
+    "row": 0,
+    "rows": 3,
+    "columns": 8,
+    "cell_px": 256,
+    "size_m": 20.765
+   }
+  },
+  {
+   "id": "tree_park_b",
+   "kind": "tree",
+   "file": "tree_park.glb",
+   "about": "Park tree (broad oak type), 14-18 m, wide spreading crown.",
+   "nodes": [
+    "tree_park_b_LOD0",
+    "tree_park_b_LOD1",
+    "tree_park_b_LOD2"
+   ],
+   "tris": [
+    19182,
+    4944,
+    966
+   ],
+   "size_m": [
+    19.064,
+    17.469,
+    20.046
+   ],
+   "bbox_min": [
+    -9.793,
+    0,
+    -10.338
+   ],
+   "bbox_max": [
+    9.272,
+    17.469,
+    9.709
+   ],
+   "materials": [
+    "bark_park",
+    "leaves_park"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    45,
+    120,
+    300
+   ],
+   "species": "park",
+   "tree": {
+    "seed": 19,
+    "height": 17.47,
+    "crown_radius": 10.91,
+    "crown_centre_y": 8.24,
+    "crown_half_height": 7.83,
+    "trunk_radius_base": 0.769,
+    "trunk_radius_1m3": 0.392,
+    "first_limb_y": 2.14,
+    "lowest_leaf_y": 1.68,
+    "leaf_cards": 2142
+   },
+   "impostor": {
+    "colour": "tree_park_imp_c.webp",
+    "normal": "tree_park_imp_n.webp",
+    "row": 1,
+    "rows": 3,
+    "columns": 8,
+    "cell_px": 256,
+    "size_m": 21.502
+   }
+  },
+  {
+   "id": "tree_park_c",
+   "kind": "tree",
+   "file": "tree_park.glb",
+   "about": "Park tree (broad oak type), 14-18 m, wide spreading crown.",
+   "nodes": [
+    "tree_park_c_LOD0",
+    "tree_park_c_LOD1",
+    "tree_park_c_LOD2"
+   ],
+   "tris": [
+    19238,
+    4920,
+    924
+   ],
+   "size_m": [
+    18.444,
+    16.993,
+    19.128
+   ],
+   "bbox_min": [
+    -8.456,
+    0,
+    -9.86
+   ],
+   "bbox_max": [
+    9.988,
+    16.993,
+    9.268
+   ],
+   "materials": [
+    "bark_park",
+    "leaves_park"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    45,
+    120,
+    300
+   ],
+   "species": "park",
+   "tree": {
+    "seed": 41,
+    "height": 16.99,
+    "crown_radius": 10.58,
+    "crown_centre_y": 8.2,
+    "crown_half_height": 7.29,
+    "trunk_radius_base": 0.782,
+    "trunk_radius_1m3": 0.392,
+    "first_limb_y": 3.18,
+    "lowest_leaf_y": 1.72,
+    "leaf_cards": 2156
+   },
+   "impostor": {
+    "colour": "tree_park_imp_c.webp",
+    "normal": "tree_park_imp_n.webp",
+    "row": 2,
+    "rows": 3,
+    "columns": 8,
+    "cell_px": 256,
+    "size_m": 20.776
+   }
+  },
+  {
+   "id": "tree_orn_a",
+   "kind": "tree",
+   "file": "tree_orn.glb",
+   "about": "Small ornamental tree (flowering cherry / pear type, in leaf), 5-6 m.",
+   "nodes": [
+    "tree_orn_a_LOD0",
+    "tree_orn_a_LOD1",
+    "tree_orn_a_LOD2"
+   ],
+   "tris": [
+    14170,
+    3864,
+    734
+   ],
+   "size_m": [
+    5.188,
+    6.041,
+    5.833
+   ],
+   "bbox_min": [
+    -2.359,
+    0,
+    -3.393
+   ],
+   "bbox_max": [
+    2.829,
+    6.041,
+    2.441
+   ],
+   "materials": [
+    "bark_orn",
+    "leaves_orn"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    25,
+    60,
+    150
+   ],
+   "species": "orn",
+   "tree": {
+    "seed": 3,
+    "height": 6.04,
+    "crown_radius": 3.42,
+    "crown_centre_y": 3,
+    "crown_half_height": 2.53,
+    "trunk_radius_base": 0.15,
+    "trunk_radius_1m3": 0.058,
+    "first_limb_y": 1.27,
+    "lowest_leaf_y": 0.77,
+    "leaf_cards": 1680
+   },
+   "impostor": {
+    "colour": "tree_orn_imp_c.webp",
+    "normal": "tree_orn_imp_n.webp",
+    "row": 0,
+    "rows": 3,
+    "columns": 8,
+    "cell_px": 256,
+    "size_m": 7.057
+   }
+  },
+  {
+   "id": "tree_orn_b",
+   "kind": "tree",
+   "file": "tree_orn.glb",
+   "about": "Small ornamental tree (flowering cherry / pear type, in leaf), 5-6 m.",
+   "nodes": [
+    "tree_orn_b_LOD0",
+    "tree_orn_b_LOD1",
+    "tree_orn_b_LOD2"
+   ],
+   "tris": [
+    14170,
+    3836,
+    714
+   ],
+   "size_m": [
+    6.095,
+    6.157,
+    6.022
+   ],
+   "bbox_min": [
+    -3.296,
+    0,
+    -3.292
+   ],
+   "bbox_max": [
+    2.799,
+    6.157,
+    2.729
+   ],
+   "materials": [
+    "bark_orn",
+    "leaves_orn"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    25,
+    60,
+    150
+   ],
+   "species": "orn",
+   "tree": {
+    "seed": 29,
+    "height": 6.16,
+    "crown_radius": 3.67,
+    "crown_centre_y": 3.03,
+    "crown_half_height": 2.56,
+    "trunk_radius_base": 0.152,
+    "trunk_radius_1m3": 0.058,
+    "first_limb_y": 1.15,
+    "lowest_leaf_y": 0.85,
+    "leaf_cards": 1680
+   },
+   "impostor": {
+    "colour": "tree_orn_imp_c.webp",
+    "normal": "tree_orn_imp_n.webp",
+    "row": 1,
+    "rows": 3,
+    "columns": 8,
+    "cell_px": 256,
+    "size_m": 6.855
+   }
+  },
+  {
+   "id": "tree_orn_c",
+   "kind": "tree",
+   "file": "tree_orn.glb",
+   "about": "Small ornamental tree (flowering cherry / pear type, in leaf), 5-6 m.",
+   "nodes": [
+    "tree_orn_c_LOD0",
+    "tree_orn_c_LOD1",
+    "tree_orn_c_LOD2"
+   ],
+   "tris": [
+    14170,
+    3864,
+    728
+   ],
+   "size_m": [
+    5.081,
+    6.314,
+    5.622
+   ],
+   "bbox_min": [
+    -2.295,
+    0,
+    -2.627
+   ],
+   "bbox_max": [
+    2.785,
+    6.314,
+    2.995
+   ],
+   "materials": [
+    "bark_orn",
+    "leaves_orn"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    25,
+    60,
+    150
+   ],
+   "species": "orn",
+   "tree": {
+    "seed": 53,
+    "height": 6.31,
+    "crown_radius": 3.13,
+    "crown_centre_y": 3.5,
+    "crown_half_height": 2.21,
+    "trunk_radius_base": 0.144,
+    "trunk_radius_1m3": 0.058,
+    "first_limb_y": 1.2,
+    "lowest_leaf_y": 1.23,
+    "leaf_cards": 1680
+   },
+   "impostor": {
+    "colour": "tree_orn_imp_c.webp",
+    "normal": "tree_orn_imp_n.webp",
+    "row": 2,
+    "rows": 3,
+    "columns": 8,
+    "cell_px": 256,
+    "size_m": 6.567
+   }
+  },
+  {
+   "id": "gondola_a",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Grocery shelf unit, one-sided, full of packets, boxes and cans.",
+   "nodes": [
+    "gondola_a_LOD0",
+    "gondola_a_LOD1"
+   ],
+   "tris": [
+    1973,
+    138
+   ],
+   "size_m": [
+    1.2,
+    1.605,
+    0.458
+   ],
+   "bbox_min": [
+    -0.6,
+    0,
+    -0.225
+   ],
+   "bbox_max": [
+    0.6,
+    1.605,
+    0.233
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 95,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "gondola_b",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Grocery shelf unit, one-sided, with bottles, jars and bags of chips.",
+   "nodes": [
+    "gondola_b_LOD0",
+    "gondola_b_LOD1"
+   ],
+   "tris": [
+    3252,
+    138
+   ],
+   "size_m": [
+    1.2,
+    1.605,
+    0.458
+   ],
+   "bbox_min": [
+    -0.6,
+    0,
+    -0.225
+   ],
+   "bbox_max": [
+    0.6,
+    1.605,
+    0.233
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 110,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "gondola_c",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Tall wall shelf with mixed household goods.",
+   "nodes": [
+    "gondola_c_LOD0",
+    "gondola_c_LOD1"
+   ],
+   "tris": [
+    3367,
+    158
+   ],
+   "size_m": [
+    1.2,
+    2.105,
+    0.458
+   ],
+   "bbox_min": [
+    -0.6,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.6,
+    2.105,
+    0.458
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "wall piece standing on the floor: origin at the base centre of the back plane, back on z = 0, reaches to +Z",
+   "wall": true,
+   "mass": 120,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "fridge_wall",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Drinks fridge with two lit glass doors, bottles and cans in rows.",
+   "nodes": [
+    "fridge_wall_LOD0",
+    "fridge_wall_LOD1"
+   ],
+   "tris": [
+    3395,
+    230
+   ],
+   "size_m": [
+    1.25,
+    2.05,
+    0.788
+   ],
+   "bbox_min": [
+    -0.625,
+    0,
+    -0.375
+   ],
+   "bbox_max": [
+    0.625,
+    2.05,
+    0.413
+   ],
+   "materials": [
+    "glass",
+    "lamp",
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 210,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "freezer_chest",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Chest freezer with two sliding glass lids over frozen goods.",
+   "nodes": [
+    "freezer_chest_LOD0",
+    "freezer_chest_LOD1"
+   ],
+   "tris": [
+    1264,
+    34
+   ],
+   "size_m": [
+    1.8,
+    0.93,
+    0.801
+   ],
+   "bbox_min": [
+    -0.9,
+    0,
+    -0.4
+   ],
+   "bbox_max": [
+    0.9,
+    0.93,
+    0.401
+   ],
+   "materials": [
+    "glass",
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 120,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "checkout",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Shop counter with till, card reader, scanner and a rack of gum and chocolate in front.",
+   "nodes": [
+    "checkout_LOD0",
+    "checkout_LOD1"
+   ],
+   "tris": [
+    1939,
+    72
+   ],
+   "size_m": [
+    1.8,
+    1.314,
+    0.7
+   ],
+   "bbox_min": [
+    -0.9,
+    0,
+    -0.35
+   ],
+   "bbox_max": [
+    0.9,
+    1.314,
+    0.35
+   ],
+   "materials": [
+    "props_shop",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0; customers stand at +Z, the till screen faces the clerk at -Z",
+   "mass": 115,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "magazine_rack",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Stepped magazine rack.",
+   "nodes": [
+    "magazine_rack_LOD0",
+    "magazine_rack_LOD1"
+   ],
+   "tris": [
+    602,
+    46
+   ],
+   "size_m": [
+    0.9,
+    1.4,
+    0.35
+   ],
+   "bbox_min": [
+    -0.45,
+    0,
+    -0.175
+   ],
+   "bbox_max": [
+    0.45,
+    1.4,
+    0.175
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 38,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "cafe_counter",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Cafe counter: oak slat front, stone top, lit pastry case on the right, tip jar.",
+   "nodes": [
+    "cafe_counter_LOD0",
+    "cafe_counter_LOD1"
+   ],
+   "tris": [
+    3329,
+    106
+   ],
+   "size_m": [
+    2.399,
+    1.326,
+    0.78
+   ],
+   "bbox_min": [
+    -1.2,
+    0,
+    -0.39
+   ],
+   "bbox_max": [
+    1.199,
+    1.326,
+    0.39
+   ],
+   "materials": [
+    "glass",
+    "lamp",
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 190,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "espresso_machine",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Two-group espresso machine for a counter: steel body, red side panels, portafilters, steam wands, cups on top.",
+   "nodes": [
+    "espresso_machine_LOD0",
+    "espresso_machine_LOD1"
+   ],
+   "tris": [
+    2141,
+    124
+   ],
+   "size_m": [
+    0.9,
+    0.509,
+    0.55
+   ],
+   "bbox_min": [
+    -0.45,
+    0,
+    -0.265
+   ],
+   "bbox_max": [
+    0.45,
+    0.509,
+    0.285
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0: stands on a counter or table; the working side with the group heads faces +Z, turn it round to show customers its back",
+   "mass": 62,
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "cafe_shelf",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Two oak wall shelves with cups, bags of beans, syrups and jars.",
+   "nodes": [
+    "cafe_shelf_LOD0",
+    "cafe_shelf_LOD1"
+   ],
+   "tris": [
+    2413,
+    100
+   ],
+   "size_m": [
+    1.8,
+    0.856,
+    0.26
+   ],
+   "bbox_min": [
+    -0.9,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.9,
+    0.856,
+    0.26
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "wall piece to hang: origin at the bottom centre of the back plane, back on z = 0, reaches to +Z; put it at the wanted height",
+   "wall": true,
+   "mass": 24,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "menu_board",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Black menu board with white hand lettering in an oak frame.",
+   "nodes": [
+    "menu_board_LOD0",
+    "menu_board_LOD1"
+   ],
+   "tris": [
+    456,
+    54
+   ],
+   "size_m": [
+    1.6,
+    0.961,
+    0.21
+   ],
+   "bbox_min": [
+    -0.8,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.8,
+    0.961,
+    0.21
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "wall piece to hang: origin at the bottom centre of the back plane, back on z = 0, reaches to +Z; put it at the wanted height",
+   "wall": true,
+   "mass": 9,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "cafe_table",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Round cafe table, oak top, black iron foot.",
+   "nodes": [
+    "cafe_table_LOD0",
+    "cafe_table_LOD1"
+   ],
+   "tris": [
+    672,
+    50
+   ],
+   "size_m": [
+    0.7,
+    0.92,
+    0.696
+   ],
+   "bbox_min": [
+    -0.35,
+    0,
+    -0.348
+   ],
+   "bbox_max": [
+    0.35,
+    0.92,
+    0.348
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 16,
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "cafe_chair",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Bentwood cafe chair with a round seat and a double hoop back.",
+   "nodes": [
+    "cafe_chair_LOD0",
+    "cafe_chair_LOD1"
+   ],
+   "tris": [
+    1578,
+    119
+   ],
+   "size_m": [
+    0.429,
+    0.922,
+    0.493
+   ],
+   "bbox_min": [
+    -0.214,
+    -0.003,
+    -0.281
+   ],
+   "bbox_max": [
+    0.214,
+    0.919,
+    0.212
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 4.5,
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "bar_stool",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Bar stool: turned oak seat on a black steel frame with a foot ring.",
+   "nodes": [
+    "bar_stool_LOD0",
+    "bar_stool_LOD1"
+   ],
+   "tris": [
+    932,
+    133
+   ],
+   "size_m": [
+    0.382,
+    0.753,
+    0.382
+   ],
+   "bbox_min": [
+    -0.191,
+    -0.001,
+    -0.191
+   ],
+   "bbox_max": [
+    0.191,
+    0.752,
+    0.191
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 6,
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "clothes_rack_a",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Straight clothes rail on wheels with shirts, knitwear and jackets on hangers.",
+   "nodes": [
+    "clothes_rack_a_LOD0",
+    "clothes_rack_a_LOD1"
+   ],
+   "tris": [
+    3448,
+    82
+   ],
+   "size_m": [
+    1.47,
+    1.514,
+    0.613
+   ],
+   "bbox_min": [
+    -0.735,
+    0,
+    -0.31
+   ],
+   "bbox_max": [
+    0.735,
+    1.514,
+    0.303
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 24,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "clothes_rack_b",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Round clothes rack with dresses and coats.",
+   "nodes": [
+    "clothes_rack_b_LOD0",
+    "clothes_rack_b_LOD1"
+   ],
+   "tris": [
+    3220,
+    56
+   ],
+   "size_m": [
+    1.21,
+    1.373,
+    1.166
+   ],
+   "bbox_min": [
+    -0.604,
+    0,
+    -0.582
+   ],
+   "bbox_max": [
+    0.605,
+    1.373,
+    0.583
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 32,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "mannequin_f",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Shop mannequin, woman: knitted sweater, pleated midi skirt, ankle boots.",
+   "nodes": [
+    "mannequin_f_LOD0",
+    "mannequin_f_LOD1"
+   ],
+   "tris": [
+    2022,
+    248
+   ],
+   "size_m": [
+    0.576,
+    1.723,
+    0.542
+   ],
+   "bbox_min": [
+    -0.294,
+    0,
+    -0.24
+   ],
+   "bbox_max": [
+    0.282,
+    1.723,
+    0.302
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 13,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "mannequin_m",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Shop mannequin, man: open jacket over a crew-neck, chinos, white sneakers.",
+   "nodes": [
+    "mannequin_m_LOD0",
+    "mannequin_m_LOD1"
+   ],
+   "tris": [
+    2170,
+    262
+   ],
+   "size_m": [
+    0.688,
+    1.753,
+    0.48
+   ],
+   "bbox_min": [
+    -0.344,
+    0,
+    -0.24
+   ],
+   "bbox_max": [
+    0.344,
+    1.753,
+    0.24
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 15,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "clothes_table",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Display table with stacks of folded clothes, a lower shelf and a small sign.",
+   "nodes": [
+    "clothes_table_LOD0",
+    "clothes_table_LOD1"
+   ],
+   "tris": [
+    2916,
+    132
+   ],
+   "size_m": [
+    1.6,
+    1.037,
+    0.9
+   ],
+   "bbox_min": [
+    -0.8,
+    0,
+    -0.45
+   ],
+   "bbox_max": [
+    0.8,
+    1.037,
+    0.45
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 52,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "shoe_shelf",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Wall shelf with rows of shoes.",
+   "nodes": [
+    "shoe_shelf_LOD0",
+    "shoe_shelf_LOD1"
+   ],
+   "tris": [
+    3356,
+    124
+   ],
+   "size_m": [
+    1.6,
+    1.8,
+    0.35
+   ],
+   "bbox_min": [
+    -0.8,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.8,
+    1.8,
+    0.35
+   ],
+   "materials": [
+    "lamp",
+    "props_shop"
+   ],
+   "pivot": "wall piece standing on the floor: origin at the base centre of the back plane, back on z = 0, reaches to +Z",
+   "wall": true,
+   "mass": 68,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "fitting_mirror",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Tall free-standing mirror in an oak frame.",
+   "nodes": [
+    "fitting_mirror_LOD0",
+    "fitting_mirror_LOD1"
+   ],
+   "tris": [
+    448,
+    64
+   ],
+   "size_m": [
+    0.6,
+    1.796,
+    0.412
+   ],
+   "bbox_min": [
+    -0.3,
+    -0.002,
+    -0.332
+   ],
+   "bbox_max": [
+    0.3,
+    1.794,
+    0.08
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 17,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "tech_table",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Long light-wood display table with laptops, tablets and phones on stands.",
+   "nodes": [
+    "tech_table_LOD0",
+    "tech_table_LOD1"
+   ],
+   "tris": [
+    1676,
+    148
+   ],
+   "size_m": [
+    2,
+    1.137,
+    0.9
+   ],
+   "bbox_min": [
+    -1,
+    0,
+    -0.45
+   ],
+   "bbox_max": [
+    1,
+    1.137,
+    0.45
+   ],
+   "materials": [
+    "props_shop",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 58,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "tv_wall",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Wall panel with six TVs, two rows of three.",
+   "nodes": [
+    "tv_wall_LOD0",
+    "tv_wall_LOD1"
+   ],
+   "tris": [
+    1522,
+    110
+   ],
+   "size_m": [
+    3.2,
+    2,
+    0.23
+   ],
+   "bbox_min": [
+    -1.6,
+    0,
+    0
+   ],
+   "bbox_max": [
+    1.6,
+    2,
+    0.23
+   ],
+   "materials": [
+    "lamp",
+    "props_shop",
+    "screen"
+   ],
+   "pivot": "wall piece to hang: origin at the bottom centre of the back plane, back on z = 0, reaches to +Z; put it at the wanted height",
+   "wall": true,
+   "mass": 125,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "tech_shelf",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Wall shelf with boxed headphones, speakers and cables on hooks.",
+   "nodes": [
+    "tech_shelf_LOD0",
+    "tech_shelf_LOD1"
+   ],
+   "tris": [
+    2922,
+    104
+   ],
+   "size_m": [
+    1.6,
+    2,
+    0.35
+   ],
+   "bbox_min": [
+    -0.8,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.8,
+    2,
+    0.35
+   ],
+   "materials": [
+    "lamp",
+    "props_shop"
+   ],
+   "pivot": "wall piece standing on the floor: origin at the base centre of the back plane, back on z = 0, reaches to +Z",
+   "wall": true,
+   "mass": 78,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "diner_booth",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Diner booth bench: ribbed red vinyl, chrome trim, high back.",
+   "nodes": [
+    "diner_booth_LOD0",
+    "diner_booth_LOD1"
+   ],
+   "tris": [
+    752,
+    104
+   ],
+   "size_m": [
+    1.22,
+    1.151,
+    0.624
+   ],
+   "bbox_min": [
+    -0.61,
+    0,
+    -0.334
+   ],
+   "bbox_max": [
+    0.61,
+    1.151,
+    0.29
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 42,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "diner_table",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Diner table: marbled laminate top with a ribbed chrome edge, condiments and menus.",
+   "nodes": [
+    "diner_table_LOD0",
+    "diner_table_LOD1"
+   ],
+   "tris": [
+    1076,
+    74
+   ],
+   "size_m": [
+    1.231,
+    0.985,
+    0.73
+   ],
+   "bbox_min": [
+    -0.615,
+    0,
+    -0.365
+   ],
+   "bbox_max": [
+    0.615,
+    0.985,
+    0.365
+   ],
+   "materials": [
+    "glass",
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 34,
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "diner_counter",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Diner counter: laminate top with chrome edge, teal front with chrome strips and a foot rail.",
+   "nodes": [
+    "diner_counter_LOD0",
+    "diner_counter_LOD1"
+   ],
+   "tris": [
+    1214,
+    54
+   ],
+   "size_m": [
+    2,
+    1.284,
+    0.65
+   ],
+   "bbox_min": [
+    -1,
+    0,
+    -0.325
+   ],
+   "bbox_max": [
+    1,
+    1.284,
+    0.325
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 140,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "diner_stool",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Diner counter stool: round red vinyl seat with a chrome band on a chrome column.",
+   "nodes": [
+    "diner_stool_LOD0",
+    "diner_stool_LOD1"
+   ],
+   "tris": [
+    1082,
+    128
+   ],
+   "size_m": [
+    0.39,
+    0.766,
+    0.386
+   ],
+   "bbox_min": [
+    -0.195,
+    0,
+    -0.193
+   ],
+   "bbox_max": [
+    0.195,
+    0.766,
+    0.193
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 14,
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "pie_case",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Glass counter case with three shelves of pies and cakes.",
+   "nodes": [
+    "pie_case_LOD0",
+    "pie_case_LOD1"
+   ],
+   "tris": [
+    1732,
+    104
+   ],
+   "size_m": [
+    0.6,
+    0.62,
+    0.434
+   ],
+   "bbox_min": [
+    -0.3,
+    0,
+    -0.224
+   ],
+   "bbox_max": [
+    0.3,
+    0.62,
+    0.21
+   ],
+   "materials": [
+    "glass",
+    "lamp",
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0: stands on a counter or table",
+   "mass": 13,
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "jukebox",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Arched jukebox with glowing tubes, chrome trim, a record window, title strips and buttons.",
+   "nodes": [
+    "jukebox_LOD0",
+    "jukebox_LOD1"
+   ],
+   "tris": [
+    2461,
+    64
+   ],
+   "size_m": [
+    0.91,
+    1.52,
+    0.614
+   ],
+   "bbox_min": [
+    -0.455,
+    0,
+    -0.3
+   ],
+   "bbox_max": [
+    0.455,
+    1.52,
+    0.314
+   ],
+   "materials": [
+    "lamp",
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 135,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "flower_stand",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Three-step flower stand with zinc buckets of bouquets.",
+   "nodes": [
+    "flower_stand_LOD0",
+    "flower_stand_LOD1"
+   ],
+   "tris": [
+    3486,
+    152
+   ],
+   "size_m": [
+    1.6,
+    1.146,
+    0.915
+   ],
+   "bbox_min": [
+    -0.8,
+    0,
+    -0.458
+   ],
+   "bbox_max": [
+    0.8,
+    1.146,
+    0.456
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 46,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "book_shelf_shop",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Bookshop wall shelf, full of books.",
+   "nodes": [
+    "book_shelf_shop_LOD0",
+    "book_shelf_shop_LOD1"
+   ],
+   "tris": [
+    2188,
+    148
+   ],
+   "size_m": [
+    1.23,
+    2.2,
+    0.37
+   ],
+   "bbox_min": [
+    -0.615,
+    0,
+    -0.005
+   ],
+   "bbox_max": [
+    0.615,
+    2.2,
+    0.365
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "wall piece standing on the floor: origin at the base centre of the back plane, back on z = 0, reaches to +Z",
+   "wall": true,
+   "mass": 130,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "washer",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Laundromat front loader: round glass door with a chrome ring, control panel with coin slot.",
+   "nodes": [
+    "washer_LOD0",
+    "washer_LOD1"
+   ],
+   "tris": [
+    684,
+    74
+   ],
+   "size_m": [
+    0.65,
+    0.95,
+    0.722
+   ],
+   "bbox_min": [
+    -0.325,
+    0,
+    -0.35
+   ],
+   "bbox_max": [
+    0.325,
+    0.95,
+    0.372
+   ],
+   "materials": [
+    "glass",
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 95,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "barber_chair",
+   "kind": "shop",
+   "file": "props_shop.glb",
+   "about": "Barber chair: padded black vinyl, chrome arms, footrest and round hydraulic base.",
+   "nodes": [
+    "barber_chair_LOD0",
+    "barber_chair_LOD1"
+   ],
+   "tris": [
+    2076,
+    244
+   ],
+   "size_m": [
+    0.709,
+    1.36,
+    0.991
+   ],
+   "bbox_min": [
+    -0.322,
+    0,
+    -0.385
+   ],
+   "bbox_max": [
+    0.387,
+    1.36,
+    0.606
+   ],
+   "materials": [
+    "props_shop"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 72,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "bank_counter",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Bank counter with a stone front, glass screen up to 2 m and a clerk's terminal behind.",
+   "nodes": [
+    "bank_counter_LOD0",
+    "bank_counter_LOD1"
+   ],
+   "tris": [
+    1116,
+    110
+   ],
+   "size_m": [
+    2.2,
+    2,
+    0.732
+   ],
+   "bbox_min": [
+    -1.1,
+    0,
+    -0.35
+   ],
+   "bbox_max": [
+    1.1,
+    2,
+    0.382
+   ],
+   "materials": [
+    "glass",
+    "props_rooms",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0; customers stand at +Z, the terminal faces the clerk at -Z",
+   "mass": 240,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "atm",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Free-standing cash machine.",
+   "nodes": [
+    "atm_LOD0",
+    "atm_LOD1"
+   ],
+   "tris": [
+    696,
+    102
+   ],
+   "size_m": [
+    0.7,
+    1.55,
+    0.611
+   ],
+   "bbox_min": [
+    -0.35,
+    0,
+    -0.3
+   ],
+   "bbox_max": [
+    0.35,
+    1.55,
+    0.311
+   ],
+   "materials": [
+    "lamp",
+    "props_rooms",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 260,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "queue_posts",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Two chrome queue posts with a dark red belt between them.",
+   "nodes": [
+    "queue_posts_LOD0",
+    "queue_posts_LOD1"
+   ],
+   "tris": [
+    1000,
+    68
+   ],
+   "size_m": [
+    1.94,
+    0.982,
+    0.34
+   ],
+   "bbox_min": [
+    -0.97,
+    0,
+    -0.17
+   ],
+   "bbox_max": [
+    0.97,
+    0.982,
+    0.17
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 18,
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "sofa_lobby",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Three-seat lobby sofa in dark leather on steel feet.",
+   "nodes": [
+    "sofa_lobby_LOD0",
+    "sofa_lobby_LOD1"
+   ],
+   "tris": [
+    1574,
+    212
+   ],
+   "size_m": [
+    2,
+    0.813,
+    0.855
+   ],
+   "bbox_min": [
+    -1,
+    0,
+    -0.43
+   ],
+   "bbox_max": [
+    1,
+    0.813,
+    0.425
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 68,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "armchair",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Upholstered armchair in a woven fabric on tapered wooden legs.",
+   "nodes": [
+    "armchair_LOD0",
+    "armchair_LOD1"
+   ],
+   "tris": [
+    1070,
+    152
+   ],
+   "size_m": [
+    0.78,
+    0.892,
+    0.795
+   ],
+   "bbox_min": [
+    -0.39,
+    0,
+    -0.4
+   ],
+   "bbox_max": [
+    0.39,
+    0.892,
+    0.395
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 28,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "coffee_table",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Oak coffee table with a lower shelf, magazines and a small bowl.",
+   "nodes": [
+    "coffee_table_LOD0",
+    "coffee_table_LOD1"
+   ],
+   "tris": [
+    580,
+    52
+   ],
+   "size_m": [
+    1.1,
+    0.538,
+    0.683
+   ],
+   "bbox_min": [
+    -0.55,
+    -0.001,
+    -0.383
+   ],
+   "bbox_max": [
+    0.55,
+    0.537,
+    0.3
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 21,
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "reception_desk",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Reception desk: white front with oak slats, raised stone ledge, light line, monitor for the clerk.",
+   "nodes": [
+    "reception_desk_LOD0",
+    "reception_desk_LOD1"
+   ],
+   "tris": [
+    1705,
+    76
+   ],
+   "size_m": [
+    2.4,
+    1.436,
+    0.8
+   ],
+   "bbox_min": [
+    -1.2,
+    0,
+    -0.4
+   ],
+   "bbox_max": [
+    1.2,
+    1.436,
+    0.4
+   ],
+   "materials": [
+    "lamp",
+    "props_rooms",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0; visitors stand at +Z, the monitor faces the clerk at -Z",
+   "mass": 125,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "plant_tall",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Tall indoor fig with big leaves in a ceramic pot.",
+   "nodes": [
+    "plant_tall_LOD0",
+    "plant_tall_LOD1"
+   ],
+   "tris": [
+    1900,
+    208
+   ],
+   "size_m": [
+    0.682,
+    1.6,
+    0.682
+   ],
+   "bbox_min": [
+    -0.345,
+    0,
+    -0.349
+   ],
+   "bbox_max": [
+    0.337,
+    1.6,
+    0.333
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 22,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "plant_small",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Small trailing plant in a glazed pot.",
+   "nodes": [
+    "plant_small_LOD0",
+    "plant_small_LOD1"
+   ],
+   "tris": [
+    1332,
+    148
+   ],
+   "size_m": [
+    0.283,
+    0.248,
+    0.279
+   ],
+   "bbox_min": [
+    -0.148,
+    0,
+    -0.144
+   ],
+   "bbox_max": [
+    0.134,
+    0.248,
+    0.135
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0: stands on a counter or table",
+   "mass": 1.4,
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "desk_office",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Office desk with a monitor, keyboard, mouse, papers, mug and a drawer unit. The user sits at the front.",
+   "nodes": [
+    "desk_office_LOD0",
+    "desk_office_LOD1"
+   ],
+   "tris": [
+    959,
+    90
+   ],
+   "size_m": [
+    1.6,
+    1.22,
+    0.803
+   ],
+   "bbox_min": [
+    -0.8,
+    0,
+    -0.403
+   ],
+   "bbox_max": [
+    0.8,
+    1.22,
+    0.4
+   ],
+   "materials": [
+    "props_rooms",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0; the user sits at +Z and the monitor faces +Z",
+   "mass": 62,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "office_chair",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Swivel office chair: upholstered seat, mesh back, arms, five castors.",
+   "nodes": [
+    "office_chair_LOD0",
+    "office_chair_LOD1"
+   ],
+   "tris": [
+    1824,
+    262
+   ],
+   "size_m": [
+    0.645,
+    1.123,
+    0.603
+   ],
+   "bbox_min": [
+    -0.322,
+    0.001,
+    -0.336
+   ],
+   "bbox_max": [
+    0.322,
+    1.124,
+    0.267
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 15,
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "file_cabinet",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Four-drawer steel filing cabinet.",
+   "nodes": [
+    "file_cabinet_LOD0",
+    "file_cabinet_LOD1"
+   ],
+   "tris": [
+    464,
+    24
+   ],
+   "size_m": [
+    0.46,
+    1.47,
+    0.641
+   ],
+   "bbox_min": [
+    -0.23,
+    0,
+    -0.31
+   ],
+   "bbox_max": [
+    0.23,
+    1.47,
+    0.331
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 52,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "meeting_table",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Boat-shaped meeting table with a cable hatch, conference phone and note pads.",
+   "nodes": [
+    "meeting_table_LOD0",
+    "meeting_table_LOD1"
+   ],
+   "tris": [
+    742,
+    74
+   ],
+   "size_m": [
+    2.4,
+    0.85,
+    1.1
+   ],
+   "bbox_min": [
+    -1.2,
+    0,
+    -0.55
+   ],
+   "bbox_max": [
+    1.2,
+    0.85,
+    0.55
+   ],
+   "materials": [
+    "glass",
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 78,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "whiteboard",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Whiteboard with marker sketches, pen tray, pens and an eraser.",
+   "nodes": [
+    "whiteboard_LOD0",
+    "whiteboard_LOD1"
+   ],
+   "tris": [
+    642,
+    54
+   ],
+   "size_m": [
+    1.8,
+    1.2,
+    0.086
+   ],
+   "bbox_min": [
+    -0.9,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.9,
+    1.2,
+    0.086
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "wall piece to hang: origin at the bottom centre of the back plane, back on z = 0, reaches to +Z; put it at the wanted height",
+   "wall": true,
+   "mass": 17,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "water_cooler",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Office water cooler with a big bottle, two taps and a cup tube.",
+   "nodes": [
+    "water_cooler_LOD0",
+    "water_cooler_LOD1"
+   ],
+   "tris": [
+    1124,
+    67
+   ],
+   "size_m": [
+    0.402,
+    1.33,
+    0.394
+   ],
+   "bbox_min": [
+    -0.16,
+    0,
+    -0.16
+   ],
+   "bbox_max": [
+    0.242,
+    1.33,
+    0.234
+   ],
+   "materials": [
+    "glass",
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 33,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "printer_stand",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Office printer on a low cabinet with paper.",
+   "nodes": [
+    "printer_stand_LOD0",
+    "printer_stand_LOD1"
+   ],
+   "tris": [
+    588,
+    68
+   ],
+   "size_m": [
+    0.62,
+    0.969,
+    0.592
+   ],
+   "bbox_min": [
+    -0.31,
+    0,
+    -0.28
+   ],
+   "bbox_max": [
+    0.31,
+    0.969,
+    0.312
+   ],
+   "materials": [
+    "props_rooms",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 58,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "partition",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Fabric office partition on steel feet with pinned notes.",
+   "nodes": [
+    "partition_LOD0",
+    "partition_LOD1"
+   ],
+   "tris": [
+    460,
+    64
+   ],
+   "size_m": [
+    1.6,
+    1.5,
+    0.4
+   ],
+   "bbox_min": [
+    -0.8,
+    0,
+    -0.2
+   ],
+   "bbox_max": [
+    0.8,
+    1.5,
+    0.2
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 24,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "sofa_home",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Three-seat fabric sofa with scatter cushions and a throw.",
+   "nodes": [
+    "sofa_home_LOD0",
+    "sofa_home_LOD1"
+   ],
+   "tris": [
+    1682,
+    228
+   ],
+   "size_m": [
+    2.1,
+    0.912,
+    0.915
+   ],
+   "bbox_min": [
+    -1.05,
+    0,
+    -0.46
+   ],
+   "bbox_max": [
+    1.05,
+    0.912,
+    0.455
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 62,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "tv_unit",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Low media unit with a television, sound bar, books and a plant.",
+   "nodes": [
+    "tv_unit_LOD0",
+    "tv_unit_LOD1"
+   ],
+   "tris": [
+    918,
+    112
+   ],
+   "size_m": [
+    1.807,
+    1.25,
+    0.439
+   ],
+   "bbox_min": [
+    -0.9,
+    0,
+    -0.21
+   ],
+   "bbox_max": [
+    0.907,
+    1.25,
+    0.229
+   ],
+   "materials": [
+    "props_rooms",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 55,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "bookcase_home",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Bookcase with books, vases, picture frames and storage boxes.",
+   "nodes": [
+    "bookcase_home_LOD0",
+    "bookcase_home_LOD1"
+   ],
+   "tris": [
+    1428,
+    122
+   ],
+   "size_m": [
+    0.9,
+    2,
+    0.32
+   ],
+   "bbox_min": [
+    -0.45,
+    0,
+    -0.16
+   ],
+   "bbox_max": [
+    0.45,
+    2,
+    0.16
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 74,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "bed_double",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Made double bed: padded headboard, mattress, duvet with folds, four pillows and a folded throw.",
+   "nodes": [
+    "bed_double_LOD0",
+    "bed_double_LOD1"
+   ],
+   "tris": [
+    2264,
+    218
+   ],
+   "size_m": [
+    1.884,
+    1.1,
+    2.18
+   ],
+   "bbox_min": [
+    -0.942,
+    0,
+    -1.04
+   ],
+   "bbox_max": [
+    0.942,
+    1.1,
+    1.14
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0; the headboard is at -Z, the foot end at +Z",
+   "mass": 85,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "nightstand",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Bedside table with two drawers, a lamp and a book.",
+   "nodes": [
+    "nightstand_LOD0",
+    "nightstand_LOD1"
+   ],
+   "tris": [
+    1057,
+    132
+   ],
+   "size_m": [
+    0.48,
+    0.998,
+    0.427
+   ],
+   "bbox_min": [
+    -0.24,
+    0,
+    -0.204
+   ],
+   "bbox_max": [
+    0.24,
+    0.998,
+    0.223
+   ],
+   "materials": [
+    "lamp",
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 16,
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "wardrobe",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Three-door wardrobe, oak and white, with a drawer row.",
+   "nodes": [
+    "wardrobe_LOD0",
+    "wardrobe_LOD1"
+   ],
+   "tris": [
+    952,
+    24
+   ],
+   "size_m": [
+    1.5,
+    2.295,
+    0.633
+   ],
+   "bbox_min": [
+    -0.75,
+    0,
+    -0.3
+   ],
+   "bbox_max": [
+    0.75,
+    2.295,
+    0.333
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 98,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "kitchen_unit",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Fitted kitchen: base cabinets with sink, hob and oven, stone worktop, tiled splashback, wall cabinets and hood.",
+   "nodes": [
+    "kitchen_unit_LOD0",
+    "kitchen_unit_LOD1"
+   ],
+   "tris": [
+    2164,
+    154
+   ],
+   "size_m": [
+    2.4,
+    2.2,
+    0.628
+   ],
+   "bbox_min": [
+    -1.2,
+    0,
+    0
+   ],
+   "bbox_max": [
+    1.2,
+    2.2,
+    0.628
+   ],
+   "materials": [
+    "lamp",
+    "props_rooms"
+   ],
+   "pivot": "wall piece standing on the floor: origin at the base centre of the back plane, back on z = 0, reaches to +Z",
+   "wall": true,
+   "mass": 185,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "fridge_home",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Two-door steel fridge with a water dispenser recess, magnets and notes.",
+   "nodes": [
+    "fridge_home_LOD0",
+    "fridge_home_LOD1"
+   ],
+   "tris": [
+    648,
+    92
+   ],
+   "size_m": [
+    0.75,
+    1.812,
+    0.756
+   ],
+   "bbox_min": [
+    -0.375,
+    0,
+    -0.35
+   ],
+   "bbox_max": [
+    0.375,
+    1.812,
+    0.406
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 88,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "dining_table",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Oak dining table with tapered legs, a fruit bowl and two place mats.",
+   "nodes": [
+    "dining_table_LOD0",
+    "dining_table_LOD1"
+   ],
+   "tris": [
+    1394,
+    48
+   ],
+   "size_m": [
+    1.5,
+    0.881,
+    0.85
+   ],
+   "bbox_min": [
+    -0.75,
+    -0.001,
+    -0.425
+   ],
+   "bbox_max": [
+    0.75,
+    0.88,
+    0.425
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 36,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "dining_chair",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Oak dining chair with a curved back rail and an upholstered seat.",
+   "nodes": [
+    "dining_chair_LOD0",
+    "dining_chair_LOD1"
+   ],
+   "tris": [
+    692,
+    74
+   ],
+   "size_m": [
+    0.44,
+    0.866,
+    0.529
+   ],
+   "bbox_min": [
+    -0.22,
+    -0.002,
+    -0.309
+   ],
+   "bbox_max": [
+    0.22,
+    0.864,
+    0.22
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 6,
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "floor_lamp",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Floor lamp with a drum shade on a brass and black stand.",
+   "nodes": [
+    "floor_lamp_LOD0",
+    "floor_lamp_LOD1"
+   ],
+   "tris": [
+    1024,
+    125
+   ],
+   "size_m": [
+    0.418,
+    1.563,
+    0.481
+   ],
+   "bbox_min": [
+    -0.209,
+    0,
+    -0.273
+   ],
+   "bbox_max": [
+    0.209,
+    1.563,
+    0.208
+   ],
+   "materials": [
+    "lamp",
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 6.5,
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "rug",
+   "kind": "room",
+   "file": "props_rooms.glb",
+   "about": "Woven rug with a border pattern and fringes, slightly uneven.",
+   "nodes": [
+    "rug_LOD0",
+    "rug_LOD1"
+   ],
+   "tris": [
+    1018,
+    18
+   ],
+   "size_m": [
+    2,
+    0.016,
+    1.4
+   ],
+   "bbox_min": [
+    -1,
+    -0.002,
+    -0.7
+   ],
+   "bbox_max": [
+    1,
+    0.014,
+    0.7
+   ],
+   "materials": [
+    "props_rooms"
+   ],
+   "pivot": "base centre, y = 0",
+   "mass": 7,
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  }
+ ],
+ "total_bytes": 20981714,
+ "file_bytes": {
+  "barrier_concrete.glb": 21568,
+  "props_roof.glb": 168916,
+  "props_rooms.glb": 622868,
+  "props_shop.glb": 1168052,
+  "props_street.glb": 252936,
+  "tree_orn.glb": 1624984,
+  "tree_park.glb": 2056320,
+  "tree_street.glb": 1665312
+ }
+}

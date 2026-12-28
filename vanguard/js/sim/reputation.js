@@ -1,0 +1,167 @@
+// Public image: two meters, Love and Fear, moved only by what people actually see. Every deed goes through
+// report(): it counts the witnesses (people nearby with a clear line of sight) and the phones that were filming,
+// writes the event to the log (the smartphone feed and the news read from there) and moves the meters.
+// No witnesses: the public never finds out, though now and then a clip leaks later.
+import { EV } from '../core/events.js';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export const NEUTRAL = { love: 60, fear: 0 };          // where a reset puts him: liked, not yet adored
+
+export class Reputation {
+  constructor(app) {
+    this.app = app;
+    this.love = 84;          // 0..100
+    this.fear = 3;           // 0..100
+    this.heat = 0;           // how hard the authorities are pushing back, 0..6 (see sim/escalation)
+    this.followers = 48_200_000;
+    this.listeners = [];
+    this._ray = {};
+    this.leaks = [];         // unseen deeds that may surface later: { event, at }
+    this.anger = 0;          // how often he has hurt people lately: one accident is forgiven, a habit is not
+    this.owed = 0;           // love lost over small things nobody died of: it comes back by itself once he behaves
+    this.blood = 0;          // people killed in plain sight: every good deed counts for less until that fades, slowly
+    this.calmT = 99;
+    this.history = [];       // why the meters moved, newest first: { at, love, fear, why, who, n }
+  }
+
+  on(fn) { this.listeners.push(fn); }
+
+  // Every change goes past here, so the phone can always say why. The same thing again within a minute is one line.
+  note(why, love, fear, who = '') {
+    if (Math.abs(love) < 0.05 && Math.abs(fear) < 0.05) return; const h = this.history[0], t = this.app.time;
+    if (h && h.why === why && t - h.t < 60 && t >= h.t) { h.love += love; h.fear += fear; h.n++; h.t = t; h.who = who || h.who; return; }
+    this.history.unshift({ at: this.app.daytime?.clock?.() || '', t, love, fear, why, who, n: 1 }); if (this.history.length > 60) this.history.length = 60;
+  }
+  // a change that is not a deed with witnesses: something he said, posted or failed to turn up to
+  nudge(love, fear, why) { const l = this.love, f = this.fear; this.love = clamp(l + love, 0, 100); this.fear = clamp(f + fear, 0, 100); this.note(why, this.love - l, this.fear - f); }
+
+  // Back to a city that has not made up its mind. Rank, training, suits and the record are not touched.
+  reset(why = 'reputation reset') {
+    const l = this.love, f = this.fear, app = this.app; this.love = NEUTRAL.love; this.fear = NEUTRAL.fear; this.followers = Math.max(this.followers, 48_200_000); this.anger = this.owed = this.blood = 0; this.calmT = 99; this.leaks.length = 0;
+    this.history.length = 0; this.note(why, this.love - l, this.fear - f); app.escalation?.standDown(); app.crowd?.calm(); if (app.rival?.on && app.rival.state !== 'over') app.rival.callOff?.();
+  }
+
+  // the deed in a few words, for the notice and the phone
+  why(e) {
+    const n = (e.killed || 0) + (e.hurt || 0), k = e.killed || 0, some = n > 1 ? n + ' people' : 'a bystander', w = e.method;
+    switch (e.type) {
+      case EV.CIVILIAN_HURT:
+        if (w === 'punch') return k ? 'punched a bystander to death' : 'hit a bystander';
+        if (w === 'ram') return k ? `killed ${some} by flying into them` : `ran into ${some}`;
+        if (w === 'shockwave') return k ? `landing shockwave killed ${k}${e.hurt ? ', knocked over ' + e.hurt : ''}` : `landing shockwave knocked over ${some}`;
+        if (w === 'throw') return `threw ${some}`; if (w === 'laser') return `burned ${some}`; if (w === 'grab') return k ? 'crushed a bystander' : 'manhandled a bystander';
+        return k ? `${k > 1 ? k + ' people' : 'a bystander'} killed${w ? ' (' + w + ')' : ''}` : `${n > 1 ? some : 'a bystander'} hurt${w ? ' (' + w + ')' : ''}`;
+      case EV.ATTACK_POLICE: return k ? 'killed a police officer' : 'attacked the police'; case EV.ATTACK_MILITARY: return 'attacked the army';
+      case EV.RESCUE: return `rescued ${e.saved > 1 ? e.saved + ' people' : 'somebody'}`;
+      case EV.CRIME_STOPPED: return e.lethal ? 'killed a criminal' : w === 'arrest' ? 'arrested a criminal' : w === 'knockout' ? 'knocked out a criminal' : 'scared off a criminal';
+      case EV.CRIME_IGNORED: return 'ignored a crime'; case EV.PROPERTY: return 'damaged property'; case EV.BUILDING_DOWN: return w === 'rival' ? 'Halcyon brought down a building' : 'brought down a building';
+      case EV.INTIMIDATE: return 'frightened people'; case EV.FLYBY: return 'low fly-by'; case EV.SELFIE: return 'selfie with fans'; case EV.PLANE: return 'the airliner: ' + String(e.outcome || '').replace(/_/g, ' '); case EV.RIVAL: return 'Halcyon: ' + (e.outcome || ''); case EV.SPEECH: return 'spoke to the crowd';
+    } return String(e.type).replace(/_/g, ' ');
+  }
+
+  // People who could see the point (x, y, z). exclude: a person (agent) who does not count (the victim).
+  witnessesOf(x, y, z, radius = 70, exclude = null) {
+    const { crowd, solids } = this.app;
+    const ids = []; let filmed = 0;
+    if (!crowd) return { count: 0, filmed: 0, ids };
+    const r2 = radius * radius;
+    for (const ag of crowd.list) {
+      if (ag === exclude || ag.state === 5) continue;
+      const dx = x - ag.x, dy = (y + 1) - (ag.y + 1.6), dz = z - ag.z, d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > r2) continue;
+      const d = Math.sqrt(d2) || 1;
+      if (d > 3 && solids.raycast(ag.x, ag.y + 1.6, ag.z, dx / d, dy / d, dz / d, d - 0.5, this._ray)) continue;
+      ids.push(ag.id);
+      if (ag.filming) filmed++;
+    }
+    return { count: ids.length, filmed, ids };
+  }
+
+  // e: { type, x, y, z, saved, hurt, killed, method, target, detail, radius, victim }
+  report(e) {
+    // lethal force on an armed criminal is judged differently from hurting a bystander
+    if (e.type === EV.CIVILIAN_HURT && e.target === 'police') e.type = EV.ATTACK_POLICE;
+    else if (e.type === EV.CIVILIAN_HURT && e.target === 'military') e.type = EV.ATTACK_MILITARY;
+    if (e.type === EV.CIVILIAN_HURT && e.target === 'thug' && !e.killed) return null;          /* knocked down, not killed: the crime itself says how it ended */
+    if (e.type === EV.CIVILIAN_HURT && e.target === 'thug') { e.type = EV.CRIME_STOPPED; e.lethal = true; e.method = e.method || 'lethal'; }
+    const w = e.witnesses !== undefined ? e.witnesses : this.witnessesOf(e.x, e.y, e.z, e.radius || 70, e.victim);
+    const seen = w.count > 0;
+    const ev = this.app.log.add({
+      type: e.type, pos: { x: e.x, y: e.y, z: e.z }, place: this.app.placeName?.(e.x, e.z) || '', saved: e.saved || 0, hurt: e.hurt || 0, killed: e.killed || 0,
+      witnesses: w.count, filmed: w.filmed, witnessIds: w.ids.slice(0, 24), method: e.method, target: e.target, detail: e.detail, outcome: e.outcome,
+    });
+    const before = { love: this.love, fear: this.fear };
+    e.minor = ev.minor = e.type === EV.CIVILIAN_HURT && !e.killed && (e.hurt || 0) <= 3 && this.anger < 1.5; ev.why = this.why(e);
+    if (seen) this._apply(e, w);
+    else if ((e.killed || e.hurt) && Math.random() < 0.18) this.leaks.push({ event: ev, at: this.app.time + 40 + Math.random() * 80 });
+    // witnesses react: some start filming, the rest decide what they think of him
+    if (seen && this.app.crowd) this.app.crowd.witnessed(e, w);
+    const d = { love: this.love - before.love, fear: this.fear - before.fear }; this.note(ev.why, d.love, d.fear, w.count + (w.count === 1 ? ' witness' : ' witnesses'));
+    for (const fn of this.listeners) fn(ev, d);
+    return ev;
+  }
+
+  _apply(e, w) {
+    const cam = w.filmed > 0 ? 1.8 : 1;                      // footage travels
+    const crowd = Math.min(1.6, 0.6 + w.count / 20);         // a street full of people counts for more than one passer-by
+    let dl = 0, df = 0;
+    switch (e.type) {
+      case EV.RESCUE: dl = (2 + 1.2 * (e.saved || 1)) * cam * crowd; df = -1.5 - this.fear * 0.06; break;
+      case EV.CRIME_STOPPED:
+        if (e.lethal) { dl = -1.6 * cam * crowd; df = 3.2 * cam * crowd; }
+        else if (e.method === 'arrest') { dl = 3.2 * cam * crowd; df = -0.8 - this.fear * 0.06; }
+        else if (e.method === 'knockout') { dl = 2.4 * cam * crowd; df = 0.2 - this.fear * 0.03; }
+        else { dl = 1.4 * cam * crowd; df = 1.2 * cam * crowd; }
+        break;
+      case EV.CRIME_IGNORED: dl = -2.2 * cam * crowd; break;
+      case EV.CIVILIAN_HURT: {
+        // an accident upsets those who saw it. Doing it again and again, or killing, turns the city
+        const k = e.killed || 0, h = e.hurt || 0, again = Math.min(2, 0.55 + 0.3 * this.anger);
+        if (k) { dl = -Math.min(12, 2.5 + 3 * k + h) * cam * crowd; df = Math.min(10, 2 + 2.5 * k + 0.5 * h) * cam * crowd; this.blood = Math.min(40, this.blood + k); }
+        else { dl = -Math.min(7, 1.6 + 0.4 * h) * (e.minor ? 1 : cam) * Math.min(crowd, e.minor ? 1 : 2) * again; df = Math.min(5, 0.8 + 0.3 * h) * (e.minor ? 1 : cam) * again; }
+        this.anger += k ? 3 : Math.min(2, 0.6 + 0.2 * h);
+      } break;
+      case EV.ATTACK_POLICE: dl = -6 * cam * crowd; df = 6 * cam * crowd; break;
+      case EV.ATTACK_MILITARY: dl = -3 * cam; df = 7 * cam * crowd; break;
+      case EV.PROPERTY: dl = -0.8 * cam * crowd; df = 0.6 * cam * crowd; break;
+      case EV.BUILDING_DOWN: dl = (e.method === 'rival' ? -4 : -14) * cam; df = (e.method === 'rival' ? 3 : 16) * cam; break;
+      case EV.INTIMIDATE: dl = -1.5 * cam * crowd; df = 2.5 * cam * crowd; break;
+      case EV.FLYBY: dl = 0.4 * crowd; break;
+      case EV.RIVAL: { const o = e.outcome; dl = o === 'arrested' ? 22 : o === 'beaten' ? 6 : o === 'spared' ? 8 : o === 'killed' ? -6 : 0; df = o === 'killed' ? 14 : o === 'arrested' ? -14 : o === 'wins' ? -16 : 0; } break;
+      case EV.SELFIE: dl = 0.8 * crowd; break;
+      case EV.PLANE: { const ok = /saved|landed/.test(e.outcome); dl = ok ? 12 * cam - 4 * (e.killed || 0) : e.outcome === 'crashed' ? -3 * cam : (e.detail?.near ? -8 : -3) * cam; df = ok ? -3 : 1; } break;
+    }
+    // a public that adores him forgives a little; one that already fears him believes the worst
+    if (dl < 0) { dl *= 0.35 + (100 - this.love) / 100 * 0.9; this.calmT = 0; if (!e.killed && (e.type === EV.CIVILIAN_HURT || e.type === EV.PROPERTY || e.type === EV.INTIMIDATE)) this.owed = Math.min(15, this.owed + Math.min(-dl, this.love)); }
+    else dl = Math.min(dl, 5) / (1 + 0.05 * this.blood) * (this.app.progress?.k.presence || 1) * (0.35 + (100 - this.love) / 100 * 0.9);      // the more they love him already, the less one more good deed adds
+    if (e.type === EV.RESCUE || (e.type === EV.CRIME_STOPPED && !e.lethal)) this.blood = Math.max(0, this.blood - 0.3 * Math.max(1, e.saved || 1));
+    this.love = clamp(this.love + dl, 0, 100);
+    this.fear = clamp(this.fear + df, 0, 100);
+    this.followers = Math.max(0, Math.round(this.followers * (1 + dl / 900) + Math.abs(df) * 9000));
+  }
+
+  update(dt) {
+    // calm returns when nothing happens, and small things are forgiven. What people died of is not
+    this.calmT += dt; this.anger = Math.max(0, this.anger - dt / 45); this.blood = Math.max(0, this.blood - dt / 180); const ease = this.calmT > 20 && this.owed > 0; this.fear = clamp(this.fear - dt * (ease ? 0.07 : 0.025), 0, 100);
+    if (ease) { const k = Math.min(this.owed, dt * 0.05); this.owed -= k; this.love = clamp(this.love + k, 0, 100); this.back = (this.back || 0) + k; if (this.owed <= 0 || this.back > 3) { this.note('people forgave the small things', this.back, 0); this.back = 0; } }
+    const t = this.app.time;
+    for (let i = this.leaks.length - 1; i >= 0; i--) {
+      const l = this.leaks[i];
+      if (t < l.at) continue;
+      this.leaks.splice(i, 1);
+      const src = l.event;
+      const ev = this.app.log.add({ type: EV.LEAK, pos: src.pos, place: src.place, hurt: src.hurt, killed: src.killed, witnesses: 1, filmed: 1, method: src.method, target: src.target, detail: { of: src.id } });
+      const k = src.killed || 0; this.nudge(k ? -6 - Math.min(18, 6 * k) : -2, k ? 5 + Math.min(12, 3 * k) : 1, 'a clip leaked: ' + (src.why || 'something nobody was meant to see')); if (k) this.blood = Math.min(40, this.blood + k);
+      for (const fn of this.listeners) fn(ev, {});
+    }
+  }
+
+  // how the street feels about him right now: 'adored' | 'liked' | 'wary' | 'afraid' | 'terrified'
+  get mood() {
+    if (this.fear > 70) return 'terrified';
+    if (this.fear > 40) return 'afraid';
+    if (this.fear > 18 || this.love < 45) return 'wary';
+    return this.love > 70 ? 'adored' : 'liked';
+  }
+}
