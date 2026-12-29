@@ -9,7 +9,7 @@ import { NEWS_H, NEWS_CARD, NEWS_TICK, NEWS_ROWS } from '../sim/broadcast.js';
 export const PK = { PLAIN: 0, WOOD: 1, PLANK: 2, SLAB: 3, CONCRETE: 4, FABRIC: 5, MARBLE: 6, BRUSHED: 7, PRINT: 8, SCREEN: 9, LAMP: 10, SPOT: 11, LEAF: 12, RUG: 13, PANEL: 14 };
 export const PLAN = { hx: 11, zb: -16.4, zf: -2.4, ceil: 3.6, lines: [-4.7, -9.2, -13.7], lineX: 10.2 };
 const F = '"Helvetica Neue", Arial, sans-serif', SERIF = 'Georgia, "Times New Roman", serif', S = 2048;
-export const SUIT_NAMES = ['Standard', 'Parade', 'Midnight', 'Ember', 'Worn'];
+export const SUIT_NAMES = ['Sovereign', 'Saint', 'Monarch', 'Thunderhead', 'Bare Steel'];
 // places on the print sheet, in pixels
 export const AREA = { page: i => [(i % 4) * 480, Math.floor(i / 4) * 640, 480, 640], idle: [0, 1280, 1024, 480], console: [1024, 1280, 704, 396], side: [1024, 1684, 352, 200], side2: [1376, 1684, 352, 200], plate: i => [1728, 1280 + i * 64, 320, 64], art: [1728, 1616, 320, 420] };
 

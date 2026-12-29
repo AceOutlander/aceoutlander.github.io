@@ -5,6 +5,7 @@
 // points buy steps in six powers from the pause menu or at home.
 import { EV } from '../core/events.js';
 import { params } from '../core/config.js';
+import { OLD_SUITS } from '../gfx/suits.js';
 
 const KEY = 'vanguard.save.v1';
 export const POWERS = {
@@ -42,7 +43,7 @@ export class Progress {
     if (d.r !== 2) { this.before = { love: rep.love, fear: rep.fear, followers: rep.followers }; rep.history = []; rep.reset('repaired: punches had counted hits that never happened'); this.repaired = true; } else this.before = d.before || null;
     // Saves from the time when scaring a criminal frightened the whole street: that fear comes off again, once, and goes where it belonged.
     if (d.r === 2 && d.f !== 1) { let cut = 0; for (const h of rep.history) if (/scared off|frightened people/.test(h.why) && h.fear > 0) { cut += h.fear; h.fear = 0; } cut = Math.min(cut, rep.fear); if (cut > 0.05) { rep.fear -= cut; rep.crim = Math.min(100, rep.crim + cut); rep.history.unshift({ at: '', t: -1e9, love: 0, fear: -cut, why: 'repaired: scaring criminals never frightened the public', who: '', n: 1 }); } }
-    this.app.saga.load(d.saga, n(d.stats?.rival, 0, 1e9, 0)); this.app.family.load(d.fam); this.app.conductor.load(d.cond); this.app.rewards?.load(d.rw); this.xp = n(d.xp, 0, 1e7, 0); this.time = n(d.time, 0, 1e9, 0); this.suit = typeof d.suit === 'string' ? d.suit : 'sovereign'; if (d.sv !== 2 && this.suit === 'standard') this.suit = 'sovereign';          /* saves from before the new suits: the old default becomes the new one */
+    this.app.saga.load(d.saga, n(d.stats?.rival, 0, 1e9, 0)); this.app.family.load(d.fam); this.app.conductor.load(d.cond); this.app.rewards?.load(d.rw); this.xp = n(d.xp, 0, 1e7, 0); this.time = n(d.time, 0, 1e9, 0); this.suit = typeof d.suit === 'string' ? d.suit : 'sovereign'; this.suit = OLD_SUITS[this.suit] || this.suit;          /* saves from before the new suits: the old default becomes the new one */
     for (const k in POWERS) this.lv[k] = Math.round(n(d.lv?.[k], 0, 3, 0)); for (const [k] of STATS) this.stats[k] = n(d.stats?.[k], 0, 1e9, 0);
     this.spent = 0; for (const k in POWERS) for (let i = 0; i < this.lv[k]; i++) this.spent += COST[i]; if (this.spent > this.rank) { for (const k in POWERS) this.lv[k] = 0; this.spent = 0; }
     this.pages = (Array.isArray(d.pages) ? d.pages : []).filter(p => p && typeof p.headline === 'string').slice(-8).map(p => ({ headline: p.headline.slice(0, 200), outlet: String(p.outlet || '').slice(0, 40), date: String(p.date || '').slice(0, 30), img: typeof p.img === 'string' && p.img.startsWith('data:image/jpeg') ? p.img : null }));

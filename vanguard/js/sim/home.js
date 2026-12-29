@@ -29,7 +29,7 @@ export class Home {
       // no sky in there: a lamp over the shoulders, a bright line on each side, the room in front
       const n = normalWorld, lamp = saturate(n.y).mul(0.95).mul(smoothstep(0.1, 1.7, positionLocal.y).mul(0.6).add(0.4)), edge = n.z.abs().pow(1.5).mul(0.55), front = saturate(n.x.negate()).mul(0.5);
       const c = this._maps ||= []; const t = texture(std.map, uv()); c.push(t); m.aoNode = float(0.22); m.emissiveNode = t.rgb.mul(vec3(0.94, 0.98, 1.05)).mul(lamp.add(edge).add(front).add(0.12)).mul(this.lit); 
-      const o = new THREE.Mesh(this.geo, m), p = new THREE.Mesh(this.capGeo, cap); o.add(p); o.position.set(a.x, a.y, a.z); o.rotation.y = a.yaw; o.castShadow = false; o.receiveShadow = false; g.add(o); this.stands.push({ o, m, t, name: a.name.toLowerCase() }); void i;
+      const o = new THREE.Mesh(this.geo, m), p = new THREE.Mesh(this.capGeo, cap); o.add(p); o.position.set(a.x, a.y, a.z); o.rotation.y = a.yaw; o.castShadow = false; o.receiveShadow = false; g.add(o); this.stands.push({ o, m, t, name: a.name.toLowerCase().replace(/\s/g, '') }); void i;
     }
     app.gfx.scene.add(g); return this;
   }
