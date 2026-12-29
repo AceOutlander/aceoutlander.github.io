@@ -34,6 +34,10 @@
   --glass:rgba(12,19,28,.78); --glass-hi:rgba(108,192,255,.13);
   --accent:#6cc0ff; --accent-ink:#9ad5ff; --glow:rgba(90,180,255,.42);
   --pill:#0d2032; --pill-ink:#a9daff; --pill-edge:#214360;
+  --rgb:108,192,255; --rgb-glow:90,180,255; --soft:#c6d5e2; --on-accent:#04121f;
+  --sheet:rgba(8,13,20,.95); --deep:#070d14; --menu:#0a121b;
+  --btn-hi:#96d5ff; --btn-lo:#62b8f8; --btn-rim:#a9dcff; --btn-edge:#2c5678;
+  --sky-a:#0b2438; --sky-b:#08192b; --sky-top:#060b11; --sky-end:#020406;
   --font:'Outfit',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   box-sizing:border-box;
 }
@@ -42,15 +46,15 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{
   margin:0;min-height:100vh;color:var(--ink);font-family:var(--font);font-size:17px;line-height:1.55;
   background:
-    radial-gradient(900px 520px at 8% -10%,#0b2438,rgba(11,36,56,0) 70%),
-    radial-gradient(800px 600px at 100% 10%,#08192b,rgba(8,25,43,0) 70%),
-    linear-gradient(180deg,#060b11,var(--bg) 600px,#020406);
+    radial-gradient(900px 520px at 8% -10%,var(--sky-a),transparent 70%),
+    radial-gradient(800px 600px at 100% 10%,var(--sky-b),transparent 70%),
+    linear-gradient(180deg,var(--sky-top),var(--bg) 600px,var(--sky-end));
   padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
 }
 /* the faint grid, fading out below the top of the screen; it never moves */
 body::before{
   content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background-image:linear-gradient(rgba(108,192,255,.075) 1px,transparent 1px),linear-gradient(90deg,rgba(108,192,255,.075) 1px,transparent 1px);
+  background-image:linear-gradient(rgba(var(--rgb),.075) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--rgb),.075) 1px,transparent 1px);
   background-size:40px 40px;background-position:-1px -1px;
   -webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 0,#000 35%,transparent 80%);mask-image:radial-gradient(ellipse 90% 70% at 50% 0,#000 35%,transparent 80%);
 }
@@ -62,17 +66,18 @@ button{font:inherit;color:inherit}
 
 .site-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0 0}
 .mark{display:inline-flex;align-items:center;gap:10px;min-height:48px;font-weight:600;font-size:18px;letter-spacing:-.01em;text-decoration:none}
-.mark svg{width:30px;height:30px;flex:none;filter:drop-shadow(0 2px 6px rgba(108,192,255,.4))}
+.mark svg{width:30px;height:30px;flex:none;filter:drop-shadow(0 2px 6px rgba(var(--rgb),.4))}
+.mark svg rect{fill:var(--accent)} .mark svg path:first-of-type{fill:var(--on-accent)}
 .mark:focus-visible{border-radius:8px}
 .head-pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;font-size:14px;font-weight:500;color:var(--pill-ink);background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-.head-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:#6cc0ff;box-shadow:0 0 0 3px rgba(108,192,255,.18),0 0 8px rgba(108,192,255,.7)}
+.head-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:rgb(var(--rgb));box-shadow:0 0 0 3px rgba(var(--rgb),.18),0 0 8px rgba(var(--rgb),.7)}
 
 .intro{padding:22px 0 26px}
 .intro h1{margin:0;max-width:14em;font-weight:600;font-size:clamp(33px,8.4vw,58px);line-height:1.05;letter-spacing:-.03em;text-wrap:balance}
 .intro p{margin:14px 0 0;max-width:36em;font-size:clamp(17px,2vw,19px);color:var(--muted)}
 
 .lib-head{display:flex;align-items:center;gap:14px;margin:0 0 14px;font-size:14px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--pill-ink)}
-.lib-head::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),rgba(108,192,255,0))}
+.lib-head::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),rgba(var(--rgb),0))}
 .library{display:grid;gap:20px;margin:0 0 48px}
 
 /* ---------- a tile: frosted panel, framed cover, name, tags, pitch, Play + Details ---------- */
@@ -83,22 +88,22 @@ button{font:inherit;color:inherit}
   -webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);
   transition:box-shadow .2s ease;
 }
-.game-cover{position:relative;display:block;border-radius:15px;overflow:hidden;box-shadow:0 0 0 1px rgba(140,205,255,.16),0 6px 18px -10px rgba(0,0,0,.8)}
-.game-cover img{display:block;width:100%;height:auto;background:#0d1822}
-.cover-badge{position:absolute;left:10px;top:10px;margin:0;padding:4px 11px;border-radius:999px;font-size:13px;font-weight:600;letter-spacing:.04em;color:#04121f;background:var(--accent);box-shadow:0 0 0 1px rgba(255,255,255,.5),0 0 14px rgba(70,160,240,.6)}
+.game-cover{position:relative;display:block;border-radius:15px;overflow:hidden;box-shadow:0 0 0 1px rgba(var(--rgb-glow),.16),0 6px 18px -10px rgba(0,0,0,.8)}
+.game-cover img{display:block;width:100%;height:auto;background:var(--deep)}
+.cover-badge{position:absolute;left:10px;top:10px;margin:0;padding:4px 11px;border-radius:999px;font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--on-accent);background:var(--accent);box-shadow:0 0 0 1px rgba(255,255,255,.5),0 0 14px rgba(var(--rgb-glow),.6)}
 .game-body{display:flex;flex-direction:column;flex:1;padding:16px 6px 4px}
 .game-name{margin:0;font-weight:700;font-size:30px;line-height:1.1;letter-spacing:-.02em}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
 .tag{padding:3px 10px;border-radius:999px;font-size:13.5px;font-weight:500;line-height:1.5;color:var(--pill-ink);background:var(--pill);border:1px solid var(--pill-edge)}
-.tag-new{color:#04121f;font-weight:600;background:var(--accent);border-color:var(--accent)}
+.tag-new{color:var(--on-accent);font-weight:600;background:var(--accent);border-color:var(--accent)}
 .tag-beta{color:#ffd98a;background:#2c210b;border-color:#6d5220}
-.game-pitch{margin:12px 0 18px;max-width:40em;color:#c6d5e2}
+.game-pitch{margin:12px 0 18px;max-width:40em;color:var(--soft)}
 .game-actions{display:flex;gap:10px;margin-top:auto}
 .game-play,.detail-play{
   position:relative;z-index:2;flex:1;display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 22px;
-  border-radius:14px;text-decoration:none;font-weight:600;font-size:19px;letter-spacing:.01em;color:#04121f;
-  background:linear-gradient(180deg,#96d5ff,#62b8f8);border:1px solid #a9dcff;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 22px -10px rgba(90,180,255,.7);
+  border-radius:14px;text-decoration:none;font-weight:600;font-size:19px;letter-spacing:.01em;color:var(--on-accent);
+  background:linear-gradient(180deg,var(--btn-hi),var(--btn-lo));border:1px solid var(--btn-rim);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 22px -10px rgba(var(--rgb-glow),.7);
   -webkit-tap-highlight-color:transparent;transition:box-shadow .15s,transform .08s;
 }
 .game-play svg,.detail-play svg{width:15px;height:15px;flex:none}
@@ -106,40 +111,40 @@ button{font:inherit;color:inherit}
 /* Details: the whole tile (outside the Play button) opens the detail panel. */
 .game-more{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:0 18px;border-radius:14px;cursor:pointer;
-  font-weight:600;font-size:17px;color:var(--accent-ink);background:var(--glass-hi);border:1px solid #2c5678;
+  font-weight:600;font-size:17px;color:var(--accent-ink);background:var(--glass-hi);border:1px solid var(--btn-edge);
   -webkit-tap-highlight-color:transparent;
 }
 .game-more svg{width:18px;height:18px;flex:none}
 .game-more::after{content:"";position:absolute;inset:0;z-index:1;border-radius:22px;cursor:pointer}
 .game-more:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 @media (hover:hover){
-  .game:hover{box-shadow:0 0 0 1px #6cc0ff,0 0 0 4px rgba(108,192,255,.16),0 0 28px -4px var(--glow),0 22px 44px -26px rgba(0,0,0,.9)}
-  .game-play:hover,.detail-play:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 0 3px rgba(108,192,255,.38),0 10px 22px -8px rgba(90,180,255,.7)}
-  .game-more:hover{border-color:#6cc0ff}
+  .game:hover{box-shadow:0 0 0 1px rgb(var(--rgb)),0 0 0 4px rgba(var(--rgb),.16),0 0 28px -4px var(--glow),0 22px 44px -26px rgba(0,0,0,.9)}
+  .game-play:hover,.detail-play:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 0 3px rgba(var(--rgb),.38),0 10px 22px -8px rgba(var(--rgb-glow),.7)}
+  .game-more:hover{border-color:rgb(var(--rgb))}
 }
-.game:active,.game:has(:focus-visible){box-shadow:0 0 0 1px #6cc0ff,0 0 0 4px rgba(108,192,255,.18),0 0 28px -4px var(--glow),0 22px 44px -26px rgba(0,0,0,.9)}
+.game:active,.game:has(:focus-visible){box-shadow:0 0 0 1px rgb(var(--rgb)),0 0 0 4px rgba(var(--rgb),.18),0 0 28px -4px var(--glow),0 22px 44px -26px rgba(0,0,0,.9)}
 
 /* ---------- detail panel (popover): bottom sheet on phones, centred card on wider screens ---------- */
 .detail{
   width:min(780px,calc(100% - 32px));max-height:calc(100dvh - 48px);overflow:auto;overscroll-behavior:contain;
   margin:auto;padding:0;border:1px solid var(--glass-hi);border-radius:24px;color:var(--ink);
-  background:rgba(8,13,20,.95);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);
+  background:var(--sheet);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);
   box-shadow:0 0 0 1px var(--line),0 0 40px -6px var(--glow),0 30px 70px -30px rgba(0,0,0,.9);
 }
 .detail::backdrop{background:rgba(0,0,0,.66);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 .detail-close{
   position:sticky;top:10px;z-index:3;float:right;display:grid;place-items:center;width:48px;height:48px;margin:10px 10px -58px 0;
-  border-radius:50%;border:1px solid #2c5678;background:rgba(10,18,27,.94);color:var(--ink);cursor:pointer;
+  border-radius:50%;border:1px solid var(--btn-edge);background:var(--sheet);color:var(--ink);cursor:pointer;
   box-shadow:0 4px 14px -6px rgba(0,0,0,.8);
 }
 .detail-close svg{width:18px;height:18px}
-.detail-cover{display:block;margin:12px 12px 0;border-radius:16px;overflow:hidden;box-shadow:0 0 0 1px rgba(140,205,255,.16)}
-.detail-cover img{display:block;width:100%;height:auto;background:#0d1822}
+.detail-cover{display:block;margin:12px 12px 0;border-radius:16px;overflow:hidden;box-shadow:0 0 0 1px rgba(var(--rgb-glow),.16)}
+.detail-cover img{display:block;width:100%;height:auto;background:var(--deep)}
 .detail-body{padding:16px 20px 22px}
 .detail-title{margin:0;font-weight:700;font-size:30px;line-height:1.1;letter-spacing:-.02em}
-.detail-body > p{margin:12px 0 0;color:#c6d5e2}
+.detail-body > p{margin:12px 0 0;color:var(--soft)}
 .detail-feats{display:grid;gap:10px;margin:16px 0 0;padding:0;list-style:none}
-.detail-feats li{padding:12px 14px;border-radius:14px;background:rgba(108,192,255,.06);border:1px solid var(--pill-edge);font-size:15.5px;line-height:1.45;color:#c6d5e2}
+.detail-feats li{padding:12px 14px;border-radius:14px;background:rgba(var(--rgb),.06);border:1px solid var(--pill-edge);font-size:15.5px;line-height:1.45;color:var(--soft)}
 .detail-feats strong{display:block;font-weight:600;font-size:16.5px;color:var(--ink)}
 .detail-body .detail-note{font-size:15px;color:var(--muted)}
 .detail-play{margin-top:18px}
@@ -159,11 +164,11 @@ button{font:inherit;color:inherit}
 /* Same footprint as a game tile: a grid-pattern "cover" with a plus, then the text. No name, no Play button. */
 .soon{
   display:flex;flex-direction:column;padding:12px;border-radius:22px;color:var(--ink);
-  background:rgba(10,16,24,.6);border:1.5px dashed #2f5a7d;
+  background:var(--glass);border:1.5px dashed var(--btn-edge);
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
 }
 .soon-cover{display:grid;place-items:center;aspect-ratio:5/3;border-radius:15px;
-  background:linear-gradient(rgba(108,192,255,.10) 1px,transparent 1px) 0 0/14px 14px,linear-gradient(90deg,rgba(108,192,255,.10) 1px,transparent 1px) 0 0/14px 14px,#070d14;
+  background:linear-gradient(rgba(var(--rgb),.10) 1px,transparent 1px) 0 0/14px 14px,linear-gradient(90deg,rgba(var(--rgb),.10) 1px,transparent 1px) 0 0/14px 14px,var(--deep);
   box-shadow:inset 0 0 0 1px var(--edge),inset 0 0 22px -6px var(--glow)}
 .soon-cover svg{width:44px;height:44px}
 .soon > div{padding:16px 6px 6px}
@@ -197,17 +202,19 @@ button{font:inherit;color:inherit}
 /* the Store button: the site's pill look, a light blue bag; on phones only the bag, still a 44px target */
 .head-end{display:flex;align-items:center;gap:10px}
 .store-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:44px;padding:0 16px;border-radius:999px;font-size:15px;font-weight:600;color:var(--pill-ink);text-decoration:none;background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 2px 8px rgba(0,0,0,.4);transition:transform .15s ease,box-shadow .15s ease}
-.store-btn svg{width:20px;height:20px;flex:none;color:#6cc0ff}
-.store-btn:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(60,150,225,.3)}
+.store-btn svg{width:20px;height:20px;flex:none;color:rgb(var(--rgb))}
+.store-btn:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(var(--rgb-glow),.3)}
 .store-btn:active{transform:none}
 @media (max-width:600px){ .store-btn{padding:0;width:44px} .store-txt{display:none} }
 @media (prefers-reduced-motion:reduce){ .store-btn{transition:none} .store-btn:hover{transform:none} }
-.acct a.in,.acct summary{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--accent);color:#04121f;font-weight:700;text-decoration:none;cursor:pointer;list-style:none;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct a.in,.acct summary{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:700;text-decoration:none;cursor:pointer;list-style:none;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acct summary::-webkit-details-marker{display:none}
-.acct .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;min-width:11em;background:#0a121b;border:1px solid var(--edge);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.8);padding:6px;display:flex;flex-direction:column}
+.acct .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;min-width:11em;background:var(--menu);border:1px solid var(--edge);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.8);padding:6px;display:flex;flex-direction:column}
 .acct .menu a,.acct .menu button{font:inherit;text-align:left;padding:12px 12px;border:0;background:none;color:var(--ink);border-radius:8px;text-decoration:none;cursor:pointer}
 .acct .menu a:hover,.acct .menu button:hover{background:var(--pill)}
 </style>
+<link rel="stylesheet" href="/assets/theme.css?v=1">
+<script src="/assets/theme.js?v=1"></script>
 </head>
 <body>
 <div class="wrap">
@@ -227,6 +234,25 @@ button{font:inherit;color:inherit}
     <section class="intro">
       <h1>I make games you can play right in your browser.</h1>
       <p>No downloads, no sign-ups. Open a link and start playing on your phone or computer.</p>
+      <!-- the look picker: assets/theme.js runs it, assets/theme.css holds the colours and designs -->
+      <div class="look">
+        <div class="look-set" role="group" aria-labelledby="look-c">
+          <span class="look-name" id="look-c">Colour</span>
+          <div class="look-btns">
+            <button type="button" data-set-theme="blue" aria-pressed="true"><i style="background:#6cc0ff"></i>Blue</button>
+            <button type="button" data-set-theme="red" aria-pressed="false"><i style="background:#dc143c"></i>Red</button>
+            <button type="button" data-set-theme="orange" aria-pressed="false"><i style="background:#ff8c2e"></i>Orange</button>
+          </div>
+        </div>
+        <div class="look-set" role="group" aria-labelledby="look-d">
+          <span class="look-name" id="look-d">Design</span>
+          <div class="look-btns">
+            <button type="button" data-set-design="grid" aria-pressed="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 5.5h12M2 10.5h12M5.5 2v12M10.5 2v12"/></svg>Grid</button>
+            <button type="button" data-set-design="stars" aria-pressed="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M13.5 2.5 6 10M8.5 2.5 5.5 5.5M13.5 8 9.5 12"/><circle cx="4.6" cy="11.4" r="1.1" fill="currentColor"/></svg>Star fall</button>
+            <button type="button" data-set-design="diamonds" aria-pressed="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M8 1.5 14.5 8 8 14.5 1.5 8zM4.8 4.8l6.4 6.4M11.2 4.8l-6.4 6.4"/></svg>Diamonds</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section aria-labelledby="lib-title">
@@ -395,7 +421,7 @@ button{font:inherit;color:inherit}
 
         <!-- ======== COMING SOON placeholder (delete, or keep as the last entry) ======== -->
         <article class="soon" aria-labelledby="soon-title">
-          <span class="soon-cover" aria-hidden="true"><svg viewBox="0 0 30 30"><path d="M15 5v20M5 15h20" stroke="#6cc0ff" stroke-width="2.4" stroke-linecap="round"/><circle cx="15" cy="15" r="12" fill="none" stroke="#3f7ba8" stroke-width="1.4" stroke-dasharray="3 3"/></svg></span>
+          <span class="soon-cover" aria-hidden="true"><svg viewBox="0 0 30 30"><path d="M15 5v20M5 15h20" style="stroke:rgb(var(--rgb))" stroke-width="2.4" stroke-linecap="round"/><circle cx="15" cy="15" r="12" fill="none" style="stroke:rgba(var(--rgb),.55)" stroke-width="1.4" stroke-dasharray="3 3"/></svg></span>
           <div>
             <h3 id="soon-title">More games on the way</h3>
             <p>New games show up here first, free to play like the rest.</p>

@@ -41,9 +41,14 @@ a{color:var(--accent)}
   button,a.btn{min-height:2.75em;padding:.45em 1em}
   .msg{margin-top:.3em;min-height:0}
 }
+/* the site's colour choice (assets/theme.js); a sign-in opened from a game keeps the game's own colours */
+html[data-theme="red"]{ --bg:#080405; --panel:#170a0d; --edge:#5a1f2c; --ink:#fdf0f2; --dim:#c7a5ab; --accent:#dc143c; --accent-ink:#fff }
+html[data-theme="red"] a:not(.btn){color:#ff9cad}
+html[data-theme="orange"]{ --bg:#090603; --panel:#181009; --edge:#5c3a1a; --ink:#fef5ec; --dim:#c9b29c; --accent:#ff8c2e; --accent-ink:#1f0f02 }
 </style>
+<script src="/assets/theme.js?v=1"></script>
 </head>
-<body>
+<body data-no-sky>
 <main class="card" id="card" aria-live="polite"></main>
 <script src="/account/hace.js"></script>
 <script>

@@ -1,0 +1,59 @@
+/* The site's look: three colours (data-theme) and three background designs (data-design) on <html>, set by theme.js.
+   Blue and the grid are the defaults and live in each page's own styles; this file only holds what differs. */
+html[data-theme="red"]{
+  --rgb:236,52,88; --rgb-glow:226,38,74;
+  --bg:#080405; --ink:#fdf0f2; --muted:#c7a5ab; --soft:#e4cdd1; --line:rgba(236,52,88,.26); --edge:#5a1f2c;
+  --glass:rgba(26,11,15,.78); --glass-hi:rgba(236,52,88,.15); --sheet:rgba(18,7,10,.95); --deep:#120609; --menu:#1a0a0e;
+  --accent:#dc143c; --on-accent:#fff; --accent-ink:#ff9cad; --glow:rgba(226,38,74,.45);
+  --pill:#2e0d15; --pill-ink:#ffb3c0; --pill-edge:#5e2230;
+  --btn-hi:#e0224a; --btn-lo:#b30f32; --btn-rim:#f0607c; --btn-edge:#7a2a3b;
+  --sky-a:#38101a; --sky-b:#2a0a12; --sky-top:#0d0507; --sky-end:#050203;
+}
+html[data-theme="orange"]{
+  --rgb:255,150,60; --rgb-glow:255,132,36;
+  --bg:#090603; --ink:#fef5ec; --muted:#c9b29c; --soft:#e6d6c6; --line:rgba(255,150,60,.22); --edge:#5c3a1a;
+  --glass:rgba(27,18,10,.78); --glass-hi:rgba(255,150,60,.13); --sheet:rgba(19,12,6,.95); --deep:#120b05; --menu:#1a1109;
+  --accent:#ff8c2e; --on-accent:#1f0f02; --accent-ink:#ffbd85; --glow:rgba(255,132,36,.40);
+  --pill:#2f1c0b; --pill-ink:#ffcfa3; --pill-edge:#5f3d1c;
+  --btn-hi:#ffb066; --btn-lo:#fb8522; --btn-rim:#ffc78f; --btn-edge:#784c22;
+  --sky-a:#38200b; --sky-b:#2a1607; --sky-top:#0e0905; --sky-end:#050302;
+}
+
+/* diamonds: the grid turned 45 degrees, same line colour, same fade */
+html[data-design="diamonds"] body::before{
+  background-image:
+    repeating-linear-gradient(45deg,rgba(var(--rgb),.12) 0 1px,transparent 1px 33.941px),
+    repeating-linear-gradient(-45deg,rgba(var(--rgb),.12) 0 1px,transparent 1px 33.941px);
+  background-size:auto;background-position:0 0;
+}
+html[data-design="diamonds"] .soon-cover{
+  background:repeating-linear-gradient(45deg,rgba(var(--rgb),.12) 0 1px,transparent 1px 13px),repeating-linear-gradient(-45deg,rgba(var(--rgb),.12) 0 1px,transparent 1px 13px),var(--deep);
+}
+
+/* star fall: theme.js draws the sky on a canvas behind the page. No blur over it: re-blurring every frame is slow. */
+html[data-design="stars"] body::before{display:none}
+.sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+html[data-design="stars"] :is(.game,.soon,.card,.head-pill,.store-btn){-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-design="stars"] .soon-cover{background:var(--deep)}
+
+/* the picker: only there when theme.js runs */
+.look{display:none;flex-wrap:wrap;gap:12px 28px;margin:22px 0 0}
+html[data-theme] .look{display:flex}
+.look-set{display:flex;align-items:center;gap:10px;min-width:0;margin:0;padding:0;border:0}
+.look-name{flex:none;width:52px;font-size:14px;font-weight:500;color:var(--muted)}
+.look-btns{display:flex;gap:6px}
+.look-btns button{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border-radius:12px;cursor:pointer;
+  font-size:15px;font-weight:500;white-space:nowrap;color:var(--muted);background:var(--glass);border:1px solid var(--edge);
+  -webkit-tap-highlight-color:transparent;transition:color .15s,border-color .15s,background-color .15s;
+}
+.look-btns button[aria-pressed="true"]{color:var(--ink);background:var(--pill);border-color:rgb(var(--rgb));box-shadow:0 0 0 1px rgb(var(--rgb))}
+@media (hover:hover){ .look-btns button:hover{color:var(--ink);border-color:rgb(var(--rgb))} }
+.look-btns i{flex:none;width:14px;height:14px;border-radius:50%}
+.look-btns svg{flex:none;width:16px;height:16px}
+@media (max-width:480px){
+  .look{gap:10px} .look-set{width:100%} .look-btns{flex:1}
+  .look-btns button{flex:1 1 auto;padding:0 8px;gap:6px;font-size:14px}
+}
+@media (max-width:350px){ .look-name{width:46px;font-size:13px} .look-set{gap:6px} .look-btns{gap:4px} .look-btns button{padding:0 5px;font-size:13px;gap:4px} }
+@media (prefers-reduced-motion:reduce){ .look-btns button{transition:none} }
