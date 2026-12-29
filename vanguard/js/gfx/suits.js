@@ -16,6 +16,6 @@ export class Wardrobe {
       const [map, orm, normal] = await Promise.all([get(d.color, std.map), get(d.orm, std.orm), d.normal === this.list.standard.normal ? std.normal : get(d.normal, std.normal)]); this.sets.set(name, s = { map, normal, orm });
     }
     if (this.want !== name) return false;                  // he picked another one meanwhile
-    for (const m of this.mats) { m.map = s.map; m.normalMap = s.normal; m.roughnessMap = m.metalnessMap = s.orm; if (m.aoMap) m.aoMap = s.orm; } this.now = name; return true;
+    for (const m of this.mats) { m.map = s.map; m.normalMap = s.normal; m.roughnessMap = m.metalnessMap = s.orm; if (m.aoMap) m.aoMap = s.orm; } this.now = name; this.app.cape?.set(this.list[name].cape || ''); return true;
   }
 }

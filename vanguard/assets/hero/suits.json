@@ -6,6 +6,14 @@
   "orm": "vanguard_orm.webp",
   "normal": "vanguard_normal.webp"
  },
+ "sovereign": {
+  "label": "Sovereign",
+  "description": "The default suit. Forest green and bronze, a cape over one shoulder.",
+  "color": "suit_sovereign_color.webp",
+  "orm": "suit_sovereign_orm.webp",
+  "normal": "vanguard_normal.webp",
+  "cape": "shoulder"
+ },
  "parade": {
   "label": "Parade",
   "description": "White and gold, for the days with a brass band.",

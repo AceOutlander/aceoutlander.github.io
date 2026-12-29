@@ -25,7 +25,7 @@ const STATS = [['saved', 'People saved'], ['crimes', 'Criminals stopped'], ['arr
 
 export class Progress {
   constructor(app) {
-    this.app = app; this.on = !params.nolock || params.save; this.xp = 0; this.spent = 0; this.lv = {}; this.stats = {}; this.pages = []; this.suit = 'standard'; this.time = 0; this.t = 0; this.lastPos = null;
+    this.app = app; this.on = !params.nolock || params.save; this.xp = 0; this.spent = 0; this.lv = {}; this.stats = {}; this.pages = []; this.suit = 'sovereign'; this.time = 0; this.t = 0; this.lastPos = null;
     for (const k in POWERS) this.lv[k] = 0; for (const [k] of STATS) this.stats[k] = 0;
     this.k = {}; this._apply(); this.found = this.on && this._load(); this.rank0 = this.rank;
     app.log.on(e => this._event(e)); app.news.on(i => this._page(i));
@@ -42,14 +42,14 @@ export class Progress {
     if (d.r !== 2) { this.before = { love: rep.love, fear: rep.fear, followers: rep.followers }; rep.history = []; rep.reset('repaired: punches had counted hits that never happened'); this.repaired = true; } else this.before = d.before || null;
     // Saves from the time when scaring a criminal frightened the whole street: that fear comes off again, once, and goes where it belonged.
     if (d.r === 2 && d.f !== 1) { let cut = 0; for (const h of rep.history) if (/scared off|frightened people/.test(h.why) && h.fear > 0) { cut += h.fear; h.fear = 0; } cut = Math.min(cut, rep.fear); if (cut > 0.05) { rep.fear -= cut; rep.crim = Math.min(100, rep.crim + cut); rep.history.unshift({ at: '', t: -1e9, love: 0, fear: -cut, why: 'repaired: scaring criminals never frightened the public', who: '', n: 1 }); } }
-    this.app.saga.load(d.saga, n(d.stats?.rival, 0, 1e9, 0)); this.app.family.load(d.fam); this.app.conductor.load(d.cond); this.app.rewards?.load(d.rw); this.xp = n(d.xp, 0, 1e7, 0); this.time = n(d.time, 0, 1e9, 0); this.suit = typeof d.suit === 'string' ? d.suit : 'standard';
+    this.app.saga.load(d.saga, n(d.stats?.rival, 0, 1e9, 0)); this.app.family.load(d.fam); this.app.conductor.load(d.cond); this.app.rewards?.load(d.rw); this.xp = n(d.xp, 0, 1e7, 0); this.time = n(d.time, 0, 1e9, 0); this.suit = typeof d.suit === 'string' ? d.suit : 'sovereign'; if (d.sv !== 2 && this.suit === 'standard') this.suit = 'sovereign';          /* saves from before the new suits: the old default becomes the new one */
     for (const k in POWERS) this.lv[k] = Math.round(n(d.lv?.[k], 0, 3, 0)); for (const [k] of STATS) this.stats[k] = n(d.stats?.[k], 0, 1e9, 0);
     this.spent = 0; for (const k in POWERS) for (let i = 0; i < this.lv[k]; i++) this.spent += COST[i]; if (this.spent > this.rank) { for (const k in POWERS) this.lv[k] = 0; this.spent = 0; }
     this.pages = (Array.isArray(d.pages) ? d.pages : []).filter(p => p && typeof p.headline === 'string').slice(-8).map(p => ({ headline: p.headline.slice(0, 200), outlet: String(p.outlet || '').slice(0, 40), date: String(p.date || '').slice(0, 30), img: typeof p.img === 'string' && p.img.startsWith('data:image/jpeg') ? p.img : null }));
     this._apply(); return true;
   }
   save() {
-    if (!this.on || this.gone) return; const r = this.app.rep, d = { v: 1, r: 2, f: 1, crim: +r.crim.toFixed(1), before: this.before || undefined, owed: +r.owed.toFixed(2), blood: +r.blood.toFixed(2), hist: r.history.slice(0, 40).map(h => ({ at: h.at, love: +h.love.toFixed(2), fear: +h.fear.toFixed(2), why: h.why, who: h.who, n: h.n })), love: +r.love.toFixed(2), fear: +r.fear.toFixed(2), followers: r.followers, xp: this.xp, time: Math.round(this.time), suit: this.suit, lv: this.lv, stats: this.stats, pages: this.pages, saga: this.app.saga.data(), fam: this.app.family.data(), cond: this.app.conductor.data(), rw: this.app.rewards?.data() };
+    if (!this.on || this.gone) return; const r = this.app.rep, d = { v: 1, r: 2, f: 1, crim: +r.crim.toFixed(1), before: this.before || undefined, owed: +r.owed.toFixed(2), blood: +r.blood.toFixed(2), hist: r.history.slice(0, 40).map(h => ({ at: h.at, love: +h.love.toFixed(2), fear: +h.fear.toFixed(2), why: h.why, who: h.who, n: h.n })), love: +r.love.toFixed(2), fear: +r.fear.toFixed(2), followers: r.followers, xp: this.xp, time: Math.round(this.time), suit: this.suit, sv: 2, lv: this.lv, stats: this.stats, pages: this.pages, saga: this.app.saga.data(), fam: this.app.family.data(), cond: this.app.conductor.data(), rw: this.app.rewards?.data() };
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { try { d.pages = d.pages.map(p => ({ ...p, img: null })); localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* no storage: play on */ } }
   }
   wipe() { this.gone = true; try { localStorage.removeItem(KEY); } catch { /* ignore */ } }

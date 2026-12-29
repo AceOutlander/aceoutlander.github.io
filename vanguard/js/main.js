@@ -35,6 +35,7 @@ import { Bigs } from './sim/bigs.js';
 import { Family } from './sim/family.js';
 import { Conductor } from './sim/conductor.js';
 import { Rewards } from './sim/rewards.js';
+import { Cape } from './gfx/cape.js';
 import { SunThrow } from './sim/sunthrow.js';
 import { Snipers } from './sim/snipers.js';
 import { Railway } from './world/railway.js';
@@ -185,7 +186,7 @@ class App {
     this.missions = new Missions(this); this.airliners = new Airliners(this);
     this.phone = new Phone(this);
     this.beat = new Beat(this); this.handhelds = new Handhelds(this); this.plumes = new Plumes(this, this.outland.places.smoke); this.snaps = new Snapshots(this); this.appearances = new Appearances(this);
-    this.saga = new Saga(this); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.rewards = new Rewards(this); this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
+    this.saga = new Saga(this); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.rewards = new Rewards(this); this.cape = new Cape(this); this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
     this.photo = new PhotoMode(this); this.menu = new Menu(this, el('overlay')); this.home = new Home(this).build();
     this.intro = new Intro(this); if (params.intro || (!params.auto && !params.nolock && !params.debug && !params.spot)) this.intro.place(); if (params.intro) this.intro.begin();
     if (!params.auto && !params.nolock && !params.debug) this.menu.title();
@@ -308,7 +309,7 @@ class App {
     this.rival.interpolate(this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60)); this.rival.frame(fdt); this.crowd.update(fdt);
     this.powers.frame();
     this.traffic.frame(fdt, this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60));
-    this.crimes.frame(); this.family.frame(); this.conductor.frame(fdt); this.rewards.frame(); this.sun.frame(fdt); this.snipers.frame(); this.forces.frame(); this.custody.frame();
+    this.crimes.frame(); this.family.frame(); this.conductor.frame(fdt); this.rewards.frame(); this.cape.frame(fdt); this.sun.frame(fdt); this.snipers.frame(); this.forces.frame(); this.custody.frame();
     this.decals.clock.value = this.time;
     this.fx.update(fdt);
     this.phone.frame(dtMs / 1000);
