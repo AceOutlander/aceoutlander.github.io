@@ -3,7 +3,7 @@
 // this file fills them with frames, glass, doors, signs, awnings and lights, and builds the rooms.
 import * as THREE from 'three/webgpu';
 import { SHOPS, LOBBIES, fasciaUV, decalUV, bladeCell, DECAL, lin } from '../gfx/shopsigns.js';
-import { lookOf, lamps, cellOf } from './rooms.js';
+import { lookOf, lamps, cellOf, layoutsOf, stylesOf, FINISH } from './rooms.js';
 
 export const FY = 0.15, GLASS = 0.16;             // sidewalk level; how far the glass sits behind the wall
 const PI = Math.PI;
@@ -47,12 +47,39 @@ export function planShops(city, rng) {
     for (const f of [0, 2]) if (street[f]) {
       const len = frames[f].len, lo = f === 0 ? 3 : 1, hi = f === 0 ? 1 : 3, a = b.strip[lo] ? Dx + 0.5 : 0.7, z = b.strip[hi] ? len - Dx - 0.5 : len - 0.7;
       // round the corner from an avenue shop: its side windows
-      const side = (o, x0, x1) => { const c = b.units.filter(u => u.f === o && u.open && u.shop !== undefined), near = (o === 1) === (f === 0) ? c.reduce((m, u) => (!m || (u.f === 1 ? u.u0 < m.u0 : u.u0 < m.u0) ? u : m), null) : c.reduce((m, u) => (!m || u.u1 > m.u1 ? u : m), null); if (near && x1 - x0 > 3) mk(f, x0, x1, near.kind, { shop: near.shop, open: false, side: true, name: near.name, front: near.front }); };
+      const side = (o, x0, x1) => { const c = b.units.filter(u => u.f === o && u.open && u.shop !== undefined), near = (o === 1) === (f === 0) ? c.reduce((m, u) => (!m || (u.f === 1 ? u.u0 < m.u0 : u.u0 < m.u0) ? u : m), null) : c.reduce((m, u) => (!m || u.u1 > m.u1 ? u : m), null); if (near && x1 - x0 > 3) mk(f, x0, x1, near.kind, { shop: near.shop, open: false, side: true, name: near.name, front: near.front, of: near }); };
       if (b.strip[lo]) side(lo, 0.7, Dx - 0.1); if (b.strip[hi]) side(hi, len - Dx + 0.1, len - 0.7);
       fill(f, a, z);
     }
   }
-  frontUnits(units, city); return units;
+  frontUnits(units, city); if (MIXED) mixShops(units); return units;
+}
+// ?noshopmix: the shops as the street plan first hands them out: no barber, gym, arcade ... mixed in, every shop of a kind furnished and coloured alike. For comparing.
+const MIXED = !(typeof location !== 'undefined' && /[?&]noshopmix\b/.test(location.search));
+// Afterwards, so that nothing the plan above decided moves: some shops become a gym, an arcade, a pharmacy or a record store, a few more a barber,
+// a bookshop or a bakery (how many depends on the district), and some lobbies of tall houses a hotel. Then every shop gets its own layout
+// and style (var), so that no two of a kind in one block are alike. Its own dice: the city's are not rolled here.
+const MIX = { gym: 0.034, arcade: 0.03, pharmacy: 0.045, records: 0.034, barber: 0.016, books: 0.016, bakery: 0.024 };
+const LOCAL = { lantern: { arcade: 0.1, records: 0.085 }, north: { books: 0.07, bakery: 0.075 }, downtown: { pharmacy: 0.085, gym: 0.045 }, ostler: { records: 0.05, barber: 0.04 }, east: { gym: 0.05, pharmacy: 0.055 }, suburb: { pharmacy: 0.06, bakery: 0.05 }, docks: { gym: 0.05 }, park: { books: 0.04, bakery: 0.05 } };
+function mixShops(units) {
+  let k = 90210 + units.length * 7; const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647, names = {}, used = {};
+  SHOPS.forEach((s, i) => (names[s.kind] = names[s.kind] || []).push(i));
+  const turn = (u, kind) => { const L = names[kind], i = L[(used[kind] = (used[kind] ?? Math.floor(rnd() * 5)) + 1) % L.length], s = SHOPS[i]; Object.assign(u, { kind, shop: i, s, name: s.name, front: s.front, mixed: true }); };
+  const can = u => u.open && !u.side && !u.fam && !u.shut && u.s && !/^(bank|lobby|hotel)/.test(u.kind) && !u.mixed, suits = (u, kind) => u.kind !== kind && (kind !== 'gym' || u.W > 6.2) && !u.b.units.some(o => o.kind === kind);
+  for (const u of units) { if (!can(u)) continue; const P = { ...MIX, ...(LOCAL[u.blk.district] || {}) }; let r = rnd(); for (const kind in P) { if (r < P[kind]) { if (suits(u, kind)) turn(u, kind); break; } r -= P[kind]; } }
+  /* all of them near the start, where the game begins */
+  const first = units.slice(0, Math.min(units.length, 90)); for (const kind of ['pharmacy', 'arcade', 'gym', 'records', 'barber', 'books', 'bakery']) { if (first.some(u => u.kind === kind && u.open && !u.side)) continue; const L = first.filter(u => can(u) && suits(u, kind) && /^(market|cafe|clothes|tech|diner|shoes|laundry)/.test(u.kind) && u.gap < 12); if (L.length) turn(L[Math.floor(rnd() * Math.min(L.length, 24))], kind); }
+  /* hotels: the lobby of a tall house, most of them downtown */
+  let hotels = 0; for (const u of units) { if (!/^lobby/.test(u.kind || '') || !u.open || u.W < 7 || (u.b.floors || 0) < 6) continue; if (hotels === 0 || rnd() < (u.blk.district === 'downtown' ? 0.6 : 0.3)) { turn(u, 'hotel'); hotels++; } }
+  for (const u of units) if (u.side && u.of && u.of.mixed) Object.assign(u, { kind: u.of.kind, shop: u.of.shop, s: u.of.s, name: u.of.name, front: u.of.front });
+  /* a layout and a style for every shop: none twice for one trade in one block while there are any left */
+  const seen = new Map(); for (const u of units) {
+    if (!u.open || u.side || u.fam || !u.kind) continue; const base = u.kind.replace(/_b$/, ''), nl = layoutsOf(u.kind), ns = stylesOf(u.kind), n = nl * ns, o = Math.floor(rnd() * n); let S = seen.get(u.blk); if (!S) seen.set(u.blk, S = new Map());
+    /* the style and the layout the block has seen least of for this trade; among those, a pair it has not seen at all */
+    let pick = o, key = '', best = 1e9; for (let i = 0; i < n; i++) { const c = (o + i) % n, th = c % ns, tk = base + ':s' + (th === 0 && base !== u.kind ? 'b' : th), lk = base + ':l' + Math.floor(c / ns), k2 = tk + lk, score = (S.get(tk) || 0) * 3 + (S.get(lk) || 0) + (S.get(k2) || 0) * 100; if (score < best) { best = score; pick = c; key = k2; u._k = [tk, lk, k2]; } }
+    u.same = !!S.get(key); for (const q of u._k) S.set(q, (S.get(q) || 0) + 1); delete u._k; u.var = { lay: Math.floor(pick / ns), th: pick % ns, mir: rnd() < 0.5 ? 1 : 0, fin: Math.floor(rnd() * FINISH.length), ext: 1 + Math.floor(rnd() * 3), cs: rnd() };
+  }
+  for (const u of units) if (u.side && u.of && u.of.var) u.var = u.of.var;
 }
 // The businesses the Marchetti family hides behind: real shops, a few streets from the start, with their own name over the door.
 // at: where in the city it belongs. room: what it looks like inside.
@@ -135,7 +162,7 @@ export function buildFront(U, G, A, C) {
   const setFrame = () => frame ? metal(frame) : mat(paint, 0.38, 0, KIND.WOOD), lobby = st === 'lobby', signH = lobby ? 0.42 : st === 'modern' ? 0.62 : 0.74, corn = st === 'classic' ? 0.16 : st === 'stone' ? 0.2 : 0.05, y1 = h - signH - corn, g0 = -GLASS, z0 = g0 - 0.05, z1 = g0 + 0.05;
 
   // ---- board and cornice ----
-  mat(board, st === 'modern' || st === 'lobby' ? 0.35 : 0.5, st === 'stone' ? 0.3 : 0); G.box(0, W, y1, h - corn, -0.26, 0.07, 'fb'); if (!U.side && !U.shut) { G.set({ sc: [...lookOf((U.room || U.kind)).wall.map(v => v * 0.3), 0.9] }); G.quad([W, y1, -0.26], [0, y1, -0.26], [0, h, -0.26], [W, h, -0.26]); mat(board, 0.4); }
+  mat(board, st === 'modern' || st === 'lobby' ? 0.35 : 0.5, st === 'stone' ? 0.3 : 0); G.box(0, W, y1, h - corn, -0.26, 0.07, 'fb'); if (!U.side && !U.shut) { G.set({ sc: [...lookOf((U.room || U.kind), U.var ? U.var.th : 0).wall.map(v => v * 0.3), 0.9] }); G.quad([W, y1, -0.26], [0, y1, -0.26], [0, h, -0.26], [W, h, -0.26]); mat(board, 0.4); }
   { const cw = Math.min(W - 0.3, signH * 8), k = cw / (signH * 8), r = fasciaUV(U.shop ?? 0), x0 = (W - cw) / 2, x1 = x0 + cw, uv = [[r[0], r[3]], [r[2], r[3]], [r[2], r[1]], [r[0], r[1]]], pad = signH * (1 - k) / 2, ya = y1 + pad, yb = h - corn - pad, f = 0.07;
     G.quad([0, y1, f], [x0, y1, f], [x0, h - corn, f], [0, h - corn, f]); G.quad([x1, y1, f], [W, y1, f], [W, h - corn, f], [x1, h - corn, f]); if (pad > 0.001) { G.quad([x0, y1, f], [x1, y1, f], [x1, ya, f], [x0, ya, f]); G.quad([x0, yb, f], [x1, yb, f], [x1, h - corn, f], [x0, h - corn, f]); }
     mat([1, 1, 1], st === 'classic' ? 0.42 : 0.4, 0, KIND.SIGN); G.quad([x0, ya, f], [x1, ya, f], [x1, yb, f], [x0, yb, f], uv); }
@@ -159,9 +186,10 @@ export function buildFront(U, G, A, C) {
   const fancy = lobby || st === 'stone', dw = fancy || (U.room || U.kind) === 'market' || (U.room || U.kind) === 'market_b' ? 1.9 : 1.02, bulk = { modern: 0.1, classic: 0.56, bright: 0.46, stone: 0.5, diner: 0.66, lobby: 0.1 }[st], dh = Math.min(2.38, y1 - Y - 0.3), place = rnd(), xa = e0, xb = W - e0;
   let dx = U.side ? -1 : lobby ? W / 2 - dw / 2 : place < 0.4 ? xb - dw - 0.05 : place < 0.65 ? xa + 0.05 : W / 2 - dw / 2; if (W < 5.5 && !U.side) dx = place < 0.6 ? xb - dw - 0.05 : xa + 0.05;
   const spans = U.side ? [[xa, xb]] : [[xa, dx - 0.05], [dx + dw + 0.05, xb]], maxP = st === 'classic' ? 1.55 : st === 'lobby' ? 1.75 : 2.3, F = 0.052;
-  U.door = U.side ? null : { x0: dx, x1: dx + dw, y1: Y + dh, leaves: dw > 1.5 ? 2 : 1 }; U.y1 = y1; U.bulk = bulk;
+  U.door = U.side ? null : { x0: dx, x1: dx + dw, y1: Y + dh, leaves: dw > 1.5 ? 2 : 1 }; U.y1 = y1; U.bulk = bulk; { const c = U.door ? (U.door.x0 + U.door.x1) / 2 - W / 2 : 0; U.mir = U.var ? (c < -0.5 ? 1 : c > 0.5 ? 0 : U.var.mir) : 0; }
+  const PW = (U.mir ? 4096 : 0) + washOf(U);          /* for the picture of the room seen from afar: mirrored like the room, washed with its colours */
   const room = { rq: [cellOf((U.room || U.kind)), id, U.D, U.seed], rn: [nearOf(U)[0], nearOf(U)[1], W, h - 0.05] }, pane = (x0, x1, ya, yb, k) => {
-    const p = { x0, x1, y0: ya, y1: yb, k }; U.panes.push(p); const v = (x, y) => ({ rp: [x - W / 2, y - Y, k, 0] }); A.set(room); A.quad([x0, ya, g0], [x1, ya, g0], [x1, yb, g0], [x0, yb, g0], [[x0, ya], [x1, ya], [x1, yb], [x0, yb]], [v(x0, ya), v(x1, ya), v(x1, yb), v(x0, yb)]);
+    const p = { x0, x1, y0: ya, y1: yb, k }; U.panes.push(p); const v = (x, y) => ({ rp: [x - W / 2, y - Y, k, PW] }); A.set(room); A.quad([x0, ya, g0], [x1, ya, g0], [x1, yb, g0], [x0, yb, g0], [[x0, ya], [x1, ya], [x1, yb], [x0, yb]], [v(x0, ya), v(x1, ya), v(x1, yb), v(x0, yb)]);
     if (!U.side) { C.set({ rq: [k, id, x1 - x0, yb - ya] }); C.quad([x0, ya, g0], [x1, ya, g0], [x1, yb, g0], [x0, yb, g0], [[0, 0], [x1 - x0, 0], [x1 - x0, yb - ya], [0, yb - ya]]); } return p;
   };
   let k = 0; const tr = y1 - Y - dh > 0.42 && st !== 'diner';                                              // a row of small panes above door height
@@ -186,7 +214,7 @@ export function buildFront(U, G, A, C) {
       G.box(x0 + 0.006, x0 + S, Y + 0.02, yt - 0.006, z - q, z + q); G.box(x1 - S, x1 - 0.006, Y + 0.02, yt - 0.006, z - q, z + q); G.box(x0 + S, x1 - S, yt - S - 0.02, yt - 0.006, z - q, z + q, 'lr'); G.box(x0 + S, x1 - S, Y + 0.02, Y + kick, z - q, z + q, 'lr');
       metal(st === 'classic' || st === 'stone' ? 'bronze' : 'alu'); const bx = dir > 0 ? x1 - S * 0.5 : x0 + S * 0.5; for (const o of [-1, 1]) { const zz = z + o * 0.075; G.tube([[bx, Y + 0.85, z], [bx, Y + 0.85, zz], [bx, Y + 1.45, zz], [bx, Y + 1.45, z]], 0.013, 6); }
       if (st !== 'classic') G.box(x0 + 0.02, x1 - 0.02, Y + 0.04, Y + kick - 0.02, z + q, z + q + 0.003, 'b');
-      const g = [x0 + S, x1 - S, Y + kick, yt - S - 0.02], v = (x, y) => ({ rp: [x - W / 2, y - Y, 15, 0] }); C.set({ rq: [15, id, g[1] - g[0], g[3] - g[2]] }); C.quad([g[0], g[2], z], [g[1], g[2], z], [g[1], g[3], z], [g[0], g[3], z], [[0, 0], [g[1] - g[0], 0], [g[1] - g[0], g[3] - g[2]], [0, g[3] - g[2]]]);
+      const g = [x0 + S, x1 - S, Y + kick, yt - S - 0.02], v = (x, y) => ({ rp: [x - W / 2, y - Y, 15, PW] }); C.set({ rq: [15, id, g[1] - g[0], g[3] - g[2]] }); C.quad([g[0], g[2], z], [g[1], g[2], z], [g[1], g[3], z], [g[0], g[3], z], [[0, 0], [g[1] - g[0], 0], [g[1] - g[0], g[3] - g[2]], [0, g[3] - g[2]]]);
       A.set(room); A.quad([g[0], g[2], z], [g[1], g[2], z], [g[1], g[3], z], [g[0], g[3], z], [[g[0], g[2]], [g[1], g[2]], [g[1], g[3]], [g[0], g[3]]], [v(g[0], g[2]), v(g[1], g[2]), v(g[1], g[3]), v(g[0], g[3])]);
       if (s) { decal(DECAL.PULL, bx + (dir > 0 ? -0.2 : 0.04), Y + 1.5, 0.13, z + 0.006, true); if (dir > 0) decal(DECAL.HOURS, x0 + S + 0.06, Y + 1.32, 0.24, z + 0.006, true); }
       G.set({ dh: [0, 0, 0, 0] }); C.set({ dh: [0, 0, 0, 0] });
@@ -200,7 +228,8 @@ export function buildFront(U, G, A, C) {
     const big = U.panes.filter(p => p.y0 < 1 && p.x1 - p.x0 > 0.9); if (big.length) {
       const pick = () => big[Math.floor(rnd() * big.length)], p = pick(); if (!/bank|clothes|tech/.test((U.room || U.kind))) decal(rnd() < 0.5 ? DECAL.OPEN : DECAL.OPEN2, p.x0 + 0.12, p.y1 - 0.62, 0.5, g0 - 0.03, false, 1);
       if (/clothes|shoes/.test((U.room || U.kind)) && rnd() < 0.7) decal([DECAL.SALE, DECAL.SALE2, DECAL.NEW][Math.floor(rnd() * 3)], pick().x0 + 0.15, Y + 1.25, 0.62, g0 - 0.02); if (/market/.test((U.room || U.kind))) { decal(DECAL.SALE2, pick().x0 + 0.1, Y + 1.0, 0.5, g0 - 0.02); decal(DECAL.ATM, pick().x1 - 0.5, Y + 1.7, 0.34, g0 - 0.02); }
-      if (rnd() < 0.4) decal(rnd() < 0.5 ? DECAL.POSTER_A : DECAL.POSTER_B, pick().x1 - 0.42, Y + 0.95, 0.34, g0 - 0.02); if (/cafe|bakery|books/.test((U.room || U.kind))) decal(DECAL.WIFI, pick().x1 - 0.4, Y + 1.6, 0.26, g0 - 0.02); decal(DECAL.CARDS, big[0].x0 + 0.05, Y + 1.05, 0.16, g0 - 0.02);
+      if (rnd() < 0.4) decal(rnd() < 0.5 ? DECAL.POSTER_A : DECAL.POSTER_B, pick().x1 - 0.42, Y + 0.95, 0.34, g0 - 0.02); if (/cafe|bakery|books/.test((U.room || U.kind))) decal(DECAL.WIFI, pick().x1 - 0.4, Y + 1.6, 0.26, g0 - 0.02);
+      { const K = U.kind, q = pick(); if (K === 'pharmacy') decal(DECAL.CROSS, q.x1 - 0.6, q.y1 - 0.62, 0.46, g0 - 0.03, false, 1); else if (K === 'arcade') decal(DECAL.PLAY, q.x1 - 0.66, q.y1 - 0.66, 0.5, g0 - 0.03, false, 1); else if (K === 'hotel') decal(DECAL.ROOMS, q.x1 - 0.66, q.y1 - 0.66, 0.5, g0 - 0.03, false, 1); else if (K === 'gym') decal(DECAL.GYM, q.x0 + 0.14, Y + 1.15, 0.6, g0 - 0.02); else if (K === 'records') decal(DECAL.VINYL, q.x0 + 0.14, Y + 1.15, 0.56, g0 - 0.02); else if (K === 'barber') decal(DECAL.STRIPES, q.x0 + 0.1, Y + 0.95, 0.3, g0 - 0.02); else if (K === 'bakery') decal(DECAL.BREAD, q.x0 + 0.14, Y + 1.1, 0.5, g0 - 0.02); else if (K === 'books' && rnd() < 0.6) decal(DECAL.READS, q.x0 + 0.14, Y + 1.15, 0.44, g0 - 0.02); } decal(DECAL.CARDS, big[0].x0 + 0.05, Y + 1.05, 0.16, g0 - 0.02);
     }
     // awning: frame, cloth with a hanging edge
     if (s.awn && !U.side) {
@@ -225,20 +254,22 @@ export function buildFront(U, G, A, C) {
 }
 const this_ = (U, x, o) => [U.ox + U.tx * x + U.nx * o, U.oz + U.tz * x + U.nz * o];
 const nearOf = U => [U.b.nH[U.f], U.b.nD[U.f]];
+// how far this shop's colours are from the ones in the picture of its kind: three numbers of four bits (8 times the ratio, less one)
+const washOf = U => { const k = U.room || U.kind; if (!k || !U.var || !U.var.th) return 1911; const A = lookOf(k, 0), B = lookOf(k, U.var.th); let w = 0; for (let i = 0; i < 3; i++) { const a = A.wall[i] * 0.4 + A.back[i] * 0.35 + A.fc[i] * 0.25, b = B.wall[i] * 0.4 + B.back[i] * 0.35 + B.fc[i] * 0.25; w = w * 16 + Math.max(2, Math.min(15, Math.round(Math.sqrt((b + 0.02) / (a + 0.02)) * 8 - 1))); } return w; };
 
 // The room itself: floor, walls, ceiling, lights.
 export function buildRoom(U, R) {
-  const { W, D, h } = U, L = lookOf((U.room || U.kind)), H = h - 0.05, Y = FY + 0.012, zf = -GLASS, zb = -GLASS - D, id = U.id, set = (c, rough, kind, m = 0) => R.set({ sc: [...c, rough], sk: [kind, m, L.k, id], rs: [W, D, H, L.ceil === 'panel' ? 1 : L.ceil === 'coffer' ? 2 : L.ceil === 'spots' ? 3 : 4], rl: [...L.lamp, U.f] });
-  R.frame(U); const rp = p => ({ rp: [p[0], p[1] - Y, zf - p[2]] }), q = (a, b, c, d, uv) => R.quad(a, b, c, d, uv, [a, b, c, d].map(rp)), fk = { tile: 1, wood: 2, check: 3, carpet: 4, stone: 5, concrete: 6 }[L.floor];
-  set(L.fc, L.floor === 'stone' ? 0.12 : L.floor === 'tile' || L.floor === 'check' ? 0.2 : L.floor === 'wood' ? 0.36 : 0.85, fk); q([0, Y, zf], [W, Y, zf], [W, Y, zb], [0, Y, zb], [[0, 0], [W, 0], [W, D], [0, D]]);
-  set(L.wall, 0.8, 0); q([0, Y, zb], [0, Y, zf], [0, H, zf], [0, H, zb]); q([W, Y, zf], [W, Y, zb], [W, H, zb], [W, H, zf]); set(L.back, 0.75, /cafe|diner|bakery/.test((U.room || U.kind)) ? 7 : /bank|lobby|books/.test((U.room || U.kind)) ? 8 : 0); q([0, Y, zb], [W, Y, zb], [W, H, zb], [0, H, zb]);
+  const { W, D, h } = U, th = U.var ? U.var.th : 0, L = lookOf((U.room || U.kind), th), H = h - 0.05, Y = FY + 0.012, zf = -GLASS, zb = -GLASS - D, id = U.id, set = (c, rough, kind, m = 0) => R.set({ sc: [...c, rough], sk: [kind, m, L.k, id], rs: [W, D, H, L.ceil === 'panel' || L.ceil === 'strip' ? 1 : L.ceil === 'coffer' ? 2 : L.ceil === 'spots' ? 3 : 4], rl: [...L.lamp, U.f] });
+  R.frame(U); const rp = p => ({ rp: [p[0], p[1] - Y, zf - p[2]] }), q = (a, b, c, d, uv) => R.quad(a, b, c, d, uv, [a, b, c, d].map(rp)), fk = { tile: 1, wood: 2, check: 3, carpet: 4, stone: 5, concrete: 6, confetti: 15, herring: 16, rubber: 17, terrazzo: 18 }[L.floor];
+  set(L.fc, L.floor === 'stone' ? 0.12 : L.floor === 'tile' || L.floor === 'check' || L.floor === 'terrazzo' ? 0.2 : L.floor === 'wood' || L.floor === 'herring' ? 0.36 : L.floor === 'rubber' ? 0.6 : 0.85, fk); q([0, Y, zf], [W, Y, zf], [W, Y, zb], [0, Y, zb], [[0, 0], [W, 0], [W, D], [0, D]]);
+  set(L.wall, 0.8, L.wk || 0); q([0, Y, zb], [0, Y, zf], [0, H, zf], [0, H, zb]); q([W, Y, zf], [W, Y, zb], [W, H, zb], [W, H, zf]); set(L.back, 0.75, L.bk || 0); q([0, Y, zb], [W, Y, zb], [W, H, zb], [0, H, zb]);
   set(L.ceil === 'dark' ? [0.03, 0.03, 0.032] : [0.7, 0.7, 0.68], 0.9, L.ceil === 'panel' ? 9 : 10); q([0, H, zb], [W, H, zb], [W, H, zf], [0, H, zf], [[0, D], [W, D], [W, 0], [0, 0]]);
   // skirting, back door
   set([0.1, 0.1, 0.1], 0.5, 10); const b = (x0, x1, y0, y1, z0, z1, skip) => { const own = R.quad; R.quad = (a, c, d, e, uv) => own.call(R, a, c, d, e, uv, [a, c, d, e].map(rp)); R.box(x0, x1, y0, y1, z0, z1, skip); R.quad = own; };
   b(0, W, Y, Y + 0.11, zb, zb + 0.018, 'bulr'); b(0, 0.018, Y, Y + 0.11, zb, zf, 'bulf'); b(W - 0.018, W, Y, Y + 0.11, zb, zf, 'burf');
   if (L.ceil === 'dark') { set([0.4, 0.41, 0.42], 0.35, 10, 0.8); const own = R.vert; R.vert = (p, n, uv) => own.call(R, p, n, uv, { rp: [W * 0.3, H - 0.5, D / 2] }); R.tube([[W * 0.3, H - 0.34, zf - 0.1], [W * 0.3, H - 0.34, zb]], 0.19, 12); R.vert = own; }
-  for (const l of lamps((U.room || U.kind), W, D, H)) {
-    const z = zf + l.z; if (l.hang) { set([0.03, 0.03, 0.03], 0.4, 10, 0.5); const own = R.vert; R.vert = (p, n, uv) => own.call(R, p, n, uv, { rp: [l.x, l.y, -l.z] }); R.tube([[l.x, H, z], [l.x, l.y + 0.16, z]], 0.006, 4); R.tube([[l.x, l.y + 0.17, z], [l.x, l.y + 0.12, z], [l.x, l.y, z]], [0.03, 0.06, 0.19], 14); R.tube([[l.x, l.y, z], [l.x, l.y + 0.11, z]], [0.185, 0.05], 14); R.vert = own; }
+  for (const l of lamps((U.room || U.kind), W, D, H, th)) {
+    const z = zf + l.z; if (l.hang) { set(L.ceil === 'globe' ? [0.62, 0.58, 0.5] : [0.03, 0.03, 0.03], 0.4, 10, 0.5); const own = R.vert; R.vert = (p, n, uv) => own.call(R, p, n, uv, { rp: [l.x, l.y, -l.z] }); R.tube([[l.x, H, z], [l.x, l.y + 0.16, z]], 0.006, 4); R.tube([[l.x, l.y + 0.17, z], [l.x, l.y + 0.12, z], [l.x, l.y, z]], [0.03, 0.06, 0.19], 14); R.tube([[l.x, l.y, z], [l.x, l.y + 0.11, z]], [0.185, 0.05], 14); R.vert = own; }
     set(L.lamp, 0.5, 11); const y = l.hang ? l.y + 0.02 : H - 0.004, a = l.w / 2, c = l.d / 2; q([l.x - a, y, z - c], [l.x + a, y, z - c], [l.x + a, y, z + c], [l.x - a, y, z + c], [[0, 0], [1, 0], [1, 1], [0, 1]]);
     if (!l.hang) { set([0.6, 0.6, 0.58], 0.4, 10); for (const [x0, x1, z0, z1] of [[-a - 0.02, a + 0.02, -c - 0.02, -c], [-a - 0.02, a + 0.02, c, c + 0.02], [-a - 0.02, -a, -c, c], [a, a + 0.02, -c, c]]) b(l.x + x0, l.x + x1, H - 0.018, H, z + z0, z + z1, 't'); }
   }

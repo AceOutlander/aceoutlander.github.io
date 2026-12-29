@@ -13,7 +13,7 @@ import { Jobs } from './jobs.js';
 import { FRONTS, CLUES, SAY, POSTS, NEWS, BOUGHT, clueText, pick } from './famtext.js';
 
 const V = () => new THREE.Vector3(), A = V(), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), num = (x, lo, hi, or) => Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : or;
-const TRADE = /market|cafe|bakery|books|florist|barber|clothes|shoes|laundry|diner|tech/;
+const TRADE = /market|cafe|bakery|books|florist|barber|clothes|shoes|laundry|diner|tech|pharmacy|gym|arcade|records|hotel/;
 const fresh = () => ({ st: 'hidden', clues: {}, cap: 'unknown', back: 0, turf: 0.34, tries: 0 });
 
 export class Family {

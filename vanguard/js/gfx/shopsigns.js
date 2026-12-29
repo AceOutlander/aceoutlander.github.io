@@ -28,21 +28,31 @@ export const SHOPS = [
   S('market', 'Verity Pantry', 'WINE  CHEESE  PROVISIONS', '#4a1d24', '#f3dfb6', SERIF, 700, 'gold', 'classic', ['#4a1d24', '#e8d8b8']), S('cafe', 'BLACKBIRD', 'ESPRESSO BAR', '#e7e4de', '#17181a', COND, 700, 'lit', 'modern', null),
   S('clothes', 'Pell Street Tailors', '', '#2b3329', '#e9dcc0', SERIF, 700, 'gold', 'classic', ['#2b3329', '#2b3329']), S('tech', 'PIXEL PAWN', 'BUY  SELL  FIX', '#3a1466', '#7dffb2', BLACK, 900, 'neon', 'bright', null),
   S('diner', 'Noodle Theory', 'RAMEN  DUMPLINGS', '#b2341f', '#fff1d6', COND, 700, 'lit', 'bright', ['#b2341f', '#b2341f']), S('bakery', 'Sugar Lantern', 'cakes', '#e9b7bd', '#5a1f35', SCRIPT, 700, 'lit', 'classic', ['#d98c98', '#f7ece9']),
-  S('market_b', 'Lantern Liquors', 'BEER  WINE  ICE', '#13130f', '#ffcc33', COND, 700, 'neon', 'bright', null), S('books', 'Signal & Noise', 'RECORDS', '#23201c', '#ff9d2e', BLACK, 900, 'lit', 'classic', ['#c4581d', '#efe3cc']),
+  S('market_b', 'Lantern Liquors', 'BEER  WINE  ICE', '#13130f', '#ffcc33', COND, 700, 'neon', 'bright', null), S('records', 'Signal & Noise', 'RECORDS', '#23201c', '#ff9d2e', BLACK, 900, 'lit', 'classic', ['#c4581d', '#efe3cc']),
   S('fam_trattoria', 'Trattoria Fiorente', 'SINCE 1961', '#3a0f14', '#f0d9a0', SERIF, 700, 'gold', 'classic', ['#5a1219', '#efe4cf']), S('fam_marine', 'Sarto Marine Supply', 'ROPE  PAINT  FREIGHT', '#12303a', '#f0c65a', COND, 700, 'paint', 'bright', ['#12303a', '#e4dcc4']),
   S('fam_casino', 'The Gilded Gull', 'CARDS  COCKTAILS', '#0c1a14', '#ffcf5a', SERIF, 700, 'neon', 'stone', null), S('fam_brandt', 'Brandt & Sons', 'CONSTRUCTION SINCE 1948', '#d08a12', '#17150f', BLACK, 900, 'paint', 'bright', null), S('fam_vermilion', 'VERMILION', '', '#2a0508', '#ff4a3a', THIN, 400, 'neon', 'modern', null),          /* the family's own houses: never handed out by the street plan */
+  /* the trades world/shops.js mixes in afterwards (mixShops), and hotels in the place of some lobbies */
+  S('pharmacy', 'Greenleaf Pharmacy', 'PRESCRIPTIONS  HEALTH', '#f2f4ee', '#0f6b3c', SANS, 800, 'lit', 'bright', ['#0f6b3c', '#f2f4ee']), S('pharmacy', 'Harrow Chemist', 'DISPENSING SINCE 1921', '#12352a', '#e9dcb4', SERIF, 700, 'gold', 'classic', null), S('pharmacy', 'WELLWAY', 'PHARMACY', '#fbfbf8', '#0c8a5a', SANS, 800, 'lit', 'modern', null),
+  S('gym', 'IRON ROOM', 'GYM  OPEN 24 HOURS', '#151515', '#ff6a1f', BLACK, 900, 'lit', 'modern', null), S('gym', 'Tideline Fitness', 'CLASSES  WEIGHTS  CARDIO', '#0d3b4a', '#e8f6f4', SANS, 800, 'lit', 'bright', null), S('gym', "Kessler's Boxing Club", '', '#5a1414', '#f0dcae', SERIF, 700, 'paint', 'classic', null),
+  S('arcade', 'PIXEL PIER', 'ARCADE', '#1a0b3a', '#ff4fd8', BLACK, 900, 'neon', 'bright', null), S('arcade', 'Coin Comet', 'GAMES  PRIZES', '#0b1030', '#ffe14a', BLACK, 900, 'neon', 'bright', null), S('arcade', 'HIGH SCORE HALL', '', '#101014', '#4fe0ff', COND, 700, 'neon', 'modern', null),
+  S('records', 'Wax Harbor', 'RECORDS  TAPES', '#e6d8b8', '#7a1f1f', SERIF, 700, 'paint', 'classic', ['#7a1f1f', '#e6d8b8']), S('records', 'Low Tide Records', 'NEW AND USED VINYL', '#102a3a', '#ffb347', COND, 700, 'lit', 'bright', null),
+  S('books', 'Margin & Spine', 'BOOKSELLERS', '#5a1a22', '#f0dcae', SERIF, 700, 'gold', 'classic', ['#5a1a22', '#5a1a22']), S('barber', 'The Fade Room', 'BARBERSHOP', '#101112', '#f3f3ee', COND, 700, 'lit', 'modern', null),
+  S('hotel', 'Hotel Calloway', '', '#1b2a24', '#e8d49a', SERIF, 700, 'gold', 'stone', ['#1b2a24', '#1b2a24']), S('hotel', 'The Harrow Grand', 'HOTEL', '#2a1a14', '#ecd29a', SERIF, 700, 'gold', 'stone', ['#5a1219', '#5a1219']),
+  S('hotel', 'Gull & Anchor Hotel', '', '#14263a', '#f2ead6', SERIF, 700, 'lit', 'stone', ['#14263a', '#e8dfca']), S('hotel', 'THE SABLE', 'HOTEL  BAR', '#0e0e10', '#e6cf98', THIN, 400, 'lit', 'stone', null),
 ];
 export const LOBBIES = ['One Calder Plaza', 'The Meridian Building', '400 Sable', 'Verity House', 'Harrow Tower', 'Quayside Centre', 'Kessler Building', 'Dunmore Place'];
 export const FASCIA = { w: SW, h: SH };
 
 // small cells
-export const DECAL = { OPEN: 0, HOURS: 1, SALE: 2, SALE2: 3, CARDS: 4, PULL: 5, POSTER_A: 6, POSTER_B: 7, TAG_A: 8, TAG_B: 9, NEW: 10, WIFI: 11, OPEN2: 12, ATM: 13, LEASE: 14, NOTICE: 15 };
-const BLADE0 = 16, KINDS = ['market', 'cafe', 'bakery', 'clothes', 'tech', 'bank', 'diner', 'books', 'florist', 'barber', 'laundry', 'shoes'];
+export const DECAL = { OPEN: 0, HOURS: 1, SALE: 2, SALE2: 3, CARDS: 4, PULL: 5, POSTER_A: 6, POSTER_B: 7, TAG_A: 8, TAG_B: 9, NEW: 10, WIFI: 11, OPEN2: 12, ATM: 13, LEASE: 14, NOTICE: 15, CROSS: 33, PLAY: 34, STRIPES: 35, VINYL: 36, GYM: 37, BREAD: 38, READS: 39, ROOMS: 40 };
+const BLADE0 = 16, KINDS = ['market', 'cafe', 'bakery', 'clothes', 'tech', 'bank', 'diner', 'books', 'florist', 'barber', 'laundry', 'shoes', 'gym', 'arcade', 'pharmacy', 'records', 'hotel'];
 export const bladeCell = kind => BLADE0 + Math.max(0, KINDS.indexOf(kind.replace(/_b$/, '')));
 
 export const lin = hex => { const n = parseInt(hex.slice(1), 16), f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return [f(n >> 16), f((n >> 8) & 255), f(n & 255)]; };
 // uv rectangles inside the texture: [u0, vTop, u1, vBottom]
-export const fasciaUV = i => { const c = i % SCOLS, r = Math.floor(i / SCOLS); return [(c * SW + 2) / W, (r * SH + 2) / H, ((c + 1) * SW - 2) / W, ((r + 1) * SH - 2) / H]; };
+/* boards: sixteen rows of four from the top; past those, two more rows at the very bottom, under the small cells */
+const boardAt = i => i < SCOLS * SROWS ? [(i % SCOLS) * SW, Math.floor(i / SCOLS) * SH] : [((i - SCOLS * SROWS) % SCOLS) * SW, D0 + 3 * DS + Math.floor((i - SCOLS * SROWS) / SCOLS) * SH];
+export const fasciaUV = i => { const [x, y] = boardAt(i); return [(x + 2) / W, (y + 2) / H, (x + SW - 2) / W, (y + SH - 2) / H]; };
 export const decalUV = i => { const c = i % DCOLS, r = Math.floor(i / DCOLS); return [(c * DS + 2) / W, (D0 + r * DS + 2) / H, ((c + 1) * DS - 2) / W, (D0 + (r + 1) * DS - 2) / H]; };
 
 export function signTexture() {
@@ -52,7 +62,7 @@ export function signTexture() {
   const cell = (x, y, w, h, fn) => { for (const c of [g, m]) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); } fn(w, h); g.restore(); m.restore(); };
   const both = fn => { fn(g, false); fn(m, true); };
 
-  const board = (i, s) => cell((i % SCOLS) * SW, Math.floor(i / SCOLS) * SH, SW, SH, (w, h) => {
+  const board = (i, s) => cell(...boardAt(i), SW, SH, (w, h) => {
     g.fillStyle = s.board; g.fillRect(0, 0, w, h); const two = s.sub && s.name.length < 16, size = h * (s.font === SCRIPT ? 0.66 : s.font === BLACK ? 0.6 : 0.68);
     let nx = w / 2, sx = 0; g.textBaseline = m.textBaseline = 'middle';
     const wn = fit(g, s.name, size, s.font, s.weight, two ? w * 0.62 : w * 0.94), font = g.font; let ws = 0, sf = '';
@@ -92,6 +102,15 @@ export function signTexture() {
   small(DECAL.LEASE, (w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#c21d1d'; g.fillRect(0, 0, w, 108); txt(g, 'FOR LEASE', w / 2, 56, 50, BLACK, 900, '#fff'); txt(g, 'Harrow Property', w / 2, 160, 34, SANS, 700, '#222'); txt(g, 'ask next door', w / 2, 206, 26, SANS, 500, '#444'); });
   small(DECAL.NOTICE, (w, h) => { g.fillStyle = '#efece3'; g.fillRect(0, 0, w, h); txt(g, 'BACK IN', w / 2, 80, 52, SANS, 800, '#23313d'); txt(g, '10 MIN', w / 2, 150, 66, SANS, 800, '#23313d'); });
 
+  // what the newer trades put in their windows
+  small(DECAL.CROSS, (w, h) => { g.fillStyle = '#f4f6f2'; g.fillRect(0, 0, w, h); both((c, mask) => { c.fillStyle = mask ? '#fff' : '#12a05a'; c.fillRect(98, 34, 60, 188); c.fillRect(34, 98, 188, 60); }); });
+  neon(DECAL.PLAY, '#ffe14a', '#ff4fd8', 'PLAY'); neon(DECAL.ROOMS, '#ffb347', '#ff6a5a', 'ROOMS');
+  small(DECAL.STRIPES, (w, h) => { g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, w, h); for (let k = -2; k < 8; k++) { g.fillStyle = k % 2 ? '#b3202a' : '#1f3f8a'; g.beginPath(); g.moveTo(k * 44, 0); g.lineTo(k * 44 + 22, 0); g.lineTo(k * 44 + 22 + 96, h); g.lineTo(k * 44 + 96, h); g.fill(); } });
+  small(DECAL.VINYL, (w, h) => { g.fillStyle = '#e8b93a'; g.fillRect(0, 0, w, h); g.fillStyle = '#141414'; g.beginPath(); g.arc(w / 2, 104, 78, 0, 7); g.fill(); g.strokeStyle = '#3a3a3a'; g.lineWidth = 2; for (const r of [40, 52, 64]) { g.beginPath(); g.arc(w / 2, 104, r, 0, 7); g.stroke(); } g.fillStyle = '#c8321e'; g.beginPath(); g.arc(w / 2, 104, 26, 0, 7); g.fill(); g.fillStyle = '#e8b93a'; g.beginPath(); g.arc(w / 2, 104, 5, 0, 7); g.fill(); txt(g, 'WE BUY RECORDS', w / 2, 216, 28, BLACK, 900, '#141414'); });
+  small(DECAL.GYM, (w, h) => { g.fillStyle = '#161616'; g.fillRect(0, 0, w, h); txt(g, 'FIRST', w / 2, 52, 58, BLACK, 900, '#ff6a1f'); txt(g, 'WEEK', w / 2, 116, 66, BLACK, 900, '#ffffff'); txt(g, 'FREE', w / 2, 184, 74, BLACK, 900, '#ff6a1f'); txt(g, 'ask inside', w / 2, 234, 22, SANS, 500, '#ddd'); });
+  small(DECAL.BREAD, (w, h) => { g.fillStyle = '#f3e6c8'; g.fillRect(0, 0, w, h); g.fillStyle = '#b8752e'; g.beginPath(); g.ellipse(w / 2, 96, 86, 46, 0, 0, 7); g.fill(); g.strokeStyle = '#7a4a1c'; g.lineWidth = 6; for (const k of [-40, 0, 40]) { g.beginPath(); g.moveTo(w / 2 + k - 12, 66); g.lineTo(w / 2 + k + 12, 126); g.stroke(); } txt(g, 'fresh today', w / 2, 190, 44, SCRIPT, 700, '#5a3212'); });
+  small(DECAL.READS, (w, h) => { g.fillStyle = '#20302a'; g.fillRect(0, 0, w, h); txt(g, 'BOOK CLUB', w / 2, 64, 40, SERIF, 700, '#f2e6c6'); txt(g, 'thursdays at seven', w / 2, 122, 26, SERIF, 400, '#f2e6c6'); txt(g, 'all welcome', w / 2, 180, 40, SCRIPT, 700, '#e8c56a'); });
+
   // hanging signs: one drawing per trade
   const icon = {
     market: c => { c.beginPath(); c.arc(128, 142, 50, 0, 7); c.fill(); c.fillRect(124, 66, 8, 34); c.beginPath(); c.ellipse(152, 80, 24, 11, -0.5, 0, 7); c.fill(); }, cafe: c => { c.beginPath(); c.roundRect(76, 104, 88, 74, [6, 6, 34, 34]); c.fill(); c.lineWidth = 12; c.beginPath(); c.arc(168, 132, 20, -1.4, 1.5); c.stroke(); c.lineWidth = 7; for (const x of [100, 122, 144]) { c.beginPath(); c.moveTo(x, 92); c.quadraticCurveTo(x - 12, 78, x, 66); c.stroke(); } },
@@ -99,7 +118,10 @@ export function signTexture() {
     tech: c => { c.beginPath(); c.roundRect(94, 62, 68, 130, 12); c.fill(); }, bank: c => { c.beginPath(); c.moveTo(58, 104); c.lineTo(128, 62); c.lineTo(198, 104); c.fill(); for (const x of [72, 104, 136, 168]) c.fillRect(x, 112, 16, 56); c.fillRect(60, 174, 136, 14); }, diner: c => { c.beginPath(); c.arc(128, 128, 44, 0, 7); c.fill(); c.lineWidth = 8; c.beginPath(); c.arc(128, 128, 60, 0, 7); c.stroke(); c.fillRect(48, 74, 7, 112); c.fillRect(200, 74, 9, 112); },
     books: c => { c.beginPath(); c.moveTo(56, 88); c.quadraticCurveTo(96, 74, 124, 96); c.lineTo(124, 182); c.quadraticCurveTo(96, 162, 56, 174); c.fill(); c.beginPath(); c.moveTo(200, 88); c.quadraticCurveTo(160, 74, 132, 96); c.lineTo(132, 182); c.quadraticCurveTo(160, 162, 200, 174); c.fill(); }, florist: c => { for (let k = 0; k < 6; k++) { const a = k * 1.047; c.beginPath(); c.arc(128 + Math.cos(a) * 28, 108 + Math.sin(a) * 28, 19, 0, 7); c.fill(); } c.fillRect(124, 130, 8, 66); },
     barber: c => { c.lineWidth = 11; c.beginPath(); c.moveTo(84, 66); c.lineTo(160, 160); c.moveTo(172, 66); c.lineTo(96, 160); c.stroke(); for (const x of [88, 168]) { c.beginPath(); c.arc(x, 174, 17, 0, 7); c.stroke(); } }, laundry: c => { c.lineWidth = 11; c.beginPath(); c.roundRect(76, 66, 104, 124, 12); c.stroke(); c.beginPath(); c.arc(128, 136, 32, 0, 7); c.stroke(); c.fillRect(90, 80, 22, 9); }, shoes: c => { c.beginPath(); c.moveTo(62, 100); c.lineTo(104, 100); c.quadraticCurveTo(124, 134, 178, 140); c.quadraticCurveTo(204, 146, 202, 168); c.lineTo(62, 168); c.fill(); },
-  }, bg = { market: '#1f5c38', cafe: '#201a17', bakery: '#6d4020', clothes: '#141416', tech: '#0b1a2e', bank: '#22304a', diner: '#8f1414', books: '#1f3d36', florist: '#5b7a5e', barber: '#14233b', laundry: '#1f7fae', shoes: '#2a2522' };
+    gym: c => { c.fillRect(70, 118, 116, 20); for (const x of [48, 70, 170, 192]) c.fillRect(x, x === 48 || x === 192 ? 96 : 80, 18, x === 48 || x === 192 ? 64 : 96); }, arcade: c => { c.beginPath(); c.roundRect(64, 150, 128, 40, 10); c.fill(); c.fillRect(120, 92, 16, 62); c.beginPath(); c.arc(128, 84, 26, 0, 7); c.fill(); c.beginPath(); c.arc(168, 142, 11, 0, 7); c.fill(); },
+    pharmacy: c => { c.fillRect(104, 62, 48, 132); c.fillRect(62, 104, 132, 48); }, records: c => { c.beginPath(); c.arc(128, 128, 70, 0, 7); c.fill(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(128, 128, 24, 0, 7); c.fill(); c.lineWidth = 3; for (const r of [40, 52]) { c.beginPath(); c.arc(128, 128, r, 0, 7); c.stroke(); } c.globalCompositeOperation = 'source-over'; c.beginPath(); c.arc(128, 128, 7, 0, 7); c.fill(); },
+    hotel: c => { c.beginPath(); c.arc(128, 150, 62, Math.PI, 0); c.fill(); c.fillRect(56, 156, 144, 14); c.fillRect(122, 72, 12, 18); c.beginPath(); c.arc(128, 70, 10, 0, 7); c.fill(); },
+  }, bg = { gym: '#1a1a1a', arcade: '#2a0f5a', pharmacy: '#0f6b3c', records: '#2a1f1a', hotel: '#3a1418', market: '#1f5c38', cafe: '#201a17', bakery: '#6d4020', clothes: '#141416', tech: '#0b1a2e', bank: '#22304a', diner: '#8f1414', books: '#1f3d36', florist: '#5b7a5e', barber: '#14233b', laundry: '#1f7fae', shoes: '#2a2522' };
   KINDS.forEach((k, i) => small(BLADE0 + i, (w, h) => { g.fillStyle = bg[k]; g.fillRect(0, 0, w, h); const t = document.createElement('canvas'); t.width = t.height = 256; const c = t.getContext('2d'); c.fillStyle = c.strokeStyle = '#f4ead2'; icon[k](c); g.drawImage(t, 0, 0); g.strokeStyle = '#f4ead2'; g.lineWidth = 5; g.beginPath(); g.arc(128, 128, 112, 0, 7); g.stroke(); m.globalAlpha = 0.5; m.drawImage(t, 0, 0); m.globalAlpha = 1; }));
 
   const a = g.getImageData(0, 0, W, H).data, b = m.getImageData(0, 0, W, H).data, out = new Uint8Array(a.buffer.slice(0)); for (let i = 0; i < W * H; i++) out[i * 4 + 3] = b[i * 4];

@@ -112,8 +112,28 @@ export const POSTER_COLS = 4, POSTER_ROWS = 2;
 export function posterTexture() {
   return canvasTexture(2048, 1536, (g, w, h) => { const cw = w / POSTER_COLS, ch = h / POSTER_ROWS; ADS.forEach((ad, i) => { g.save(); g.translate((i % POSTER_COLS) * cw, Math.floor(i / POSTER_COLS) * ch); g.beginPath(); g.rect(0, 0, cw, ch); g.clip(); ad(g, cw, ch); g.restore(); }); });
 }
+// What plays on the machines in an arcade: two made-up games, drawn in big square dots. They fill the last row of the screen picture.
+const GAMES = [
+  function starHopper(g, w, h) {
+    g.fillStyle = '#05061a'; g.fillRect(0, 0, w, h); const px = w / 64, py = h / 48, dot = (x, y, c, a = 1, b = 1) => { g.fillStyle = c; g.fillRect(Math.round(x * px), Math.round(y * py), Math.ceil(a * px), Math.ceil(b * py)); };
+    let k = 77; const r = () => (k = (k * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 70; i++) dot(Math.floor(r() * 64), Math.floor(r() * 48), ['#ffffff', '#7fd8ff', '#ffe27a', '#5a6ab0'][i % 4]);
+    const foe = (x, y, c) => { for (const [a, b] of [[1, 0], [5, 0], [2, 1], [3, 1], [4, 1], [1, 2], [2, 2], [4, 2], [5, 2], [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [6, 3], [0, 4], [2, 4], [4, 4], [6, 4], [1, 5], [5, 5]]) dot(x + a, y + b, c); };
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 6; i++) if ((row * 6 + i) % 7 !== 3) foe(6 + i * 9 + (row % 2) * 2, 7 + row * 8, ['#ff4f7a', '#ffb02e', '#4fe0a0'][row]);
+    for (const [a, b] of [[3, 0], [3, 1], [2, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [0, 5], [3, 5], [6, 5]]) dot(27 + a, 39 + b, '#7fd8ff'); dot(30, 33, '#ffffff', 1, 3); dot(30, 26, '#ffffff', 1, 2); dot(17, 31, '#ffe27a', 1, 2);
+    for (const [a, b] of [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]]) dot(45 + a, 23 + b, '#ffb02e'); words(g, 'STAR HOPPER', w / 2, h * 0.012, h * 0.085, { weight: 800, color: '#ffe27a', align: 'center' }); words(g, '1UP 004820', w * 0.03, h * 0.91, h * 0.07, { weight: 700, color: '#ffffff' }); words(g, 'HI 031400', w * 0.97, h * 0.91, h * 0.07, { weight: 700, color: '#ff4f7a', align: 'right' });
+  },
+  function mazeRush(g, w, h) {
+    g.fillStyle = '#04040c'; g.fillRect(0, 0, w, h); const cols = 16, rows = 10, cx = w / cols, cy = h * 0.8 / rows, y0 = h * 0.12; let k = 311; const r = () => (k = (k * 16807) % 2147483647) / 2147483647;
+    g.strokeStyle = '#2f5bff'; g.lineWidth = Math.max(2, h * 0.012); g.lineCap = 'round'; g.strokeRect(cx * 0.3, y0, w - cx * 0.6, cy * rows);
+    for (let j = 1; j < rows; j += 2) for (let i = 1; i < cols - 1; i++) { if (r() < 0.62) { g.beginPath(); g.moveTo(i * cx, y0 + j * cy); r() < 0.7 ? g.lineTo((i + 1) * cx, y0 + j * cy) : g.lineTo(i * cx, y0 + (j + 1) * cy); g.stroke(); } }
+    g.fillStyle = '#ffd9b0'; for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) if ((i + j * 3) % 5 !== 0 && !(j === 6 && i < 7)) { g.beginPath(); g.arc((i + 0.5) * cx, y0 + (j + 0.5) * cy, h * 0.012, 0, 7); g.fill(); }
+    const X = 7.5 * cx, Y = y0 + 6.5 * cy, R = cy * 0.42; g.fillStyle = '#ffe32e'; g.beginPath(); g.moveTo(X, Y); g.arc(X, Y, R, 0.55, 6.283 - 0.55); g.closePath(); g.fill();
+    const ghost = (x, y, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, R, Math.PI, 0); g.lineTo(x + R, y + R); for (let i = 0; i < 3; i++) { g.lineTo(x + R - (i * 2 + 1) * R / 3, y + R * 0.6); g.lineTo(x + R - (i * 2 + 2) * R / 3, y + R); } g.closePath(); g.fill(); g.fillStyle = '#fff'; for (const s of [-0.4, 0.4]) { g.beginPath(); g.arc(x + s * R, y - R * 0.1, R * 0.26, 0, 7); g.fill(); } g.fillStyle = '#123'; for (const s of [-0.3, 0.5]) { g.beginPath(); g.arc(x + s * R, y - R * 0.1, R * 0.12, 0, 7); g.fill(); } };
+    ghost(11.5 * cx, y0 + 6.5 * cy, '#ff4f6a'); ghost(3.5 * cx, y0 + 2.5 * cy, '#3fe0e0'); ghost(12.5 * cx, y0 + 1.5 * cy, '#ff9a3c'); words(g, 'MAZE RUSH', w / 2, h * 0.012, h * 0.085, { weight: 800, color: '#3fe0e0', align: 'center' }); words(g, 'SCORE 12750', w * 0.03, h * 0.925, h * 0.065, { weight: 700, color: '#ffffff' }); words(g, 'LEVEL 4', w * 0.97, h * 0.925, h * 0.065, { weight: 700, color: '#ffe32e', align: 'right' });
+  },
+];
 // wide screens: the eight ads, then one live cell the news can draw into
 export const SCREEN_COLS = 2, SCREEN_ROWS = 5;
 export function screenTexture() {
-  return canvasTexture(2048, 2048, (g, w, h) => { const cw = w / SCREEN_COLS, ch = h / SCREEN_ROWS; ADS.forEach((ad, i) => { g.save(); g.translate((i % SCREEN_COLS) * cw, Math.floor(i / SCREEN_COLS) * ch); g.beginPath(); g.rect(0, 0, cw, ch); g.clip(); ad(g, cw, ch); g.restore(); }); g.fillStyle = '#0a1420'; g.fillRect(0, ch * 4, w, ch); });
+  return canvasTexture(2048, 2048, (g, w, h) => { const cw = w / SCREEN_COLS, ch = h / SCREEN_ROWS; ADS.forEach((ad, i) => { g.save(); g.translate((i % SCREEN_COLS) * cw, Math.floor(i / SCREEN_COLS) * ch); g.beginPath(); g.rect(0, 0, cw, ch); g.clip(); ad(g, cw, ch); g.restore(); }); g.fillStyle = '#0a1420'; g.fillRect(0, ch * 4, w, ch); GAMES.forEach((game, i) => { g.save(); g.translate(i * cw, ch * 4); g.beginPath(); g.rect(0, 0, cw, ch); g.clip(); game(g, cw, ch); g.restore(); }); });
 }

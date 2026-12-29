@@ -7,6 +7,8 @@ scaffolding, road works, dumpsters) and every word painted on them were made in 
 The murals, graffiti, posters, ivy, hanging signs, neon, flags, banners, washing, balconies, window boxes and everything on the rooftops
 (gardens, pools, bars, helipads, solar panels, greenhouses, pigeon lofts, string lights) were drawn and modelled in code for this game;
 the names and words on them are invented, and they show no real person, brand or artwork.
+The barber, gym, arcade, bookshop, bakery, pharmacy, record store and hotel lobby: their furniture, signs, wallpapers and floors, and the two
+games on the arcade machines, were modelled and drawn in code for this game; every shop name, title and word in them is invented.
 What comes from elsewhere:
 
 ## People and animation: Microsoft Rocketbox Avatar Library (MIT)

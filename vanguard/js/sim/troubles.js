@@ -57,7 +57,7 @@ export class Troubles {
   // ---------------------------------------------------------------- armed men
 
   _robbery() {
-    const u = this._unit(/bank|market|tech|clothes/); if (!u) return null; const S0 = this.app.shops, [, out] = S0.doorOut(u), bank = u.kind === 'bank', yaw = Math.atan2(u.nx, u.nz), blk = u.blk, thugs = [], victims = [];
+    const u = this._unit(/bank|market|tech|clothes|pharmacy|arcade|records/); if (!u) return null; const S0 = this.app.shops, [, out] = S0.doorOut(u), bank = u.kind === 'bank', yaw = Math.atan2(u.nx, u.nz), blk = u.blk, thugs = [], victims = [];
     const at = (a, o) => [out[0] + u.tx * a + u.nx * o, out[1] + u.tz * a + u.nz * o];
     for (const [a, o, w] of bank ? [[-1.6, 0.2, 0.3], [1.5, 0.5, -0.2], [0.1, 1.5, 0]] : [[-1.2, 0.2, 0.2], [1.3, 0.5, -0.2]]) { const q = at(a, o), m = this._man(blk, q[0], q[1], yaw + w, 'aim_pistol'); if (m) thugs.push(m); } if (!thugs.length) return null;
     for (const a of [-3.4, 3.3]) { const q = at(a, 1.4), v = this.app.solids.boxAt(q[0], 1.1, q[1]) ? null : this._civ(blk, q[0], q[1], Math.atan2(out[0] - q[0], out[1] - q[1]), 'hands_up'); if (v) victims.push(v); }
@@ -65,7 +65,7 @@ export class Troubles {
     return { x: out[0], z: out[1], thugs, victims, unit: u, limit: 95, flee: true, what: `${bank ? 'Bank' : 'Shop'} robbery at ${u.name || 'the corner store'},`, radio: `${bank ? 'Bank robbery' : 'Armed robbery'} in progress, {place}. ${thugs.length} armed men, alarm is ringing.` };
   }
   _hostages() {
-    const u = this._unit(/bank|market|cafe|diner|books/); if (!u) return null; const [, out] = this.app.shops.doorOut(u), yaw = Math.atan2(u.nx, u.nz), thugs = [], victims = [], at = (a, o) => [out[0] + u.tx * a + u.nx * o, out[1] + u.tz * a + u.nz * o];
+    const u = this._unit(/bank|market|cafe|diner|books|pharmacy|bakery|hotel|gym/); if (!u) return null; const [, out] = this.app.shops.doorOut(u), yaw = Math.atan2(u.nx, u.nz), thugs = [], victims = [], at = (a, o) => [out[0] + u.tx * a + u.nx * o, out[1] + u.tz * a + u.nz * o];
     for (const a of [-1.5, 0, 1.5]) { const q = at(a, 1.1); if (this.app.solids.boxAt(q[0], 1.1, q[1])) continue; const v = this._civ(u.blk, q[0], q[1], yaw, 'kneel'); if (v) victims.push(v); } if (victims.length < 2) return null;
     for (const a of [-0.8, 0.8]) { const q = at(a, 0.1), m = this._man(u.blk, q[0], q[1], yaw, 'aim_pistol', { mode: 'hold' }); if (m) thugs.push(m); } if (!thugs.length) { for (const v of victims) this.app.crowd.remove(v); return null; }
     return { x: out[0], z: out[1], thugs, victims, limit: 110, clock: 11, what: `Hostages outside ${u.name || 'a shop'}`, radio: `Hostage situation, {place}. ${victims.length} people on their knees. Do not rush them.` };

@@ -186,10 +186,11 @@ export class Props {
     // each one a little different: tone, dust, streaks
     const seed = t4.x, n1 = texture(noise, lp.xy.mul(0.7).add(seed.mul(7.3)).add(lp.zz.mul(0.37))).g;
     /* canvas and bodywork: the prop's own colour, plain or in six stripes with off-white (v of the UV below a half; the model file counts v from the top) */
-    const tb = t6.w.add(0.5), tB = floor(tb.div(1024)), tG = floor(tb.sub(tB.mul(1024)).div(32)), tR = floor(tb.sub(tB.mul(1024)).sub(tG.mul(32))), isTint = is('tint');
+    const tb = t6.w.sub(step(32767.5, t6.w).mul(32768)).add(0.5), tB = floor(tb.div(1024)), tG = floor(tb.sub(tB.mul(1024)).div(32)), tR = floor(tb.sub(tB.mul(1024)).sub(tG.mul(32))), isTint = is('tint');
     const tintC = mix(pow(vec3(tR, tG, tB).add(0.5).div(32), vec3(2.2)), vec3(0.74, 0.71, 0.63), step(uv.y, 0.5).mul(step(0.5, fract(uv.x.mul(6)))));
     const isFlag = is('flag'), isNeon = is('neon'), base0 = pow(vec3(tR, tG, tB).add(0.5).div(32), vec3(2.2)), bnd = floor(uv.y.mul(4)), bandC = mix(mix(base0, vec3(0.74, 0.71, 0.63), step(0.5, bnd)), mix(base0.zxy, base0.yzx.mul(0.45).add(0.02), step(2.5, bnd)), step(1.5, bnd)), neonC = bandC.div(tmax(tmax(bandC.x, bandC.y), bandC.z).max(0.05));
-    let col = mix(mix(c, tintC, isTint), bandC, isFlag).mul(mix(0.82, 1.12, fract(seed.mul(13.7)))).mul(mix(0.84, 1.06, n1));
+    const wash = mix(vec3(1), base0.div(tmax(tmax(base0.x, base0.y), base0.z).max(0.05)), step(32767.5, t6.w).mul(atlas));          /* furniture may come with a wash of colour over it: its colour number plus 32768 */
+    let col = mix(mix(c.mul(wash), tintC, isTint), bandC, isFlag).mul(mix(0.82, 1.12, fract(seed.mul(13.7)))).mul(mix(0.84, 1.06, n1));
     const cell = (i, cols, rows, u) => vec2(i.sub(floor(i.div(cols)).mul(cols)).add(u.x).div(cols), floor(i.div(cols)).add(u.y).div(rows));
     const u01 = vec2(uv.x.clamp(0.004, 0.996), uv.y.clamp(0.004, 0.996));
     const name = texture(this.names.tex, cell(mix(t4.z, t6.w, is('sign_text_b')), NAME_COLS, NAME_ROWS, u01)).rgb, isName = is('sign_text').add(is('sign_text_b')).min(1);
@@ -199,7 +200,8 @@ export class Props {
     const px = fract(uv.mul(vec2(280, 100))).sub(0.5), dots = mix(float(1), smoothstep(0.5, 0.25, length(px)).mul(1.6), smoothstep(0.5, 0.2, fwidth(uv.x).mul(280)));
     const N = this.news, si3 = si.sub(floor(si.div(3)).mul(3)), onAir = N.cut.greaterThan(-0.5), nOn = onAir.or(si3.lessThan(N.count)).select(1, 0).mul(isScr), nCell = onAir.select(N.cut, si3.min(1)), tick = step(0.845, uv.y), tx = uv.x.mul(0.8).add(this.clock.mul(0.075)).add(t4.x.mul(3)), row = floor(tx).sub(floor(floor(tx).div(NEWS_ROWS)).mul(NEWS_ROWS));
     const nuv = vec2(mix(u01.x, fract(tx).clamp(0.001, 0.999), tick), mix(nCell.add(u01.y.div(0.845).clamp(0.004, 0.996)).mul(NEWS_CARD), row.mul(NEWS_TICK).add(NEWS_CARD * 2).add(uv.y.sub(0.845).div(0.155).clamp(0.03, 0.97).mul(NEWS_TICK)), tick).div(NEWS_H)), newsC = texture(N.tex, nuv).grad(vec2(dFdx(uv.x), dFdx(uv.y).mul(0.42)), vec2(dFdy(uv.x), dFdy(uv.y).mul(0.42))).rgb;
-    const scrC = mix(texture(this.screens, cell(scr, SCREEN_COLS, SCREEN_ROWS, u01)).rgb, newsC, nOn).mul(dots);
+    const isGame = step(0.5, t4.z).mul(isScr), gU = uv.x.mul(2), gameC = texture(this.screens, cell(floor(gU).clamp(0, 1).add(8), SCREEN_COLS, SCREEN_ROWS, vec2(fract(gU).clamp(0.01, 0.99), u01.y))).rgb;          /* an arcade machine plays its game: the left or right half of the screen's UV picks which */
+    const scrC = mix(mix(texture(this.screens, cell(scr, SCREEN_COLS, SCREEN_ROWS, u01)).rgb, newsC, nOn), gameC.mul(1.25), isGame).mul(dots);
     const pack = texture(T0.lens, uv), lens = pack.r, off = vec3(0.03).add(vec3(0.24, 0.02, 0.02).mul(is('red'))).add(vec3(0.22, 0.12, 0.015).mul(is('amber'))).add(vec3(0.015, 0.16, 0.08).mul(is('green'))).mul(lens.mul(0.7).add(0.3));
     const lampOff = is('lamp').mul(vec3(0.62, 0.61, 0.57)), ped = is('walk').add(is('stop')).min(1), glassy = is('red').add(is('amber')).add(is('green')).add(ped).add(isScr).add(isAd).add(is('lamp')).min(1);
     col = col.mul(atlas.add(isTint).add(isFlag)).add(neonC.mul(0.22).add(0.04).mul(isNeon)).add(name.mul(isName)).add(ad.mul(0.55).mul(isAd)).add(vec3(0.012).mul(isScr)).add(lampOff).add(off.mul(float(1).sub(atlas).sub(isName).sub(isAd).sub(isScr).sub(is('lamp')).sub(isTint).sub(isFlag).sub(isNeon).max(0)));

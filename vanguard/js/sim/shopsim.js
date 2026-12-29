@@ -2,14 +2,15 @@
 // that opens. Further off the same room is a picture behind the glass. What he breaks stays broken.
 import * as THREE from 'three/webgpu';
 import { buildFront, buildRoom, frontMesher, paneMesher, glassMesher, roomMesher, noMesher, FY, GLASS } from '../world/shops.js';
-import { layout } from '../world/rooms.js';
+import { layout, fit, mirror, onWall, tintFor, FINISH } from '../world/rooms.js';
+import { tintOf } from '../gfx/props.js';
 import { shopMaterials, UNIT_ROW } from '../gfx/shopmat.js';
 import { signTexture } from '../gfx/shopsigns.js';
 import { EV } from '../core/events.js';
 import { Gfx } from '../gfx/renderer.js';
 
 const NEAR = 46, FAR = 74, BUILD = 400, DROP = 560;
-const CLERK = { market: ['checkout', 0.75], market_b: ['checkout', 0.75], cafe: ['cafe_counter', -0.85], bakery: ['cafe_counter', -0.85], clothes: ['checkout', -0.7], clothes_b: ['checkout', -0.7], bank: ['bank_counter', -0.85], diner: ['diner_counter', -0.75], books: ['checkout', 0.7], florist: ['checkout', -0.7], shoes: ['checkout', -0.7], barber: ['barber_chair', -0.9], lobby: ['reception_desk', -0.8], lobby_b: ['reception_desk', -0.8], tech: ['tech_table', -0.8] };
+const CLERK = { market: ['checkout', 0.75], market_b: ['checkout', 0.75], cafe: ['cafe_counter', -0.85], bakery: ['bakery_case', -0.8], pharmacy: ['pharm_counter', -0.75], arcade: ['prize_counter', -0.8], records: ['record_counter', -0.75], hotel: ['hotel_desk', -0.85], gym: ['checkout', -0.7], clothes: ['checkout', -0.7], clothes_b: ['checkout', -0.7], bank: ['bank_counter', -0.85], diner: ['diner_counter', -0.75], books: ['checkout', 0.7], florist: ['checkout', -0.7], shoes: ['checkout', -0.7], barber: ['barber_chair', -0.9], lobby: ['reception_desk', -0.8], lobby_b: ['reception_desk', -0.8], tech: ['tech_table', -0.8] };
 
 export class Shops {
   constructor(app, units) {
@@ -63,9 +64,17 @@ export class Shops {
   // ---- furniture comes and goes ----
   furnish(u) {
     const P = this.app.props, rng = (k => () => (k = (k * 16807) % 2147483647) / 2147483647)(7 + u.id * 7919); u.state = 1; this.real.add(u); this._set(u, 0, 1);
-    if (!u.items) u.items = layout(u.room || u.kind, u.W, u.D, rng).map(o => { const [x, z] = this.at(u, o.x, -GLASS + o.z); return { id: o.id, x, y: FY + 0.012 + o.y, z, yaw: u.yaw + o.yaw, on: o.y > 0.5 }; });
-    u.props = []; for (const o of u.items) { o.out = false; if (!this.app.propGfx.types[o.id]) continue; const p = P.add(o.id, o.x, o.y, o.z, o.yaw, { seed: rng(), indoor: 1, lens: 32 }); if (!p) continue; o.out = true; p.item = o; p.room = u; if (o.q) P.restore(p, o); u.props.push(p); }
+    if (!u.items) {          /* each piece in the shop's colours */
+      const V = u.var || { fin: 0, cs: 0 }, L = this.plan(u, rng), wash = V.fin ? tintOf(FINISH[V.fin]) + 32768 : 0;
+      u.items = L.map(o => { const [x, z] = this.at(u, o.x, -GLASS + o.z), c = tintFor(o.id, V.cs, rng); return { id: o.id, x, y: FY + 0.012 + o.y, z, yaw: u.yaw + o.yaw, on: o.y > 0.5, b: c ? tintOf(c) : /plant|flower/.test(o.id) ? 0 : wash, a: /^arcade_cabinet/.test(o.id) ? 1 : 0, lens: o.id === 'pharm_cabinet' ? 36 : 32 }; });
+    }
+    u.props = []; for (const o of u.items) { o.out = false; if (!this.app.propGfx.types[o.id]) continue; const p = P.add(o.id, o.x, o.y, o.z, o.yaw, { seed: rng(), indoor: 1, lens: o.lens ?? 32, a: o.a || 0, b: o.b || 0 }); if (!p) continue; o.out = true; p.item = o; p.room = u; if (o.q) P.restore(p, o); u.props.push(p); }
     if (!u.wrecked) this._people(u, rng);
+  }
+  // what stands where in this shop, in room space: its own layout, mirrored if its door is on the left, made to fit the room and to leave the way in free
+  plan(u, rng = (k => () => (k = (k * 16807) % 2147483647) / 2147483647)(7 + u.id * 7919)) {
+    const kind = u.room || u.kind, V = u.var || { lay: 0, ext: 0 }, T = this.app.propGfx.types, size = id => { const t = T[id]; return t ? [t.min[0], t.max[0], t.min[2], t.max[2], t.info.wall || onWall(id)] : null; };
+    const L = layout(kind, u.W, u.D, rng, V.lay); if (u.mir) mirror(L, u.W); return fit(L, u.W, u.D, u.door ? [u.door.x0, u.door.x1] : null, size, rng, kind, V.ext);
   }
   unfurnish(u) {
     const P = this.app.props; u.items = u.items.filter(o => !o.out); for (const p of u.props) { if (p.dead) continue; if (p.st === 3) { p.room = null; continue; } u.items.push({ id: p.type, x: p.x, y: p.y, z: p.z, yaw: p.yaw, q: p.st === 0 ? null : [p.q.x, p.q.y, p.q.z, p.q.w], burn: p.burn, noGlass: p.noGlass }); P.remove(p); }

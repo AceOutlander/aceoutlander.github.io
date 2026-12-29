@@ -98,6 +98,7 @@
  "atlas_materials": {
   "props_street": "baked atlas for all street props: props_street_c.webp (sRGB), props_street_n.webp (normal, +Y up), props_street_orm.webp (R occlusion, G roughness, B metal)",
   "props_wall": "same for what hangs on walls and stands on roofs (signs, flags, washing, roof gardens ...): props_wall_{c,n,orm}.webp",
+  "props_store": "same for the furniture of the barber, gym, arcade, bookshop, bakery, pharmacy, record shop and hotel lobby: props_store_{c,n,orm}.webp",
   "props_deco": "same for the street decorations (stalls, carts, kiosk, scaffolding ...): props_deco_{c,n,orm}.webp",
   "props_roof": "same for the rooftop set, billboard frame and wall screen: props_roof_{c,n,orm}.webp",
   "props_shop": "same for the shop, cafe and diner furniture (kind \"shop\"): props_shop_{c,n,orm}.webp, colour 4096, the others 2048",
@@ -208,6 +209,30 @@
    "bytes": 477122,
    "srgb": false
   },
+  "props_store_c.webp": {
+   "width": 4096,
+   "height": 4096,
+   "bytes": 1336120,
+   "srgb": true
+  },
+  "props_store_orm.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 504814,
+   "srgb": false
+  },
+  "props_store_n.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 309856,
+   "srgb": false
+  },
+  "lens.webp": {
+   "width": 128,
+   "height": 128,
+   "bytes": 5740,
+   "srgb": true
+  },
   "props_street_c.webp": {
    "width": 2048,
    "height": 2048,
@@ -225,12 +250,6 @@
    "height": 2048,
    "bytes": 261538,
    "srgb": false
-  },
-  "lens.webp": {
-   "width": 128,
-   "height": 128,
-   "bytes": 5740,
-   "srgb": true
   },
   "icon_stop.webp": {
    "width": 160,
@@ -3082,6 +3101,1338 @@
     26
    ],
    "cull_m": 230
+  },
+  {
+   "id": "barber_station",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Barber's station against the wall: cabinet with drawers, a big mirror in a wooden frame, a light bar over it.",
+   "nodes": [
+    "barber_station_LOD0",
+    "barber_station_LOD1"
+   ],
+   "tris": [
+    490,
+    54
+   ],
+   "size_m": [
+    1.14,
+    2.21,
+    0.46
+   ],
+   "bbox_min": [
+    -0.57,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.57,
+    2.21,
+    0.46
+   ],
+   "materials": [
+    "lamp",
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "barber_pole",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Barber's pole on a floor stand: a striped cylinder between chrome caps, a white globe on top.",
+   "nodes": [
+    "barber_pole_LOD0",
+    "barber_pole_LOD1"
+   ],
+   "tris": [
+    336,
+    152
+   ],
+   "size_m": [
+    0.38,
+    2.02,
+    0.37
+   ],
+   "bbox_min": [
+    -0.19,
+    0,
+    -0.185
+   ],
+   "bbox_max": [
+    0.19,
+    2.02,
+    0.185
+   ],
+   "materials": [
+    "lamp",
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "barber_bench",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Waiting bench: three padded seats on a chrome frame. The pads take the game's colour.",
+   "nodes": [
+    "barber_bench_LOD0",
+    "barber_bench_LOD1"
+   ],
+   "tris": [
+    536,
+    156
+   ],
+   "size_m": [
+    1.672,
+    0.889,
+    0.576
+   ],
+   "bbox_min": [
+    -0.836,
+    -0.001,
+    -0.322
+   ],
+   "bbox_max": [
+    0.836,
+    0.888,
+    0.254
+   ],
+   "materials": [
+    "props_store",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "treadmill",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Treadmill: belt deck, uprights, handrails and a console with a screen.",
+   "nodes": [
+    "treadmill_LOD0",
+    "treadmill_LOD1"
+   ],
+   "tris": [
+    246,
+    70
+   ],
+   "size_m": [
+    0.78,
+    1.52,
+    1.755
+   ],
+   "bbox_min": [
+    -0.39,
+    0,
+    -0.975
+   ],
+   "bbox_max": [
+    0.39,
+    1.52,
+    0.78
+   ],
+   "materials": [
+    "props_store",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "weight_rack",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Dumbbell rack: three sloping tiers on a steel frame, pairs from light to heavy.",
+   "nodes": [
+    "weight_rack_LOD0",
+    "weight_rack_LOD1"
+   ],
+   "tris": [
+    1088,
+    338
+   ],
+   "size_m": [
+    1.65,
+    1.112,
+    0.6
+   ],
+   "bbox_min": [
+    -0.825,
+    0,
+    -0.3
+   ],
+   "bbox_max": [
+    0.825,
+    1.112,
+    0.3
+   ],
+   "materials": [
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "gym_bench",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Bench press: padded bench, two uprights, a loaded barbell. The pad takes the game's colour.",
+   "nodes": [
+    "gym_bench_LOD0",
+    "gym_bench_LOD1"
+   ],
+   "tris": [
+    586,
+    311
+   ],
+   "size_m": [
+    1.9,
+    1.25,
+    1.345
+   ],
+   "bbox_min": [
+    -0.95,
+    0,
+    -0.47
+   ],
+   "bbox_max": [
+    0.95,
+    1.25,
+    0.875
+   ],
+   "materials": [
+    "props_store",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "punch_bag",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Free-standing punch bag: a heavy round base, a sprung neck, the bag. The bag takes the game's colour.",
+   "nodes": [
+    "punch_bag_LOD0",
+    "punch_bag_LOD1"
+   ],
+   "tris": [
+    374,
+    200
+   ],
+   "size_m": [
+    0.68,
+    1.76,
+    0.68
+   ],
+   "bbox_min": [
+    -0.34,
+    0,
+    -0.34
+   ],
+   "bbox_max": [
+    0.34,
+    1.76,
+    0.34
+   ],
+   "materials": [
+    "props_store",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "exercise_bike",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Spin bike: a heavy flywheel in a guard, frame, saddle, handlebar with a small display.",
+   "nodes": [
+    "exercise_bike_LOD0",
+    "exercise_bike_LOD1"
+   ],
+   "tris": [
+    502,
+    184
+   ],
+   "size_m": [
+    0.52,
+    1.167,
+    1.145
+   ],
+   "bbox_min": [
+    -0.26,
+    0,
+    -0.535
+   ],
+   "bbox_max": [
+    0.26,
+    1.167,
+    0.61
+   ],
+   "materials": [
+    "props_store",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "gym_lockers",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Three lockers against the wall with a bench in front. The doors take the game's colour.",
+   "nodes": [
+    "gym_lockers_LOD0",
+    "gym_lockers_LOD1"
+   ],
+   "tris": [
+    340,
+    78
+   ],
+   "size_m": [
+    0.96,
+    1.88,
+    0.94
+   ],
+   "bbox_min": [
+    -0.48,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.48,
+    1.88,
+    0.94
+   ],
+   "materials": [
+    "props_store",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "arcade_cabinet",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Upright arcade machine: glowing screen, stick and buttons, lit marquee. The sides take the game's colour.",
+   "nodes": [
+    "arcade_cabinet_LOD0",
+    "arcade_cabinet_LOD1"
+   ],
+   "tris": [
+    316,
+    132
+   ],
+   "size_m": [
+    0.66,
+    1.82,
+    0.838
+   ],
+   "bbox_min": [
+    -0.33,
+    0,
+    -0.4
+   ],
+   "bbox_max": [
+    0.33,
+    1.82,
+    0.438
+   ],
+   "materials": [
+    "lamp",
+    "props_store",
+    "screen",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "arcade_cabinet_b",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "A second arcade machine with a taller hood and striped sides.",
+   "nodes": [
+    "arcade_cabinet_b_LOD0",
+    "arcade_cabinet_b_LOD1"
+   ],
+   "tris": [
+    324,
+    140
+   ],
+   "size_m": [
+    0.72,
+    1.9,
+    0.898
+   ],
+   "bbox_min": [
+    -0.36,
+    0,
+    -0.42
+   ],
+   "bbox_max": [
+    0.36,
+    1.9,
+    0.478
+   ],
+   "materials": [
+    "lamp",
+    "props_store",
+    "screen",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "claw_machine",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Prize grabber: glass box full of soft toys over a painted base, lit header, a stick to steer the claw.",
+   "nodes": [
+    "claw_machine_LOD0",
+    "claw_machine_LOD1"
+   ],
+   "tris": [
+    963,
+    248
+   ],
+   "size_m": [
+    0.86,
+    1.94,
+    0.95
+   ],
+   "bbox_min": [
+    -0.43,
+    0,
+    -0.43
+   ],
+   "bbox_max": [
+    0.43,
+    1.94,
+    0.52
+   ],
+   "materials": [
+    "glass",
+    "lamp",
+    "props_store",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "prize_counter",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Prize counter: glass case with shelves of prizes, a till, a roll of tickets.",
+   "nodes": [
+    "prize_counter_LOD0",
+    "prize_counter_LOD1"
+   ],
+   "tris": [
+    266,
+    122
+   ],
+   "size_m": [
+    2,
+    1.273,
+    0.62
+   ],
+   "bbox_min": [
+    -1,
+    0,
+    -0.31
+   ],
+   "bbox_max": [
+    1,
+    1.273,
+    0.31
+   ],
+   "materials": [
+    "glass",
+    "lamp",
+    "props_store",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "pinball",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Pinball table on four legs: sloping playfield under glass, a lit back box.",
+   "nodes": [
+    "pinball_LOD0",
+    "pinball_LOD1"
+   ],
+   "tris": [
+    168,
+    60
+   ],
+   "size_m": [
+    0.68,
+    1.76,
+    1.54
+   ],
+   "bbox_min": [
+    -0.34,
+    0,
+    -0.67
+   ],
+   "bbox_max": [
+    0.34,
+    1.76,
+    0.87
+   ],
+   "materials": [
+    "glass",
+    "lamp",
+    "props_store",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "bookcase_double",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Free-standing bookcase, books on both sides, a section sign on top.",
+   "nodes": [
+    "bookcase_double_LOD0",
+    "bookcase_double_LOD1"
+   ],
+   "tris": [
+    264,
+    152
+   ],
+   "size_m": [
+    1.23,
+    1.95,
+    0.53
+   ],
+   "bbox_min": [
+    -0.615,
+    0,
+    -0.265
+   ],
+   "bbox_max": [
+    0.615,
+    1.95,
+    0.265
+   ],
+   "materials": [
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "reading_table",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Reading table: oak top on turned legs, a green-shaded lamp, open books.",
+   "nodes": [
+    "reading_table_LOD0",
+    "reading_table_LOD1"
+   ],
+   "tris": [
+    582,
+    216
+   ],
+   "size_m": [
+    1.6,
+    1.15,
+    0.804
+   ],
+   "bbox_min": [
+    -0.8,
+    0,
+    -0.404
+   ],
+   "bbox_max": [
+    0.8,
+    1.15,
+    0.4
+   ],
+   "materials": [
+    "lamp",
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "book_ladder",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Library ladder leaning on the shelves: oak rails and rungs, small wheels at the foot. The shelf front is at y = 0.",
+   "nodes": [
+    "book_ladder_LOD0",
+    "book_ladder_LOD1"
+   ],
+   "tris": [
+    192,
+    72
+   ],
+   "size_m": [
+    0.53,
+    2.27,
+    0.679
+   ],
+   "bbox_min": [
+    -0.265,
+    0,
+    -0.009
+   ],
+   "bbox_max": [
+    0.265,
+    2.27,
+    0.67
+   ],
+   "materials": [
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "book_table",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Display table of new books: stacks and face-up covers, a small card.",
+   "nodes": [
+    "book_table_LOD0",
+    "book_table_LOD1"
+   ],
+   "tris": [
+    248,
+    136
+   ],
+   "size_m": [
+    1.4,
+    0.951,
+    0.8
+   ],
+   "bbox_min": [
+    -0.7,
+    0,
+    -0.4
+   ],
+   "bbox_max": [
+    0.7,
+    0.951,
+    0.4
+   ],
+   "materials": [
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "bakery_case",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Bakery display case: sloping glass over shelves of cakes, tarts and rolls, lit from inside.",
+   "nodes": [
+    "bakery_case_LOD0",
+    "bakery_case_LOD1"
+   ],
+   "tris": [
+    1198,
+    310
+   ],
+   "size_m": [
+    1.8,
+    1.28,
+    0.75
+   ],
+   "bbox_min": [
+    -0.9,
+    0,
+    -0.375
+   ],
+   "bbox_max": [
+    0.9,
+    1.28,
+    0.375
+   ],
+   "materials": [
+    "glass",
+    "lamp",
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "bread_rack",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Wall rack of bread: sloping wooden shelves of loaves, a basket of long loaves.",
+   "nodes": [
+    "bread_rack_LOD0",
+    "bread_rack_LOD1"
+   ],
+   "tris": [
+    1390,
+    458
+   ],
+   "size_m": [
+    1.4,
+    2,
+    0.4
+   ],
+   "bbox_min": [
+    -0.7,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.7,
+    2,
+    0.4
+   ],
+   "materials": [
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "oven_wall",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Baker's deck oven against the wall: three glazed doors with a glow behind them, dials, a hood.",
+   "nodes": [
+    "oven_wall_LOD0",
+    "oven_wall_LOD1"
+   ],
+   "tris": [
+    330,
+    44
+   ],
+   "size_m": [
+    1.56,
+    2.05,
+    0.64
+   ],
+   "bbox_min": [
+    -0.78,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.78,
+    2.05,
+    0.64
+   ],
+   "materials": [
+    "glass",
+    "lamp",
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "bakery_trolley",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Baker's rack trolley on castors: trays of loaves and rolls.",
+   "nodes": [
+    "bakery_trolley_LOD0",
+    "bakery_trolley_LOD1"
+   ],
+   "tris": [
+    1064,
+    234
+   ],
+   "size_m": [
+    0.58,
+    1.72,
+    0.72
+   ],
+   "bbox_min": [
+    -0.29,
+    0,
+    -0.36
+   ],
+   "bbox_max": [
+    0.29,
+    1.72,
+    0.36
+   ],
+   "materials": [
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "pharm_shelf",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Pharmacy wall shelving: white bays of boxes and bottles under a green header.",
+   "nodes": [
+    "pharm_shelf_LOD0",
+    "pharm_shelf_LOD1"
+   ],
+   "tris": [
+    174,
+    102
+   ],
+   "size_m": [
+    1.2,
+    2.1,
+    0.39
+   ],
+   "bbox_min": [
+    -0.6,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.6,
+    2.1,
+    0.39
+   ],
+   "materials": [
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "pharm_gondola",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Low pharmacy stand, goods on both sides, a green top edge.",
+   "nodes": [
+    "pharm_gondola_LOD0",
+    "pharm_gondola_LOD1"
+   ],
+   "tris": [
+    194,
+    132
+   ],
+   "size_m": [
+    1.22,
+    1.38,
+    0.5
+   ],
+   "bbox_min": [
+    -0.61,
+    0,
+    -0.25
+   ],
+   "bbox_max": [
+    0.61,
+    1.38,
+    0.25
+   ],
+   "materials": [
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "pharm_counter",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Dispensing counter: white front with a green band and cross, till, a scale, a rack of leaflets.",
+   "nodes": [
+    "pharm_counter_LOD0",
+    "pharm_counter_LOD1"
+   ],
+   "tris": [
+    410,
+    48
+   ],
+   "size_m": [
+    2.24,
+    1.323,
+    0.7
+   ],
+   "bbox_min": [
+    -1.12,
+    0,
+    -0.35
+   ],
+   "bbox_max": [
+    1.12,
+    1.323,
+    0.35
+   ],
+   "materials": [
+    "props_store",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "pharm_cabinet",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Dispensary wall: rows of small drawers, shelves of jars, a glowing green cross above.",
+   "nodes": [
+    "pharm_cabinet_LOD0",
+    "pharm_cabinet_LOD1"
+   ],
+   "tris": [
+    198,
+    106
+   ],
+   "size_m": [
+    1.63,
+    2.3,
+    0.45
+   ],
+   "bbox_min": [
+    -0.815,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.815,
+    2.3,
+    0.45
+   ],
+   "materials": [
+    "green",
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "record_bin",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Record browsing bin: two sloping troughs of sleeves on a wooden stand, divider cards.",
+   "nodes": [
+    "record_bin_LOD0",
+    "record_bin_LOD1"
+   ],
+   "tris": [
+    202,
+    102
+   ],
+   "size_m": [
+    1.3,
+    0.982,
+    0.756
+   ],
+   "bbox_min": [
+    -0.65,
+    0,
+    -0.406
+   ],
+   "bbox_max": [
+    0.65,
+    0.982,
+    0.35
+   ],
+   "materials": [
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "record_wall",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Wall of record sleeves: twenty covers face out on narrow ledges.",
+   "nodes": [
+    "record_wall_LOD0",
+    "record_wall_LOD1"
+   ],
+   "tris": [
+    250,
+    230
+   ],
+   "size_m": [
+    1.7,
+    1.45,
+    0.07
+   ],
+   "bbox_min": [
+    -0.85,
+    0.62,
+    0
+   ],
+   "bbox_max": [
+    0.85,
+    2.07,
+    0.07
+   ],
+   "materials": [
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "listening_booth",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Listening booth: padded side walls and a roof, a turntable on a shelf, headphones on a hook. The padding takes the game's colour.",
+   "nodes": [
+    "listening_booth_LOD0",
+    "listening_booth_LOD1"
+   ],
+   "tris": [
+    506,
+    124
+   ],
+   "size_m": [
+    1,
+    2.05,
+    0.8
+   ],
+   "bbox_min": [
+    -0.5,
+    0,
+    -0.4
+   ],
+   "bbox_max": [
+    0.5,
+    2.05,
+    0.4
+   ],
+   "materials": [
+    "lamp",
+    "props_store",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "record_counter",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Record shop counter: a turntable, an amplifier with two speakers, a till, a crate of singles.",
+   "nodes": [
+    "record_counter_LOD0",
+    "record_counter_LOD1"
+   ],
+   "tris": [
+    404,
+    106
+   ],
+   "size_m": [
+    1.94,
+    1.34,
+    0.66
+   ],
+   "bbox_min": [
+    -0.97,
+    0,
+    -0.33
+   ],
+   "bbox_max": [
+    0.97,
+    1.34,
+    0.33
+   ],
+   "materials": [
+    "props_store",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "hotel_desk",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Hotel reception desk: panelled dark wood, a marble top with a brass rail, a bell, a register and two lamps.",
+   "nodes": [
+    "hotel_desk_LOD0",
+    "hotel_desk_LOD1"
+   ],
+   "tris": [
+    490,
+    158
+   ],
+   "size_m": [
+    2.66,
+    1.54,
+    0.876
+   ],
+   "bbox_min": [
+    -1.33,
+    0,
+    -0.4
+   ],
+   "bbox_max": [
+    1.33,
+    1.54,
+    0.476
+   ],
+   "materials": [
+    "lamp",
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "hotel_sofa",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Deep lobby sofa with rolled arms on turned feet. The upholstery takes the game's colour.",
+   "nodes": [
+    "hotel_sofa_LOD0",
+    "hotel_sofa_LOD1"
+   ],
+   "tris": [
+    524,
+    210
+   ],
+   "size_m": [
+    1.9,
+    0.881,
+    0.89
+   ],
+   "bbox_min": [
+    -0.95,
+    0,
+    -0.47
+   ],
+   "bbox_max": [
+    0.95,
+    0.881,
+    0.42
+   ],
+   "materials": [
+    "props_store",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "luggage_trolley",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Hotel luggage trolley: brass hoops over a carpeted deck, suitcases and a hat box. The carpet takes the game's colour.",
+   "nodes": [
+    "luggage_trolley_LOD0",
+    "luggage_trolley_LOD1"
+   ],
+   "tris": [
+    818,
+    298
+   ],
+   "size_m": [
+    1.1,
+    1.758,
+    0.62
+   ],
+   "bbox_min": [
+    -0.55,
+    0,
+    -0.31
+   ],
+   "bbox_max": [
+    0.55,
+    1.758,
+    0.31
+   ],
+   "materials": [
+    "props_store",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "key_wall",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Behind the hotel desk: a cupboard and a rack of pigeonholes with room keys and letters.",
+   "nodes": [
+    "key_wall_LOD0",
+    "key_wall_LOD1"
+   ],
+   "tris": [
+    244,
+    76
+   ],
+   "size_m": [
+    1.76,
+    2.155,
+    0.39
+   ],
+   "bbox_min": [
+    -0.88,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.88,
+    2.155,
+    0.39
+   ],
+   "materials": [
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "hotel_lamp",
+   "kind": "prop",
+   "file": "props_store.glb",
+   "about": "Tall lobby lamp: marble foot, brass stem, a wide glowing shade.",
+   "nodes": [
+    "hotel_lamp_LOD0",
+    "hotel_lamp_LOD1"
+   ],
+   "tris": [
+    328,
+    136
+   ],
+   "size_m": [
+    0.61,
+    1.87,
+    0.595
+   ],
+   "bbox_min": [
+    -0.305,
+    0,
+    -0.297
+   ],
+   "bbox_max": [
+    0.305,
+    1.87,
+    0.297
+   ],
+   "materials": [
+    "lamp",
+    "props_store"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 130
   },
   {
    "id": "barrier_concrete",
@@ -6127,13 +7478,14 @@
    "cull_m": 130
   }
  ],
- "total_bytes": 23757400,
+ "total_bytes": 26479386,
  "file_bytes": {
   "barrier_concrete.glb": 21568,
   "props_deco.glb": 231264,
   "props_roof.glb": 168916,
   "props_rooms.glb": 622868,
   "props_shop.glb": 1168052,
+  "props_store.glb": 571196,
   "props_street.glb": 252936,
   "props_wall.glb": 281232,
   "tree_orn.glb": 1624984,

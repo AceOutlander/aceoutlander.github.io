@@ -309,7 +309,7 @@ class App {
     this.rival.interpolate(this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60)); this.rival.frame(fdt); this.crowd.update(fdt);
     this.powers.frame();
     this.traffic.frame(fdt, this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60));
-    this.crimes.frame(); this.family.frame(); this.conductor.frame(fdt); this.rewards.frame(); this.cape.frame(fdt); this.sun.frame(fdt); this.snipers.frame(); this.forces.frame(); this.custody.frame();
+    this.crimes.frame(); this.family.frame(); this.conductor.frame(fdt); this.rewards.frame(); this.sun.frame(fdt); this.snipers.frame(); this.forces.frame(); this.custody.frame();
     this.decals.clock.value = this.time;
     this.fx.update(fdt);
     this.phone.frame(dtMs / 1000);
@@ -340,6 +340,7 @@ class App {
     this.worstMs = Math.max(this.worstMs || 0, dtMs);
     this.weather.frame(fdt); this.daytime.frame(fdt); this.sky.update(); this.nightlights.frame();
     const undo = this.warming ? this.snaps.openAll() : null;
+    this.cape.frame(this.menu.screen === 'suits' || this.photo.on ? dtMs / 1000 : fdt);          /* last of all: the cape is sewn to the pose that is about to be drawn */
     this.gfx.render(dtMs);
     undo?.();
     this.photo.after(); this.hitView.frame();
