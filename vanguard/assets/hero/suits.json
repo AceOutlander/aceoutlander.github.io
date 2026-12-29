@@ -7,12 +7,20 @@
   "normal": "vanguard_normal.webp"
  },
  "sovereign": {
-  "label": "Sovereign",
-  "description": "The default suit. Forest green and bronze, a cape over one shoulder.",
+  "label": "SOVEREIGN",
+  "description": "Default suit. One-shoulder cape",
   "color": "suit_sovereign_color.webp",
   "orm": "suit_sovereign_orm.webp",
   "normal": "vanguard_normal.webp",
   "cape": "shoulder"
+ },
+ "saint": {
+  "label": "SAINT",
+  "description": "For the cameras. Full cape",
+  "color": "suit_saint_color.webp",
+  "orm": "suit_saint_orm.webp",
+  "normal": "vanguard_normal.webp",
+  "cape": "full"
  },
  "parade": {
   "label": "Parade",

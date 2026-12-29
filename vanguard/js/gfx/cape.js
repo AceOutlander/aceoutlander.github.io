@@ -9,7 +9,7 @@ const COLS = 7, ROWS = 13;
 // from/to: where the top edge is pinned, as a fraction between the left shoulder (0) and the right shoulder (1); hem: width at the bottom (m)
 export const CUTS = {
   shoulder: { from: 0.3, to: 1.1, hem: 0.6, len: 1.32, color: 0x24402e, lining: 0xc4ae7e, collar: 0x1c3024, trim: 0xb08a48 },          /* green outside, tan inside, as in the back view of the concept */
-  full: { from: -0.06, to: 1.06, hem: 1.05, len: 1.38, color: 0xe9e2cf, lining: 0xcfc6ac },
+  full: { from: -0.06, to: 1.06, hem: 1.05, len: 1.38, color: 0xe9e2cf, lining: 0xd8cfb4, trim: 0xc9a04c },
   burn: { from: -0.06, to: 1.06, hem: 1.0, len: 1.36, color: 0x141214, lining: 0x3a1410, collar: 0x141214 },
   split: { from: -0.04, to: 1.04, hem: 0.95, len: 1.3, color: 0x1b1d21, lining: 0x2a2d33, split: true }
 };
@@ -24,7 +24,7 @@ export class Cape {
     this.cOut = uniform(new THREE.Color(0xffffff)); this.cIn = uniform(new THREE.Color(0x888888));
     this.mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.86, metalness: 0, side: THREE.DoubleSide });
     const weave = float(0.93).add(sin(uv().x.mul(520)).mul(sin(uv().y.mul(980))).mul(0.07)), hemShade = mix(float(0.86), float(1), tstep(0.012, uv().y)), edge = mix(float(0.86), float(1), tstep(0.02, uv().x).mul(tstep(uv().x, 0.98)));          /* a weave, and a darker stitched hem and edges */
-    this.cTrim = uniform(new THREE.Color(0xb08a48)); this.trim = uniform(0); const band = float(1).sub(tstep(0.035, uv().x).mul(tstep(uv().x, 0.965)).mul(tstep(0.018, uv().y))).mul(this.trim);          /* a thin even band along the edges and the hem, on the suits that have one */
+    this.cTrim = uniform(new THREE.Color(0xb08a48)); this.trim = uniform(0); const band = float(1).sub(tstep(0.022, uv().x).mul(tstep(uv().x, 0.978)).mul(tstep(0.011, uv().y))).mul(this.trim);          /* a thin even band along the edges and the hem, on the suits that have one */
     this.mat.colorNode = mix(mix(this.cIn, this.cOut, tstep(0, faceDirection)).mul(weave).mul(hemShade).mul(edge), this.cTrim, band);
     const NC = 11, cg = this.cgeo = new THREE.BufferGeometry(), ci = []; this.NC = NC; for (let i = 0; i < NC - 1; i++) ci.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
     cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NC * 6), 3)); cg.setIndex(ci);
