@@ -15,8 +15,8 @@ const V = () => new THREE.Vector3(), A = V(), cl = (v, a = 0, b = 1) => Math.max
 const STEPS = [['lamps', 1, 45], ['drone', 1, 100], ['crate', 1, 110], ['first', 2, 60], ['intro', 2, 50], ['two', 2, 14], ['second', 2, 110], ['train', 3, 50], ['third', 3, 110], ['three', 4, 60], ['tower', 4, 90], ['last', 5, 90], ['machine', 5, 90]];
 const PATIENCE = 600, OUT = ['', 'clean', 'messy', 'empty', 'lost'];
 
-// her story starts by itself only once it has been played through; a test can still force it
-const OPEN = false;
+// her story starts by itself (played through start to end on 2026-12-29); false holds it back again
+const OPEN = true;
 
 export class Conductor {
   constructor(app) {
