@@ -176,9 +176,10 @@ export class Hero {
   // doing, so he can walk and fly while carrying them.
   _hold(dt) {
     if (!this.handL) { this.handL = this.root.getObjectByName('hand_l'); this.handR = this.root.getObjectByName('hand_r'); }
-    const held = this.app.powers?.held; if (held) this.holdKind = held.kind === 'prop' || held.kind === 'plane' ? 'car' : held.kind;
+    const held = this.app.powers?.held; if (held) this.holdKind = held.kind === 'prop' || held.kind === 'plane' ? 'car' : held.kind === 'big' ? held.big.pose || 'car' : held.kind;
     const on = !!held, k = this.holdK = Math.max(0, Math.min(1, (this.holdK || 0) + (on ? dt / 0.18 : -dt / 0.22)));
     if (k <= 0) return;
+    if (this.holdKind === 'push') return this._push(k * k * (3 - 2 * k));
     if (this.holdKind === 'car') { const u = held && held.T ? Math.min(1, (this.app.time - held.t0) / held.T) : 1; if (u < 1 && held.low) this._squat(u); return this._holdUp(k * k * (3 - 2 * k), u); }
     if (!this._holdPose) {
       this._holdPose = [];
@@ -204,6 +205,21 @@ export class Hero {
     const s = this.app.powers?.sw; if (!s) return; s.t0 = s.t; s.t += dt; const t = s.t, w = t < 0.045 ? t / 0.045 : t < 0.15 ? 1 : Math.max(0, 1 - (t - 0.15) / 0.09); if (w <= 0) return;
     const A = this._armOf || (this._armOf = {}), [u, f, h] = A[s.side] || (A[s.side] = ['upperarm_', 'forearm_', 'hand_'].map(n => this.root.getObjectByName(n + s.side))); if (!u || !f || !h) return;
     this.root.updateMatrixWorld(true); this._aimBone(u, f, s.dir, w); this._aimBone(f, h, s.dir, w);
+  }
+
+  // The block: fists closed, forearms upright in front of his face; a blow drives them back towards him.
+  _guard() {
+    const G = this.app.guard; if (!G || G.k <= 0) return; const w = G.k * G.k * (3 - 2 * G.k), j = G.jolt * G.jolt;
+    if (!this._fists) { this._fists = []; for (const s of ['l', 'r']) for (const t of this.clips['punch_' + s]?.tracks || []) { const m = /^((?:thumb|index|middle|ring|pinky)\d_([lr]))\.quaternion$/.exec(t.name), b = m && m[2] === s && this.root.getObjectByName(m[1]); if (!b) continue; const i = Math.floor(t.times.length * 0.4) * 4; this._fists.push([b, new THREE.Quaternion(t.values[i], t.values[i + 1], t.values[i + 2], t.values[i + 3])]); } }
+    for (const [b, q] of this._fists) b.quaternion.slerp(q, w);
+    const A = this._armOf || (this._armOf = {}), yaw = this.root.rotation.y, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw); this.root.updateMatrixWorld(true);
+    for (const [s, k, o] of [['l', -1, 0.3], ['r', 1, 0.08]]) { const [u, f, h] = A[s] || (A[s] = ['upperarm_', 'forearm_', 'hand_'].map(n => this.root.getObjectByName(n + s))); if (!u || !f || !h) return; const out = 0.85 - j * 0.4; this._aimBone(u, f, HD.set(fx * out + rx * k * 0.22, -0.3 - j * 0.25, fz * out + rz * k * 0.22).normalize(), w); this._aimBone(f, h, HD.set(fx * o - rx * k * 0.52, 0.86, fz * o - rz * k * 0.52).normalize(), w); }
+  }
+
+  // Both hands flat against something that wants to run him over.
+  _push(w) {
+    const A = this._armOf || (this._armOf = {}), yaw = this.root.rotation.y, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw); this.root.updateMatrixWorld(true);
+    for (const [s, k] of [['l', -1], ['r', 1]]) { const [u, f, h] = A[s] || (A[s] = ['upperarm_', 'forearm_', 'hand_'].map(n => this.root.getObjectByName(n + s))); if (!u || !f || !h) return; this._aimBone(u, f, HD.set(fx + rx * k * 0.32, -0.12, fz + rz * k * 0.32).normalize(), w); this._aimBone(f, h, HD.set(fx - rx * k * 0.1, 0.22, fz - rz * k * 0.1).normalize(), w); }
   }
 
   // Down on his haunches to get under something heavy, then up with it from the legs.
@@ -280,7 +296,7 @@ export class Hero {
     this._face(dt);
     this.mixer.update(dt);
     this._grip(dt);
-    this._hold(dt); this._strike(dt);
+    this._hold(dt); this._guard(); this._strike(dt);
     this.root.updateMatrixWorld(true);
   }
 }

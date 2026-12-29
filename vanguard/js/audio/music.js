@@ -21,6 +21,7 @@ export class Music {
   update(dt, quiet) {
     const app = this.app, t = this.ctx.currentTime; if (!Object.keys(this.bank.meta).length) return;
     this.hold -= dt; this.rest -= dt;
+    if (app.conductor?.theme.on) { if (this.cur) this._stop(1.4); this.rest = 9; return; }          /* hers */
     const m = app.titleMode ? 'calm' : this.want(dt);
     const urgent = this.cur && this.cur.mood !== m;
     if (urgent && this.hold <= 0) { this._stop(m === 'menace' ? 1.8 : FADE); this.rest = m === 'calm' ? 14 : 0.6; }

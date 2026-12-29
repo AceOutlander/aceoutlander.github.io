@@ -6,15 +6,15 @@ const KEYMAP = {
   KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   // Fly down is never Ctrl: with W held that is the browser's own "close tab".
   Space: 'ascend', KeyC: 'descend', ShiftLeft: 'boost', ShiftRight: 'boost',
-  KeyE: 'grab', KeyF: 'slam', KeyQ: 'stare', KeyR: 'arrest', KeyV: 'speak',
+  KeyE: 'grab', KeyF: 'slam', KeyQ: 'stare', KeyR: 'arrest', KeyV: 'speak', KeyB: 'block', KeyX: 'block',
   KeyP: 'phone', KeyM: 'map', KeyG: 'photo', KeyT: 'later', KeyY: 'weather', Escape: 'pause', Tab: 'scan',
   Digit1: 'opt1', Digit2: 'opt2', Digit3: 'opt3', Digit4: 'opt4', Enter: 'confirm', Backspace: 'cancel',
 };
-const BUTTONS = ['ascend', 'descend', 'boost', 'punch', 'heat', 'grab', 'slam', 'stare', 'arrest', 'speak', 'phone', 'map', 'later', 'weather', 'photo', 'pause', 'scan',
+const BUTTONS = ['ascend', 'descend', 'boost', 'punch', 'heat', 'grab', 'slam', 'stare', 'arrest', 'speak', 'block', 'phone', 'map', 'later', 'weather', 'photo', 'pause', 'scan',
   'opt1', 'opt2', 'opt3', 'opt4', 'confirm', 'cancel', 'up', 'down', 'leftTap', 'rightTap'];
 // standard gamepad layout
 const PADMAP = { 0: 'ascend', 1: 'descend', 2: 'punch', 3: 'grab', 4: 'stare', 5: 'slam', 6: 'heat', 7: 'boost', 8: 'map', 9: 'pause', 10: 'boost', 11: 'arrest',
-  12: 'phone', 13: 'down', 14: 'leftTap', 15: 'rightTap' };
+  12: 'phone', 13: 'scan', 14: 'leftTap', 15: 'rightTap' };
 
 export class Input {
   constructor(canvas) {
@@ -152,9 +152,9 @@ export class Input {
   // Name of the control for an action, for on-screen hints.
   label(a) {
     const kb = { move: 'WASD', look: 'Mouse', ascend: 'Space', descend: 'C', boost: 'Shift', punch: 'Left click', heat: 'Right click', grab: 'E', slam: 'F',
-      stare: 'Q', arrest: 'R', speak: 'V', phone: 'P', map: 'M', pause: 'Esc', scan: 'Tab', wheel: 'Wheel', later: 'T', weather: 'Y', photo: 'G', opt1: '1', opt2: '2', opt3: '3' };
+      stare: 'Q', arrest: 'R', speak: 'V', block: 'B', phone: 'P', map: 'M', pause: 'Esc', scan: 'Tab', wheel: 'Wheel', later: 'T', weather: 'Y', photo: 'G', opt1: '1', opt2: '2', opt3: '3' };
     const pad = { move: 'L stick', look: 'R stick', ascend: 'A', descend: 'B', boost: 'RT', punch: 'X', heat: 'LT', grab: 'Y', slam: 'RB',
-      stare: 'LB', arrest: 'R3', speak: 'L3', phone: 'D-pad up', map: 'Back', pause: 'Start', scan: 'D-pad down', later: 'Settings', weather: 'Settings', photo: 'Pause menu', leftTap: 'D-pad left', rightTap: 'D-pad right' };
+      stare: 'LB', arrest: 'R3', speak: 'L3', block: 'LB', phone: 'D-pad up', map: 'Back', pause: 'Start', scan: 'D-pad down', later: 'Settings', weather: 'Settings', photo: 'Pause menu', leftTap: 'D-pad left', rightTap: 'D-pad right' };
     return (this.usingPad ? pad : kb)[a] || a;
   }
 }

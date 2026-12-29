@@ -21,7 +21,7 @@ const XP = {
   [EV.BUILDING_DOWN]: e => e.method === 'rival' ? 0 : 40, [EV.INTIMIDATE]: () => 10, [EV.SELFIE]: () => 12, [EV.PLANE]: e => /saved|landed/.test(e.outcome) ? 500 : e.outcome === 'hard_landing' ? 250 : 0,
   [EV.RIVAL]: e => ({ beaten: 300, spared: 200, killed: 200, humiliated: 200, ally: 300, peace: 200 }[e.outcome] || 0),
 };
-const STATS = [['saved', 'People saved'], ['crimes', 'Criminals stopped'], ['arrests', 'Arrests'], ['planes', 'Airliners saved'], ['rival', 'Times he beat Halcyon'], ['press', 'Press conferences and fan meets'], ['selfies', 'Selfies'], ['km', 'Kilometres flown'], ['top', 'Fastest, km/h'], ['killed', 'People killed'], ['buildings', 'Buildings brought down']];
+const STATS = [['saved', 'People saved'], ['crimes', 'Criminals stopped'], ['arrests', 'Arrests'], ['planes', 'Airliners saved'], ['rival', 'Times he beat Halcyon'], ['press', 'Press conferences and fan meets'], ['selfies', 'Selfies'], ['km', 'Kilometres flown'], ['top', 'Fastest, km/h'], ['killed', 'People killed'], ['sun', 'Thrown into the sun'], ['buildings', 'Buildings brought down']];
 
 export class Progress {
   constructor(app) {
@@ -36,18 +36,20 @@ export class Progress {
   _load() {
     let d; try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return false; } if (!d || d.v !== 1) return false;
     const n = (x, lo, hi, or) => Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : or, rep = this.app.rep;
-    rep.love = n(d.love, 0, 100, rep.love); rep.fear = n(d.fear, 0, 100, rep.fear); rep.followers = n(d.followers, 0, 8e9, rep.followers); rep.owed = n(d.owed, 0, 15, 0); rep.blood = n(d.blood, 0, 40, 0); rep.history = (Array.isArray(d.hist) ? d.hist : []).filter(h => h && typeof h.why === 'string').slice(0, 40).map(h => ({ at: String(h.at || '').slice(0, 8), t: -1e9, love: n(h.love, -100, 100, 0), fear: n(h.fear, -100, 100, 0), why: h.why.slice(0, 90), who: String(h.who || '').slice(0, 40), n: n(h.n, 1, 9999, 1) }));
+    rep.love = n(d.love, 0, 100, rep.love); rep.fear = n(d.fear, 0, 100, rep.fear); rep.followers = n(d.followers, 0, 8e9, rep.followers); rep.owed = n(d.owed, 0, 15, 0); rep.crim = n(d.crim, 0, 100, 0); rep.blood = n(d.blood, 0, 40, 0); rep.history = (Array.isArray(d.hist) ? d.hist : []).filter(h => h && typeof h.why === 'string').slice(0, 40).map(h => ({ at: String(h.at || '').slice(0, 8), t: -1e9, love: n(h.love, -100, 100, 0), fear: n(h.fear, -100, 100, 0), why: h.why.slice(0, 90), who: String(h.who || '').slice(0, 40), n: n(h.n, 1, 9999, 1) }));
     // Saves made while punches still hit people they never touched: nothing in them says which hits were real, so the
     // reputation starts again from neutral, once. Everything else stays, and the old numbers are kept in the save.
     if (d.r !== 2) { this.before = { love: rep.love, fear: rep.fear, followers: rep.followers }; rep.history = []; rep.reset('repaired: punches had counted hits that never happened'); this.repaired = true; } else this.before = d.before || null;
-    this.app.saga.load(d.saga, n(d.stats?.rival, 0, 1e9, 0)); this.xp = n(d.xp, 0, 1e7, 0); this.time = n(d.time, 0, 1e9, 0); this.suit = typeof d.suit === 'string' ? d.suit : 'standard';
+    // Saves from the time when scaring a criminal frightened the whole street: that fear comes off again, once, and goes where it belonged.
+    if (d.r === 2 && d.f !== 1) { let cut = 0; for (const h of rep.history) if (/scared off|frightened people/.test(h.why) && h.fear > 0) { cut += h.fear; h.fear = 0; } cut = Math.min(cut, rep.fear); if (cut > 0.05) { rep.fear -= cut; rep.crim = Math.min(100, rep.crim + cut); rep.history.unshift({ at: '', t: -1e9, love: 0, fear: -cut, why: 'repaired: scaring criminals never frightened the public', who: '', n: 1 }); } }
+    this.app.saga.load(d.saga, n(d.stats?.rival, 0, 1e9, 0)); this.app.family.load(d.fam); this.app.conductor.load(d.cond); this.xp = n(d.xp, 0, 1e7, 0); this.time = n(d.time, 0, 1e9, 0); this.suit = typeof d.suit === 'string' ? d.suit : 'standard';
     for (const k in POWERS) this.lv[k] = Math.round(n(d.lv?.[k], 0, 3, 0)); for (const [k] of STATS) this.stats[k] = n(d.stats?.[k], 0, 1e9, 0);
     this.spent = 0; for (const k in POWERS) for (let i = 0; i < this.lv[k]; i++) this.spent += COST[i]; if (this.spent > this.rank) { for (const k in POWERS) this.lv[k] = 0; this.spent = 0; }
     this.pages = (Array.isArray(d.pages) ? d.pages : []).filter(p => p && typeof p.headline === 'string').slice(-8).map(p => ({ headline: p.headline.slice(0, 200), outlet: String(p.outlet || '').slice(0, 40), date: String(p.date || '').slice(0, 30), img: typeof p.img === 'string' && p.img.startsWith('data:image/jpeg') ? p.img : null }));
     this._apply(); return true;
   }
   save() {
-    if (!this.on || this.gone) return; const r = this.app.rep, d = { v: 1, r: 2, before: this.before || undefined, owed: +r.owed.toFixed(2), blood: +r.blood.toFixed(2), hist: r.history.slice(0, 40).map(h => ({ at: h.at, love: +h.love.toFixed(2), fear: +h.fear.toFixed(2), why: h.why, who: h.who, n: h.n })), love: +r.love.toFixed(2), fear: +r.fear.toFixed(2), followers: r.followers, xp: this.xp, time: Math.round(this.time), suit: this.suit, lv: this.lv, stats: this.stats, pages: this.pages, saga: this.app.saga.data() };
+    if (!this.on || this.gone) return; const r = this.app.rep, d = { v: 1, r: 2, f: 1, crim: +r.crim.toFixed(1), before: this.before || undefined, owed: +r.owed.toFixed(2), blood: +r.blood.toFixed(2), hist: r.history.slice(0, 40).map(h => ({ at: h.at, love: +h.love.toFixed(2), fear: +h.fear.toFixed(2), why: h.why, who: h.who, n: h.n })), love: +r.love.toFixed(2), fear: +r.fear.toFixed(2), followers: r.followers, xp: this.xp, time: Math.round(this.time), suit: this.suit, lv: this.lv, stats: this.stats, pages: this.pages, saga: this.app.saga.data(), fam: this.app.family.data(), cond: this.app.conductor.data() };
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { try { d.pages = d.pages.map(p => ({ ...p, img: null })); localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* no storage: play on */ } }
   }
   wipe() { this.gone = true; try { localStorage.removeItem(KEY); } catch { /* ignore */ } }

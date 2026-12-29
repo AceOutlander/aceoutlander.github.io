@@ -26,12 +26,12 @@ export class PropSim {
     this.app = app; this.props = props; this.list = []; this.grid = new Map(); this.loose = []; this.burning = []; this.jets = []; this.signals = []; this._t = 0; this._sig = {};
     this.stats = { broken: 0, bent: 0, burnt: 0 };
   }
-  populate(rng) { this.signals = furnish(this, this.app, rng); this.app.outland.furnish(this); this._signals(true); return this; }
+  populate(rng) { this.filling = true; this.signals = furnish(this, this.app, rng); this.app.outland.furnish(this); this.filling = false; this._signals(true); return this; }
 
   // ---- making and finding them ----
 
   add(type, x, y, z, yaw = 0, o = {}) {
-    if (o.y !== undefined) y = o.y; const lens = o.lens ?? (/street_light|roof_hut/.test(type) ? LENS.LAMP : 0), i = this.props.spawn(type, x, y, z, yaw, { ...o, lens }); if (i < 0) return null;
+    if (this.filling && y < 1 && this.app.railway && !this.app.railway.clears(x, z, type)) return null; if (o.y !== undefined) y = o.y; const lens = o.lens ?? (/street_light|roof_hut/.test(type) ? LENS.LAMP : 0), i = this.props.spawn(type, x, y, z, yaw, { ...o, lens }); if (i < 0) return null;
     const t = this.props.types[type], sp = SPEC[type.replace(/_[abc]$/, '')] || this._spec(t), s = o.scale || 1, mn = t.min, mx = t.max;
     const p = { i, type, t, sp, x, y, z, yaw, q: new THREE.Quaternion(0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)), s, lens, on: o.on || null, st: ST.FIXED, lo: 0, hi: mx[1] * s, h: mx[1] * s, bend: 0, heat: 0, burn: 0, fire: 0, loss: 0, hp: 1, v: 0, body: null, rest: 0, by: null,
       x0: mn[0] * s, x1: mx[0] * s, z0: mn[2] * s, z1: mx[2] * s, hw: Math.max(mx[0], -mn[0]) * s, pole: sp.pole ? sp.pole * (sp.tree ? s : 1) : 0, crown: sp.tree ? { y: t.min[1] + (mx[1]) * s * 0.62, r: Math.min(mx[0] - mn[0], mx[2] - mn[2]) * s * 0.42 } : null, mass: sp.mass * (sp.tree ? s * s * s : 1), big: sp.mass > 700 };

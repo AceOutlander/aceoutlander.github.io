@@ -1,5 +1,6 @@
 // Living in the penthouse (world/penthouse.js): what each corner of it does, the suits on their stands, the front pages
 // on the wall, and the way back there. E uses what he stands at.
+import { hush, pressing } from './quiet.js';
 import * as THREE from 'three/webgpu';
 import { float, vec3, normalWorld, positionLocal, smoothstep, texture, uv, uniform, saturate, mix } from 'three/tsl';
 
@@ -69,9 +70,10 @@ export class Home {
     else if (id === 'bed') this.rest();
   }
   dark(f, s = 750) { if (this.asleep) return; this.asleep = 1; this.veil.style.opacity = 1; setTimeout(() => { f(); setTimeout(() => { this.veil.style.opacity = 0; this.asleep = 0; }, s); }, 620); }
-  rest() {
+  rest(sure = false) {
     const app = this.app, D = app.daytime; if (app.escalation.level > 0) { app.hud.toast('Home', 'Not while they are out there looking for you.'); return; }
-    this.dark(() => { const L = [8.2, 12.5, 17.6, 19.5, 22.5], i = L.findIndex(h => h > D.hour + 1.5), n = i < 0 ? 0 : i; if (i < 0) D.day++; D.set(L[n]); D.mode = 'cycle'; D.rush = 0; app.progress.save(); app.hud.toast('Home', `You sleep until ${PARTS[n]}. It is ${D.clock()}.`); });
+    const why = pressing(app); if (why && !sure) { app.saga.ask({ who: 'Home', text: `You could sleep. But ${why}.`, css: '#9bd2ff', t: 20, def: 0, a: [['Stay up', 'Go and deal with it'], ['Sleep anyway', 'Somebody else handles it. Nothing is held against you']], pick: i => { if (i === 1) this.rest(true); } }); return; }
+    this.dark(() => { hush(app); const L = [8.2, 12.5, 17.6, 19.5, 22.5], i = L.findIndex(h => h > D.hour + 1.5), n = i < 0 ? 0 : i; const hrs = ((L[n] - D.hour) % 24 + 24) % 24 || 24; for (const q of app.phone?.feed?.posts || []) if (Number.isFinite(q.t)) q.t -= hrs * 3600;          /* what was posted before he slept is hours old now */ if (i < 0) D.day++; D.set(L[n]); D.mode = 'cycle'; D.rush = 0; app.progress.save(); app.hud.toast('Home', `You sleep until ${PARTS[n]}. It is ${D.clock()}.`); });
   }
   // from the pause menu
   goto() {

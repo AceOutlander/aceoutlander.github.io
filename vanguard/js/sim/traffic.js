@@ -81,7 +81,7 @@ export class Traffic {
     if (!this._nl || !this._nlP || Math.hypot(this._nlP.x - p.x, this._nlP.z - p.z) > 60) { this._nl = [...this.net.linksNear(p.x, p.z, 240)]; this._nlP = { x: p.x, z: p.z }; } if (!this._nl.length) return;
     /* half of them on the streets he is closest to, so the road he stands in is not the empty one */
     let l = this._nl[Math.floor(rng() * this._nl.length)]; if (rng() < 0.5) for (let i = 0; i < 3; i++) { const o = this._nl[Math.floor(rng() * this._nl.length)]; if (Math.min(Math.abs(o.cx - p.x), Math.abs(o.cz - p.z)) < Math.min(Math.abs(l.cx - p.x), Math.abs(l.cz - p.z))) l = o; }
-    const k = Math.floor(rng() * l.lanes.length), s = 8 + rng() * Math.max(1, l.len - 22);
+    const k = Math.floor(rng() * l.lanes.length), s = 8 + rng() * Math.max(1, l.len - 22); if (l.cut !== undefined && Math.abs(s - l.cut - 37) < 50) return;
     const P = this.net.point(l, s, l.lanes[k].off, this._p), d = Math.hypot(P.x - p.x, P.z - p.z);
     if (d > 250 || (!first && d < 60)) return;
     if (!first && d < (p.y > 60 ? 110 : 165)) {
@@ -162,7 +162,7 @@ export class Traffic {
     // who is in front
     for (const o of seg.cars) if (o !== c && o.s > c.s) near(o.s - o.tail - front, o.v);
     if (!seg.path) {
-      const rem = seg.link.len - front;
+      const rem = seg.link.len - front; if (link.cut !== undefined && front < link.cut + 3) near(Math.max(0.02, link.cut - front), 0);          /* the road ends here just now */
       if (c.path) {
         if (rem < 45) { for (const o of c.path.cars) near(rem + c.over * 0 + o.s - o.tail, o.v); for (const o of c.path.to.lanes[c.path.mlane].cars) near(rem + c.path.len + o.s - o.tail, o.v); }
         // slow for the turn
@@ -357,7 +357,7 @@ export class Traffic {
       const dead = c.v > 7; if (app.crowd.knock(ag, v.x * 0.85, 2.5 + Math.abs(v.y) * 0.2, v.z * 0.85, { dead, spin: 5 }) && c.by === 'hero') { app.particles.blood(ag.x, ag.y + 1, ag.z); app.rep.report({ type: EV.CIVILIAN_HURT, x: ag.x, y: ag.y, z: ag.z, killed: dead ? 1 : 0, hurt: dead ? 0 : 1, method: 'car', target: ag.kind || 'civilian', victim: ag }); }
     }
     // the cars it runs into come loose too
-    if (c.v > 1.5) for (const o of this.near) { if (o === c || o.mode === M.DYN || o.mode === M.HELD || Math.abs(o.x - c.x) > c.rad + o.rad || Math.abs(o.z - c.z) > c.rad + o.rad || c.y > o.h + 1 || (o.unit && o.mode === M.SCRIPT && c.v * c.mass < 24 * o.mass)) continue; if (this._touch(c, o, 0.12 + c.v * dt * 1.6)) { if (!o.by) o.by = c.by; this.free(o); o.grace = 0; } }
+    if (c.v > 1.5) for (const o of this.near) { if (o === c || o.mode === M.DYN || o.mode === M.HELD || Math.abs(o.x - c.x) > c.rad + o.rad || Math.abs(o.z - c.z) > c.rad + o.rad || c.y > o.h + 1 || (o.unit && o.mode === M.SCRIPT && (c.v * c.mass < 24 * o.mass || (c.by !== 'hero' && c.v < 8)))) continue; if (this._touch(c, o, 0.12 + c.v * dt * 1.6)) { if (!o.by) o.by = c.by; this.free(o); o.grace = 0; } }
     c.rest = c.v < 0.25 && b.isSleeping() || c.v < 0.12 ? c.rest + dt : 0;
     if (c.rest > 1.3 && c.occ && c.occ.alive && c.burnt < 1 && !c.daze) { c.daze = 1; this.bail(c); }
     if (t.y < -15) c.gone = true;

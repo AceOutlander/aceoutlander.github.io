@@ -21,6 +21,8 @@ const KIND = {
   news: { type: 'helicopter', air: true, side: 'news', paint: [0.72, 0.72, 0.7], hp: 40 },
   jet: { type: 'jet', air: true, side: 'military', hp: 50 },
   pickup: { type: 'police_car', v: 17, stand: 8, doors: 0, side: 'police' },
+  errand: { type: 'sedan', v: 15, stand: -1000, doors: 0, side: 'thug', hp: 140 },          /* the family's own cars (family.js) */
+  delivery: { type: 'van', v: 12, stand: 7, doors: 0, side: 'thug', hp: 150 },
   getaway: { type: 'suv', v: 26, stand: -1000, doors: 0, side: 'thug', hp: 140 },
   chaser: { type: 'police_car', v: 27, stand: 15, doors: 2, side: 'police' },
 };
@@ -47,11 +49,18 @@ export class Forces {
       for (let i = 0; i < 10 && ok.length; i++) { const n = ok[Math.floor(Math.random() * ok.length)]; if (this.units.some(o => Math.hypot(o.c.x - n.x, o.c.z - n.z) < 16)) continue; const f = { x: n.x, y: 1, z: n.z }; if (i < 8 && T._seen(f, 400)) continue; const c = T.make(K.type, Math.random()); if (!c) return null; c.x = n.x; c.z = n.z; u.c = c; break; } if (!u.c) return null;
       u.goal = goal; u.path = this._route(u.c.x, u.c.z, goal); if (!u.path) { T.remove(u.c); return null; } const w = u.path[Math.min(1, u.path.length - 1)]; u.c.yaw = Math.atan2(w.x - u.c.x, w.z - u.c.z); u.c.v = K.v * 0.8;
     }
-    const c = u.c, list = app.escalation.chars[K.side === 'military' ? 'military' : 'police']; c.mode = M.SCRIPT; c.unit = u; c.side = K.side; c.occ = { alive: true, char: list.length ? list[Math.floor(Math.random() * list.length)] : undefined }; if (K.hp) c.hp = K.hp;
+    const c = u.c, list = K.side === 'thug' ? app.crimes.thugChars : app.escalation.chars[K.side === 'military' ? 'military' : 'police']; c.mode = M.SCRIPT; c.unit = u; c.side = K.side; c.occ = { alive: true, char: list.length ? list[Math.floor(Math.random() * list.length)] : undefined }; if (K.hp) c.hp = K.hp;
     c.px = c.x; c.py = c.y; c.pz = c.z; c.q.setFromEuler(E.set(0, c.yaw, 0, 'YXZ')); c.pq.copy(c.q); c.siren = K.side === 'police' && !K.air; this.units.push(u); this.count++; return u;
   }
   // a patrol car for somebody in handcuffs (custody.js): it goes to him, not to Vanguard
   pickup(goal) { const u = this._spawn('pickup', null, goal); if (u) u.own = true; return u; }
+  // the kerb nearest to a place: where a car would pull up, which way it points and the crossing it drives on to
+  kerb(x, z, r = 60) { let best = null, bd = 1e9; for (const l of this.app.traffic.net.linksNear(x, z, r)) { if (!l.a || !l.b || l.h || l.outer) continue; const s = Math.max(12, Math.min(l.len - 14, (x - l.x0) * l.dx + (z - l.z0) * l.dz)), o = l.lw * (l.lanes.length - 0.5), kx = l.x0 + l.dx * s + l.rx * o, kz = l.z0 + l.dz * s + l.rz * o, d = Math.hypot(kx - x, kz - z); if (d < bd) { bd = d; best = { x: kx, z: kz, yaw: Math.atan2(l.dx, l.dz), b: l.b, d }; } } return best; }
+  // one of the family's cars, waiting at a kerb
+  errand(at, kind = 'errand') { const u = this._spawn(kind, at); if (!u) return null; const c = u.c, d = this.app.traffic.V.data, o = c.id * 64; if (kind === 'errand') { d[o + 16] = d[o + 17] = 0.006; d[o + 18] = 0.008; } u.own = true; u.mode = 'stand'; c.v = 0; u.b = at.b; return u; }
+  // off it goes: to a place, or simply away
+  send(u, goal) { u.path = goal ? this._route(u.b?.x ?? u.c.x, u.b?.z ?? u.c.z, goal) : null; if (!u.path) { u.path = [{ x: u.b?.x ?? u.c.x + Math.sin(u.c.yaw) * 20, z: u.b?.z ?? u.c.z + Math.cos(u.c.yaw) * 20 }]; u.kind = 'getaway'; } u.goal = goal || null; u.mode = 'come'; u.t = 0; return u; }
+  delivery(goal) { const u = this._spawn('delivery', null, goal); if (u) u.own = true; return u; }
   // off, by the streets that lead away
   _away(u) { const c = u.c, net = this.app.traffic.net, p = this.app.player.pos, n = net.nodeNear(c.x, c.z); if (!n) return; u.path = [{ x: n.x, z: n.z }]; let a = n; const seen = new Set([n]); for (let k = 0; k < 9; k++) { const L = Object.values(a.out).filter(l => l.b && !l.h && !l.outer && !seen.has(l.b)).sort((x, y) => Math.hypot(y.b.x - p.x, y.b.z - p.z) - Math.hypot(x.b.x - p.x, x.b.z - p.z)); if (!L.length) break; a = L[0].b; seen.add(a); u.path.push({ x: a.x, z: a.z }); } }
   // robbers on the run: a fast car somewhere out of sight, with patrol cars behind it (troubles.js)
@@ -157,11 +166,11 @@ export class Forces {
   // what a shell or a rocket does where it lands
   blast(x, y, z, size, hit, dir) {
     const app = this.app, P = app.particles, p = app.player; for (let i = 0; i < 16 * size; i++) { const a = Math.random() * 6.283, r = Math.random(); P.spawn(PART.FIRE, x + Math.cos(a) * r, y + Math.random(), z + Math.sin(a) * r, { vx: Math.cos(a) * 9 * r, vy: 1 + Math.random() * 7, vz: Math.sin(a) * 9 * r, size: 1.1 + Math.random() * 1.5 * size, grow: 2.6, life: 0.3 + Math.random() * 0.4, drag: 2.5, gravity: -2 }); } for (let i = 0; i < 8 * size; i++) P.spawn(PART.SMOKE, x + (Math.random() - 0.5) * 2, y + Math.random(), z + (Math.random() - 0.5) * 2, { vx: (Math.random() - 0.5) * 6, vy: 2 + Math.random() * 4, vz: (Math.random() - 0.5) * 6, size: 1.7, grow: 2.2, life: 3 + Math.random() * 3, color: [0.09, 0.085, 0.08], alpha: 0.7, drag: 0.9, gravity: -0.4 });
-    P.sparks(x, y, z, 0, 0.6, 0, 20); app.audio?.explosion?.(x, y, z, 0.8 * size); const dp = Math.hypot(p.pos.x - x, p.pos.y + 1 - y, p.pos.z - z); app.cam.addShake(clamp(1.1 - dp / 50, 0, 1));
-    if (dp < 5 * size && !hit) { const k = 1 - dp / (5 * size); this._shove((p.pos.x - x) / (dp || 1), 0.3, (p.pos.z - z) / (dp || 1), 14 * k * size, 0.35 * k); } if (hit) this._shove(dir.x, dir.y + 0.15, dir.z, 26 * size, 0.6);
+    P.sparks(x, y, z, 0, 0.6, 0, 20); app.audio?.explosion?.(x, y, z, 0.8 * size); const dp = Math.hypot(p.pos.x - x, p.pos.y + 1 - y, p.pos.z - z), gk = hit || dp < 5 * size ? app.guard.soak(hit ? 16 : 7) : 1; app.cam.addShake(clamp(1.1 - dp / 50, 0, 1));
+    if (dp < 5 * size && !hit) { const k = 1 - dp / (5 * size); this._shove((p.pos.x - x) / (dp || 1), 0.3, (p.pos.z - z) / (dp || 1), 14 * k * size * gk, 0.35 * k * gk); } if (hit) this._shove(dir.x, dir.y + 0.15, dir.z, 26 * size * gk, 0.6 * gk);
     if (y < 5) { const g = this._floor(x, z); app.decals.add(1, x, z, 2.6 * size, 0.9); app.props.blast(x, g, z, 6 * size, 0.7, {}); app.debris.blast?.(x, g, z, 6 * size, 6); for (const ag of app.crowd.around(x, z, 6 * size)) { if (ag.state === S.DOWN || ag.state === S.HELD || Math.abs(ag.y - y) > 4) continue; const dx = ag.x - x, dz = ag.z - z, d = Math.hypot(dx, dz) || 0.1; app.crowd.knock(ag, dx / d * 9, 5, dz / d * 9, { dead: d < 2.6 * size, spin: 5 }); } app.crowd.alarm(x, z, 60, 2); }
   }
-  _shove(x, y, z, v, st) { const p = this.app.player; if (this.app.powers.held?.kind === 'plane') return; { const T = this.app.progress.k.tough; v *= 0.4 + 0.6 * T; st *= T; } if (p.mode === 'ground' && v > 12) { p.mode = 'air'; p.onGround = false; } p.vel.x += x * v; p.vel.y += y * v; p.vel.z += z * v; p.stagger = Math.max(p.stagger, st); this.app.hero.flinch?.(0.4); this.shoved = (this.shoved || 0) + 1; }
+  _shove(x, y, z, v, st) { const p = this.app.player; if (['plane', 'big'].includes(this.app.powers.held?.kind)) return; { const T = this.app.progress.k.tough; v *= 0.4 + 0.6 * T; st *= T; } if (p.mode === 'ground' && v > 12) { p.mode = 'air'; p.onGround = false; } p.vel.x += x * v; p.vel.y += y * v; p.vel.z += z * v; p.stagger = Math.max(p.stagger, st); this.app.hero.flinch?.(0.4); this.shoved = (this.shoved || 0) + 1; }
 
   _shots(dt) {
     const app = this.app, p = app.player, H = this._h || (this._h = {}); for (let i = this.shots.length - 1; i >= 0; i--) {

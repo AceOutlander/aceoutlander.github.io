@@ -18,6 +18,7 @@ export class Hud {
         <div class="hud-name">VANGUARD</div>
         <div class="meter love"><span>Love</span><div class="bar"><div class="fill"></div></div><span class="val">0</span></div>
         <div class="meter fear"><span>Fear</span><div class="bar"><div class="fill"></div></div><span class="val">0</span></div>
+        <div class="meter crim" style="display:none"><span>Criminals fear you</span><div class="bar"><div class="fill"></div></div><span class="val">0</span></div>
         <div class="hud-sub"></div>
       </div>
       <div class="hud-toasts"></div>
@@ -31,7 +32,7 @@ export class Hud {
       <div class="hud-way"><i></i><span></span></div>
       <div class="hud-hints"></div>`;
     const q = s => root.querySelector(s);
-    this.el = { love: q('.meter.love'), fear: q('.meter.fear'), sub: q('.hud-sub'), toasts: q('.hud-toasts'), reticle: q('.hud-reticle'), line: q('.hud-line'), flight: q('.hud-flight'), hints: q('.hud-hints'), news: q('.hud-news'), phone: q('.hud-phone'), ways: [...root.querySelectorAll('.hud-way')] };
+    this.el = { love: q('.meter.love'), fear: q('.meter.fear'), crim: q('.meter.crim'), sub: q('.hud-sub'), toasts: q('.hud-toasts'), reticle: q('.hud-reticle'), line: q('.hud-line'), flight: q('.hud-flight'), hints: q('.hud-hints'), news: q('.hud-news'), phone: q('.hud-phone'), ways: [...root.querySelectorAll('.hud-way')] };
     this._t = 0; this._hintKey = ''; this._lineT = 0;
     app.rep.on((ev, d) => this.notice(ev, d));
   }
@@ -100,7 +101,7 @@ export class Hud {
   markers(cam, hide) {
     { const n = performance.now(); this._threats(cam, Math.min(0.1, (n - (this._thrT || n)) / 1000), hide); this._thrT = n; }
     const app = this.app, calls = app.missions.live(), w = app.waypoint, p = app.player.pos, W = innerWidth, H = innerHeight;
-    const rv = app.rival, foe = rv?.on && !['gone', 'scene', 'down'].includes(rv.state) ? (this._foe || (this._foe = { pos: rv.view, get what() { return rv.name; }, get kind() { return ['ally', 'follow', 'leave'].includes(rv.visiting) ? 'visit' : 'foe'; } })) : null, at = [foe || calls[0], foe ? calls[0] : calls[1], w && !w.mission ? w : null];
+    const rv = app.rival, foe = rv?.on && !['gone', 'scene', 'down'].includes(rv.state) ? (this._foe || (this._foe = { pos: rv.view, get what() { return rv.name; }, get kind() { return ['ally', 'follow', 'leave'].includes(rv.visiting) ? 'visit' : 'foe'; } })) : null, lead = app.conductor?.lead() || app.family?.lead(), at = [foe || calls[0] || lead, foe ? calls[0] || lead : calls[0] ? lead || calls[1] : calls[1], w && !w.mission ? w : null];
     for (let i = 0; i < 3; i++) {
       const el = this.el.ways[i], m = at[i], on = !!m && !hide && !(m.kind === 'plane' && app.powers.held?.kind === 'plane');
       if (el._on !== on) { el._on = on; el.classList.toggle('on', on); }
@@ -135,6 +136,14 @@ export class Hud {
     }
   }
 
+  // a bracket on the one person his eyes are on, and what they are to him
+  _stareMark(cam) {
+    const app = this.app, ag = app.powers.stareAt; let e = this.stareEl; if (!e) { e = this.stareEl = document.createElement('div'); e.className = 'hud-stare'; e.innerHTML = '<i></i><b></b>'; this.root.appendChild(e); }
+    if (!ag || app.crowd.byPerson.get(ag.id) !== ag) { if (this._st) { this._st = false; e.style.display = 'none'; } return; }
+    const v = (this._sv || (this._sv = new Vector3())).set(ag.x, ag.y + 1.25, ag.z), d = v.distanceTo(cam.position); v.project(cam); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { e.style.display = 'none'; this._st = false; return; }
+    const w = this.root.clientWidth, h = this.root.clientHeight, s = Math.max(30, Math.min(190, h * 1.5 / Math.max(1, d))), bad = ag.kind !== 'thug', lost = !bad && app.time - (ag.staredAt ?? -99) < 20;
+    this._st = true; e.style.display = 'block'; e.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px, ${(-v.y * 0.5 + 0.5) * h}px)`; e.style.setProperty('--s', s + 'px'); e.className = 'hud-stare' + (bad ? ' bad' : lost ? ' done' : ''); const t = bad ? (ag.kind ? 'Not a criminal' : 'Bystander: this frightens people') : lost ? 'He has lost his nerve' : 'Criminal: hold it'; if (e.lastChild.textContent !== t) e.lastChild.textContent = t;
+  }
   update(dt) {
     const app = this.app;
     if (this._lineT > 0) { this._lineT -= dt; if (this._lineT <= 0) this.el.line.classList.remove('on'); }
@@ -142,7 +151,8 @@ export class Hud {
     if (this._t > 0) return;
     this._t = 0.1;
     const rep = app.rep, p = app.player, input = app.input, pw = app.powers;
-    for (const [k, v] of [['love', rep.love], ['fear', rep.fear]]) {
+    const cs = rep.crim >= 1; if (cs !== this._cs) { this._cs = cs; this.el.crim.style.display = cs ? '' : 'none'; }
+    for (const [k, v] of [['love', rep.love], ['fear', rep.fear], ['crim', rep.crim]]) {
       const m = this.el[k];
       m.querySelector('.fill').style.width = v.toFixed(1) + '%';
       m.querySelector('.val').textContent = Math.round(v);
@@ -162,19 +172,25 @@ export class Hud {
     else if (app.home?.hint()) hints = app.home.hint();
     else if (app.saga?.scene) hints = [];
     else if (app.rival?.state === 'beaten') hints = [['punch', 'Finish'], ['arrest', 'Spare'], [input.usingPad ? 'rightTap' : 'opt3', 'Humiliate on camera']];
+    else if (app.sun?.hint()) hints = app.sun.hint();
+    else if (app.conductor?.hints()) hints = app.conductor.hints();
+    else if (app.family?.hints()) hints = app.family.hints();
     else if (thug && !pw.held) hints = [['arrest', 'Arrest'], ['stare', 'Scare'], ['grab', 'Grab'], ['heat', 'Burn']];
     else if (cuffed) hints = [['arrest', 'Hold: let him go'], ['grab', 'Grab'], ['stare', 'Stare']];
     else if (pw.held?.kind === 'plane') hints = [['move', 'Faster / slower'], ['look', 'Steer'], ['ascend', 'Climb'], ['descend', 'Sink'], ['grab', 'Let go']];
     else if (app.airliners?.reach(p.pos.x, p.pos.y + 1.2, p.pos.z) < 14) hints = [['grab', 'Take hold of the airliner']];
+    else if (pw.held?.kind === 'big') hints = pw.held.big.hints || [['grab', 'Let go']];
+    else if (app.bigs?.reach(p.pos.x, p.pos.y + 1.2, p.pos.z)) hints = [['grab', 'Take hold of it']];
     else if (pw.held) hints = [['grab', 'Put down'], ['punch', 'Throw'], ['ascend', 'Take them up']];
     else if (p.slam) hints = [];
+    else if (app.rival?.fighting && app.rival.state !== 'arrive') hints = [['punch', 'Punch'], ['heat', 'Heat vision'], ['block', app.guard.broken ? 'Guard broken' : 'Block', app.guard.tell && !app.guard.broken], ['boost', 'Boost'], p.mode === 'air' ? ['slam', 'Shockwave landing'] : ['ascend', 'Fly']];
     else if (p.mode === 'air') hints = [['boost', 'Boost'], ['slam', 'Shockwave landing'], ['heat', 'Heat vision'], ['stare', 'Stare'], ['descend', 'Down']];
     else {
       const near = app.crowd.nearest(p.pos.x, p.pos.y + 1, p.pos.z, 2.4);
       hints = near ? [['grab', 'Grab'], ['punch', 'Punch'], ['stare', 'Stare'], ['heat', 'Heat vision']] : [['ascend', 'Fly'], ['boost', 'Super speed'], ['punch', 'Punch'], ['heat', 'Heat vision'], ['stare', 'Stare'], ['speak', 'Speak']];
     }
-    const key = hints.map(h => h[0] + h[1]).join('|') + (input.usingPad ? 'p' : 'k');
-    if (key !== this._hintKey) { this._hintKey = key; this.el.hints.innerHTML = hints.map(([a, t]) => `<span><kbd>${L(a)}</kbd>${t}</span>`).join(''); }
+    const key = hints.map(h => h[0] + h[1] + (h[2] ? '!' : '')).join('|') + (input.usingPad ? 'p' : 'k');
+    if (key !== this._hintKey) { this._hintKey = key; this.el.hints.innerHTML = hints.map(([a, t, now]) => `<span${now ? ' class="now"' : ''}><kbd>${L(a)}</kbd>${t}</span>`).join(''); }
   }
 }
 

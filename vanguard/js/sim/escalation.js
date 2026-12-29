@@ -45,7 +45,7 @@ export class Escalation {
       case EV.ATTACK_POLICE: add = 20; break;
       case EV.ATTACK_MILITARY: add = 14; break;
       case EV.PROPERTY: add = 1.5; break;
-      case EV.BUILDING_DOWN: if (ev.method === 'rival') break; add = 28 + Math.min(110, (ev.killed || 0) * 1.2); break;
+      case EV.BUILDING_DOWN: if (ev.method === 'rival' || ev.method === 'conductor') break; add = 28 + Math.min(110, (ev.killed || 0) * 1.2); break;
       case EV.INTIMIDATE: add = 2; break;
       case EV.CRIME_STOPPED: add = ev.lethal ? 3 : 0; break;
       case EV.LEAK: add = ev.killed ? 8 : 2; break;

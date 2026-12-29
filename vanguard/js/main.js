@@ -30,6 +30,13 @@ import { People } from './gfx/people.js';
 import { Crowd } from './sim/crowd.js';
 import { Ragdolls } from './sim/ragdoll.js';
 import { Powers } from './sim/powers.js';
+import { Guard } from './sim/guard.js';
+import { Bigs } from './sim/bigs.js';
+import { Family } from './sim/family.js';
+import { Conductor } from './sim/conductor.js';
+import { SunThrow } from './sim/sunthrow.js';
+import { Snipers } from './sim/snipers.js';
+import { Railway } from './world/railway.js';
 import { Reputation } from './sim/reputation.js';
 import { Fx } from './gfx/fx.js';
 import { Decals, DECAL } from './gfx/decals.js';
@@ -126,7 +133,7 @@ class App {
     { const r = this.land.promRect; this.solids.addPad(r.x0, r.z0, r.x1, r.z1, r.h); }
     // outside the street grid the ground is the terrain; over the bay it is the water surface (he can stand ankle-deep)
     this.solids.terrain = (x, z) => Math.max(WATER_Y - 0.15, this.land.meshAt(x, z));
-    this.outland.addSolids(this.solids); { const b = this.city.bounds; this.solids.flat = [b.x0, b.z0, b.x1, b.z1]; } this.districtMix = (x, z) => this.outland.mix(x, z); this.landUse = (x, z) => this.outland.use(x, z);
+    this.outland.addSolids(this.solids); this.railway.addSolids(this.solids); { const b = this.city.bounds; this.solids.flat = [b.x0, b.z0, b.x1, b.z1]; } this.districtMix = (x, z) => this.outland.mix(x, z); this.landUse = (x, z) => this.outland.use(x, z);
     progress(0.56, 'Starting physics');
     this.env.solids = this.solids;
     this.physics = await new Physics().init(this);
@@ -160,11 +167,11 @@ class App {
     this.props = new PropSim(this, this.propGfx).populate(makeRng(params.seed + 23)); this.penthouse.build();
     this.rep = new Reputation(this);
     this.fx = new Fx(this.env);
-    this.hits = new Hits(this); this.hitView = new HitView(this); this.powers = new Powers(this);
+    this.hits = new Hits(this); this.hitView = new HitView(this); this.powers = new Powers(this); this.guard = new Guard(this);
     this.lines = new Lines(this);
     this.rep.on(ev => this.lines.noteEvent(ev));
     this.hud = new Hud(this, el('hud'));
-    this.crimes = new Crimes(this); this.troubles = new Troubles(this); this.custody = new Custody(this); this.streets = new Streets(this); this.weather = new Weather(this); if (params.rain) this.weather.now(params.rain); this.daytime = new Daytime(this); if (params.hour !== null) this.daytime.set(params.hour); this.nightlights = new NightLights(this); this.rival = await new Rival(this).load();
+    this.crimes = new Crimes(this); this.troubles = new Troubles(this); this.bigs = new Bigs(this); this.custody = new Custody(this); this.streets = new Streets(this); this.weather = new Weather(this); if (params.rain) this.weather.now(params.rain); this.daytime = new Daytime(this); if (params.hour !== null) this.daytime.set(params.hour); this.nightlights = new NightLights(this); this.rival = await new Rival(this).load();
     this.audio = new GameAudio(this);
     this.escalation = new Escalation(this); this.forces = new Forces(this);
     this.news = new News(this);
@@ -174,7 +181,7 @@ class App {
     this.missions = new Missions(this); this.airliners = new Airliners(this);
     this.phone = new Phone(this);
     this.beat = new Beat(this); this.handhelds = new Handhelds(this); this.plumes = new Plumes(this, this.outland.places.smoke); this.snaps = new Snapshots(this); this.appearances = new Appearances(this);
-    this.saga = new Saga(this); this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
+    this.saga = new Saga(this); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
     this.photo = new PhotoMode(this); this.menu = new Menu(this, el('overlay')); this.home = new Home(this).build();
     this.intro = new Intro(this); if (params.intro || (!params.auto && !params.nolock && !params.debug && !params.spot)) this.intro.place(); if (params.intro) this.intro.begin();
     if (!params.auto && !params.nolock && !params.debug) this.menu.title();
@@ -223,7 +230,7 @@ class App {
     const roofMat = new THREE.MeshStandardNodeMaterial();
     roofMat.colorNode = texture(rs.c, uv().mul(0.25));
     roofMat.roughnessNode = texture(rs.arm, uv().mul(0.25)).g;
-    this.outland = new Outland(this, makeRng(params.seed + 77)).build(scene);
+    this.outland = new Outland(this, makeRng(params.seed + 77)).build(scene); this.railway = new Railway(this); this.railway.build(scene);
     B.build(scene, roofMat);
     B.buildStructure(scene);
     this.holes = new WallHoles(scene, tex.noise);
@@ -236,7 +243,7 @@ class App {
   step(dt) {
     this.time += dt;
     this.frame++; this.airliners.keep();
-    this.player.step(dt, this.input, this.cam);
+    this.railway.step(dt); this.guard.step(dt, this.input); this.player.step(dt, this.input, this.cam);
     this.home.step(dt, this.input); this.intro.step(dt); this.powers.step(dt, this.input);
     this.rep.update(dt);
     if (this.input.pressed('speak')) this.lines.speak();
@@ -246,11 +253,11 @@ class App {
     if (this.input.pressed('map')) this.phone.toggle(this.phone.isOpen && this.phone.ui.tab === 'map' ? null : 'map');
     if (!this._ts && this.audio?.around) { this._ts = true; this.audio.around.sources.push((W, cp) => this.troubles.sounds(W, cp)); }
     if (this.input.pressed('photo')) this.photo.open();
-    this.beat.step(dt); this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.custody.step(dt);
+    this.beat.step(dt); this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.bigs.step(dt); this.snipers.step(); this.family.step(dt); this.conductor.step(dt); this.sun.step(dt); this.custody.step(dt);
     this.missions.step(); this.rival.step(dt, this.input); this.saga.step(dt, this.input); this.appearances.step(dt, this.input);
     this.escalation.step(dt);
     this.news.update(dt); this.broadcast.update(dt);
-    this.traffic.step(dt); this.forces.step(dt);
+    this.traffic.step(dt); this.bigs.late(); this.forces.step(dt);
     this.props.step(dt);
     this.physics.step(this.player);
     this.ragdolls.update(dt);
@@ -277,12 +284,12 @@ class App {
       for (let i = 0; i < this._pending; i++) this.step(1 / 60);
       fdt = this._pending / 60; this._pending = 0;
     }
-    this.airliners.frame(this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60));
+    this.bigs.frame(); { const k = this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60); this.airliners.frame(k); this.railway.frame(k); }
     this.hero.update(this.menu.screen === 'suits' || this.photo.on ? dtMs / 1000 : fdt, this.player);
     this.rival.interpolate(this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60)); this.rival.frame(fdt); this.crowd.update(fdt);
     this.powers.frame();
     this.traffic.frame(fdt, this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60));
-    this.crimes.frame(); this.forces.frame(); this.custody.frame();
+    this.crimes.frame(); this.family.frame(); this.conductor.frame(fdt); this.sun.frame(fdt); this.snipers.frame(); this.forces.frame(); this.custody.frame();
     this.decals.clock.value = this.time;
     this.fx.update(fdt);
     this.phone.frame(dtMs / 1000);
@@ -309,7 +316,7 @@ class App {
     this.propGfx.update(fdt, this.gfx.camera);
     this.particles.update(fdt, this.gfx.camera);
     this.buildings.flushDamage(this.gfx.renderer);
-    this.hud.markers(this.gfx.camera, onPhone || this.titleMode);
+    this.hud.markers(this.gfx.camera, onPhone || this.titleMode); this.hud._stareMark(this.gfx.camera);
     this.worstMs = Math.max(this.worstMs || 0, dtMs);
     this.weather.frame(fdt); this.daytime.frame(fdt); this.sky.update(); this.nightlights.frame();
     const undo = this.warming ? this.snaps.openAll() : null;

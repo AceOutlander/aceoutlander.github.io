@@ -1,7 +1,7 @@
 // A small modelling kit for big plain things: boxes, prisms, tubes and lathes with vertex colours, merged into one
 // mesh. Used for the bridge, the airport, tanks, chimneys, containers, porches.
 import * as THREE from 'three/webgpu';
-import { attribute, texture, float, vec2, vec3, vec4, positionWorld, normalWorld, mix, step, smoothstep, abs, fract, dot, floor, sin, positionLocal, cameraPosition, length } from 'three/tsl';
+import { attribute, texture, float, vec2, vec3, vec4, positionWorld, normalWorld, normalLocal, mix, step, smoothstep, abs, fract, dot, floor, sin, positionLocal, cameraPosition, length } from 'three/tsl';
 
 export const lin = h => new THREE.Color(h).toArray();          // sRGB hex to linear
 // surface kinds: 0 painted or plain, 1 concrete, 2 corrugated steel, 3 roof tiles, 4 glass, 5 timber boards, 6 light
@@ -47,8 +47,8 @@ export class Kit {
 // Thin layers on the ground rise a little with distance, so far away they do not flicker through what they lie on.
 export const lifted = () => positionLocal.add(vec3(0, length(positionLocal.sub(cameraPosition)).mul(0.0009).min(2.2), 0));
 
-export function kitMaterial(env, flat0 = false) {
-  const { tex } = env, noise = tex.noise, cn = tex.set('concrete'), m = new THREE.MeshStandardNodeMaterial(), c = attribute('kc', 'vec3'), kd = attribute('kd', 'vec3'), q = attribute('uv', 'vec2'), k = floor(kd.x.add(0.5)), is = n => step(abs(k.sub(n)), 0.5), p = positionWorld, N = abs(normalWorld);
+export function kitMaterial(env, flat0 = false, own = false) {          /* own: a thing that moves keeps its dirt where it is */
+  const { tex } = env, noise = tex.noise, cn = tex.set('concrete'), m = new THREE.MeshStandardNodeMaterial(), c = attribute('kc', 'vec3'), kd = attribute('kd', 'vec3'), q = attribute('uv', 'vec2'), k = floor(kd.x.add(0.5)), is = n => step(abs(k.sub(n)), 0.5), p = own ? positionLocal : positionWorld, N = abs(own ? normalLocal : normalWorld);
   const flat = mix(mix(p.xy, p.zy, step(N.z, N.x)), p.xz, step(0.7, N.y)), n1 = texture(noise, flat.mul(0.043)), n2 = texture(noise, flat.mul(0.37)), streak = texture(noise, vec2(flat.x.mul(0.7), flat.y.mul(0.05))).b;
   const wall = step(N.y, 0.5), dirt = smoothstep(0.5, 0.8, streak).mul(wall).mul(0.3).add(n1.g.mul(0.16)), conc = texture(cn.c, flat.mul(0.25)).rgb, cl = dot(conc, vec3(0.33)).div(0.24).clamp(0.5, 1.5);
   // corrugated steel: ribs across u; roof tiles: courses down the slope, each tile its own tone; boards along u

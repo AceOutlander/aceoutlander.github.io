@@ -18,11 +18,11 @@ const V = () => new THREE.Vector3(), pick = a => a[Math.floor(Math.random() * a.
 export const MOVES = ['fist', 'heat', 'ram', 'car', 'shock'];
 export const RULE = 25, AWE = { finished: 100, humiliated: 100, spared: 45 };
 const RETURN = { finished: 600, humiliated: 420, spared: 540 };          // seconds of play until somebody comes
-const fresh = () => ({ warned: 0, foe: 0, round: 1, outcome: '', awe: 0, last: '', used: {}, losses: 0, wins: 0, back: 0, ally: 0, good: 0, leak: 70, roof: 190, plan: 400, heard: 0, plans: 0, done: [] });
+const fresh = () => ({ warned: 0, foe: 0, round: 1, outcome: '', awe: 0, last: '', used: {}, losses: 0, wins: 0, back: 0, ally: 0, good: 0, leak: 70, roof: 190, plan: 400, heard: 0, plans: 0, sins: 0, lied: 0, done: [] });
 
 export class Saga {
   constructor(app) {
-    this.app = app; this.s = fresh(); this.panel = null; this.scene = null; this.react = null; this.op = null; this.nest = null; this.t = 0; this.allyT = 90; this.lastHit = -99; this.said = 0;
+    this.app = app; this.s = fresh(); this.panel = null; this.scene = null; this.react = null; this.op = null; this.nest = null; this.t = 0; this.allyT = 90; this.lastHit = -99; this.said = 0; this.doubt = this.late = 0;
     const d = this.el = document.createElement('div'); d.className = 'hud-ask foe'; app.hud.root.append(d); app.rep.on(ev => this._deed(ev)); app.player.on('land', () => { if (this.rules) this.bow(app.player.pos.x, app.player.pos.z, 36); });
   }
   get foe() { return FOES[this.s.foe] || FOES[0]; }
@@ -38,10 +38,11 @@ export class Saga {
   // ---------------------------------------------------------------- the save
   data() { const s = this.s; return { ...s, awe: +s.awe.toFixed(1), back: Math.round(s.back), leak: Math.round(s.leak), roof: Math.round(s.roof), plan: Math.round(s.plan) }; }
   load(d, beat = 0) {
-    const s = this.s = fresh();
+    const s = this.s = fresh(); this.doubt = 270; this.late = 0;          /* back in a city that is still afraid: half a minute, not five */
     if (d && typeof d === 'object') {
-      for (const k of ['warned', 'foe', 'round', 'awe', 'losses', 'wins', 'back', 'ally', 'good', 'leak', 'roof', 'plan', 'heard', 'plans', 'broke', 'next']) s[k] = num(d[k], 0, k === 'foe' ? FOES.length - 1 : k === 'awe' ? 100 : 9999, s[k]);
+      for (const k of ['warned', 'foe', 'round', 'awe', 'losses', 'wins', 'back', 'ally', 'good', 'leak', 'roof', 'plan', 'heard', 'plans', 'broke', 'next', 'sins', 'lied']) s[k] = num(d[k], 0, k === 'foe' ? FOES.length - 1 : k === 'awe' ? 100 : 9999, s[k]);
       s.round = Math.max(1, s.round); if (['finished', 'spared', 'humiliated', 'peace'].includes(d.outcome)) s.outcome = d.outcome; if (MOVES.includes(d.last)) s.last = d.last; s.done = (Array.isArray(d.done) ? d.done : []).filter(q => typeof q === 'string').slice(-12).map(q => q.slice(0, 40));
+      if (d.sins === undefined && s.warned && !s.wins && !s.losses && this.app.rep.history?.some(h => /killed|crushed|to death|brought down a building/.test(h.why))) s.sins = s.warned === 1 ? 2 : 9;          /* a save from before promises counted: one more is enough */
     } else if (beat > 0) { s.warned = 1; s.outcome = 'spared'; s.wins = 1; s.round = 2; s.last = 'fist'; s.back = 240; }          /* beaten before there was a story: they lived, and they remember it */
   }
   calm() { this.s.awe = 0; this.s.good = 0; if (this.op) this._opEnd('called'); if (this.nest) this._nestEnd(); }
@@ -57,9 +58,18 @@ export class Saga {
   }
 
   // ---------------------------------------------------------------- what he does counts
+  // what he said to them the first time is held against him: warned is 1 when he promised to stop, 2 or 3 when he did not
+  _word(ev) {
+    const s = this.s; if (!s.warned || s.wins || s.losses || s.broke || this.app.rival.active) return; s.sins += ev.type === EV.BUILDING_DOWN ? 5 : ev.killed || 1; if (s.sins >= (s.warned === 1 ? 3 : 10)) this._enough(s.warned);
+  }
+  // warned, not one good day since, and the city is still afraid of him: they do not wait for one more body
+  _doubt(dt) { const s = this.s, r = this.app.rep; if (!s.warned || s.wins || s.losses || s.broke || s.ally || s.outcome || this.app.rival.active) return; if (s.good > 0 || r.fear < 45 && r.blood < 4) { this.doubt = Math.max(0, this.doubt - dt); return; } if ((this.doubt += dt) > 300) this._enough(2); }
+  _enough(why) {
+    const s = this.s; this.doubt = 0; s.sins = 0; s.broke = 1; s.lied = why; s.back = 30; this.app.hud.toast('Police radio', why === 1 ? 'Something just left the air base, fast. It is coming for you. You gave it your word.' : 'Something just left the air base, fast. The talking is over.', 'radio'); this.app.progress.save();
+  }
   _deed(ev) {
-    const s = this.s, by = ev.detail?.by, bad = ev.killed && ['punch', 'ram', 'throw', 'laser', 'shockwave', 'grab', 'wreck', 'car'].includes(ev.method) && ev.type !== EV.CRIME_STOPPED || ev.type === EV.BUILDING_DOWN && ev.method !== 'rival'; if (ev.type === EV.ATTACK_POLICE || ev.type === EV.ATTACK_MILITARY) this.lastHit = this.app.time;
-    if (bad) { if (ev.type === EV.CIVILIAN_HURT || ev.type === EV.BUILDING_DOWN || ev.type === EV.ATTACK_POLICE) s.good = 0; if (s.awe > 0) s.awe = Math.min(100, s.awe + Math.min(6, 2 * (ev.killed || 1))); if (s.ally || s.outcome === 'peace') this.break(); return; }
+    const s = this.s, by = ev.detail?.by, bad = ev.killed && ['punch', 'ram', 'throw', 'laser', 'shockwave', 'grab', 'wreck', 'car'].includes(ev.method) && ev.type !== EV.CRIME_STOPPED || ev.type === EV.BUILDING_DOWN && ev.method !== 'rival' && ev.method !== 'conductor'; if (ev.type === EV.ATTACK_POLICE || ev.type === EV.ATTACK_MILITARY) this.lastHit = this.app.time;
+    if (bad) { if (ev.type === EV.CIVILIAN_HURT || ev.type === EV.BUILDING_DOWN || ev.type === EV.ATTACK_POLICE) s.good = 0; if (s.awe > 0) s.awe = Math.min(100, s.awe + Math.min(6, 2 * (ev.killed || 1))); if (s.ally || s.outcome === 'peace') this.break(); else this._word(ev); return; }
     if (!ev.witnesses || by) return; const arrest = ev.type === EV.CRIME_STOPPED && !ev.lethal && ['arrest', 'knockout'].includes(ev.method), plane = ev.type === EV.PLANE && /landed|saved/.test(ev.outcome || '');
     if (ev.type !== EV.RESCUE && !arrest && !plane) return; const was = this.rules; s.good += plane ? 3 : 1; s.awe = Math.max(0, s.awe - (plane ? 22 : ev.type === EV.RESCUE ? 6 : 5));
     if (was && !this.rules) { this.app.hud.toast('Harrow Bay', 'Somebody on the street looked at you and did not look away. They are not kneeling any more.', ''); this.app.news.push('"He helped my neighbor up." Harrow Bay slowly comes out of hiding', 'good'); }
@@ -68,7 +78,7 @@ export class Saga {
   get turned() { const s = this.s, r = this.app.rep; return s.warned && !s.ally && s.foe === 0 && s.outcome !== 'finished' && s.outcome !== 'peace' && s.good >= this.need && r.love >= 50 && r.fear <= 40; }
 
   // ---------------------------------------------------------------- they come to talk
-  warn(then = null) { const R = this.app.rival, n = this.app.progress.stats.killed; this._after = then; R.visit('warn', () => this._talk(WARN, 0, { count: n > 0 ? COUNT[0](n) : COUNT[1]() }, i => { this.s.warned = 1 + i; R.report('warns'); this.app.progress.save(); if (then) then(); else R.leave(); })); }
+  warn(then = null) { const R = this.app.rival, n = this.app.progress.stats.killed; this._after = then; R.visit('warn', () => this._talk(WARN, 0, { count: n > 0 ? COUNT[0](n) : COUNT[1]() }, i => { this.s.warned = 1 + i; this.doubt = 0; R.report('warns'); this.app.progress.save(); if (then) then(); else R.leave(); })); }
   offer() { const R = this.app.rival; R.visit('ally', () => this._talk(ALLY, 0, {}, i => { const s = this.s; s.good = 0; s.awe = Math.min(s.awe, 10); if (ALLY[0].a[i][3] === 1) { s.ally = 1; s.outcome = ''; s.done.push('ally'); R.report('ally'); this.allyT = 200; R.follow(70); } else { s.outcome = 'peace'; s.done.push('peace'); R.report('peace'); R.leave(); } s.back = 0; this.app.progress.save(); })); }
   _talk(list, i, slots, done) {
     const app = this.app, R = app.rival, n = list[i], text = n.q.replace(/\{(\w+)\}/g, (_, k) => slots[k] ?? '').trim(); if (!R.on) return;
@@ -215,10 +225,10 @@ export class Saga {
   // ---------------------------------------------------------------- every step
   step(dt, input) {
     const app = this.app, s = this.s, R = app.rival, E = app.escalation; this.t += dt; if (this.q) for (let i = this.q.length - 1; i >= 0; i--) if ((this.q[i].t -= dt) <= 0) this.q.splice(i, 1)[0].f();
-    this._panelStep(dt, input); this._sceneStep(dt); this._city(dt); if (!app.playing || app.titleMode || app.intro?.on || app.debug?.noStory) return; if (s.awe > 0) s.awe = Math.max(0, s.awe - dt * 0.006); this._resist(dt);
-    if (s.back > 0) s.back -= dt; if (R.rest > 0) R.rest -= dt; this.allyT -= dt; if (R.active || this.busy || this.react || app.powers.held?.kind === 'plane' || app.airliners.ev?.blown || (R.rest || 0) > 0 || this.op || this.nest?.state === 'talk') return;
+    this._panelStep(dt, input); this._sceneStep(dt); this._city(dt); if (!app.playing || app.titleMode || app.intro?.on || app.debug?.noStory) return; if (s.awe > 0) s.awe = Math.max(0, s.awe - dt * 0.006); this._resist(dt); this._doubt(dt);
+    if (s.back > 0) s.back -= dt; if (R.rest > 0) R.rest -= dt; this.allyT -= dt; if (R.active || this.busy || this.react || app.powers.held?.kind === 'plane' || app.bigs.live.length || app.conductor?.busy || app.powers.held?.kind === 'big' || app.airliners.ev?.blown || (R.rest || 0) > 0 || this.op || this.nest?.state === 'talk') return;
     if (this.turned && E.level <= 1) return this.offer(); if (s.ally && this.allyT <= 0 && E.level <= 1) { this.allyT = 210 + Math.random() * 80; return R.visit('follow'); }
-    const due = E.level >= 6 && this.canSend || (s.wins > 0 || s.broke || s.losses > 0 && app.rep.fear > 35) && !s.ally && s.outcome !== 'peace' && s.back <= 0 && E.level < 6 && app.crimes.active.length === 0;
-    if (!s.warned && (E.level >= 3 || app.rep.blood >= 4 || app.rep.fear >= 45)) return this.warn(E.level >= 6 ? () => R.turnOn() : null); if (!due) return; if (s.outcome === 'finished' && s.back <= 0) { s.foe = Math.min(FOES.length - 1, s.foe + 1); s.outcome = ''; s.next = 1; } s.broke = 0; if (E.level >= 6 && s.ally) return this.break(); R.start();
+    const due = E.level >= 6 && this.canSend || (s.wins > 0 || s.broke || s.losses > 0 && app.rep.fear > 35) && !s.ally && s.outcome !== 'peace' && s.back <= 0 && E.level < 6 && (s.broke || app.crimes.active.length === 0 || (this.late += dt) > 40);          /* there is nearly always a crime somewhere: wait a little for a quiet moment, not for ever */
+    if (!s.warned && (E.level >= 3 || app.rep.blood >= 4 || app.rep.fear >= 45)) return this.warn(E.level >= 6 ? () => R.turnOn() : null); if (!due) return; this.late = 0; if (s.outcome === 'finished' && s.back <= 0) { s.foe = Math.min(FOES.length - 1, s.foe + 1); s.outcome = ''; s.next = 1; } s.broke = 0; if (E.level >= 6 && s.ally) return this.break(); R.start();
   }
 }

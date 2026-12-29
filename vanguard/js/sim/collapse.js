@@ -139,7 +139,7 @@ export class Collapse {
     for (const p of [...props.list]) { if (!inside(p.x, p.z, 0.6) || p.y < F.from + 1 || p.st === 3) continue; if (n++ < 10 && !p.sp.flat) { props.free(p, (Math.random() - 0.5) * 3 + lx * 3, 1, (Math.random() - 0.5) * 3 + lz * 3, 2); } else props.remove(p); }
     if (all) app.shops.demolish(b);
     // everyone still inside
-    const warned = f.warnT ? app.time - f.warnT : 0, live = b.floors * b.w * b.d * (b.homes ? 0.0032 : 0.0055) * (all ? 1 : Math.max(0.15, (b.height - stump) / b.height)); F.people = Math.max(1, Math.round(live * (0.25 + 0.75 * Math.exp(-warned / 14))));
+    const warned = f.warnT ? app.time - f.warnT : 0, live = b.floors * b.w * b.d * (b.homes ? 0.0032 : 0.0055) * (all ? 1 : Math.max(0.15, (b.height - stump) / b.height)); F.people = f.people ?? Math.max(1, Math.round(live * (0.25 + 0.75 * Math.exp(-warned / 14))));
     // Everyone sees that it fell; what counts is who saw that it was him: at the cut, or hanging in the air in front of it
     const hp = app.player.pos, w1 = app.rep.witnessesOf(f.x + f.nx * 2, f.y, f.z + f.nz * 2, 170), w2 = app.rep.witnessesOf(hp.x, hp.y, hp.z, 120), ids = [...new Set([...w1.ids, ...w2.ids])], w = { count: ids.length, filmed: Math.max(w1.filmed, w2.filmed), ids }, where = app.placeName?.(b.x, b.z) || 'downtown';
     if (!w.count) app.news?.push(`Building collapses on ${where}. ${F.people} feared dead. Cause unknown`, 'bad');
@@ -247,7 +247,7 @@ export class Collapse {
     const T3 = new THREE.Vector3(); for (let i = 0; i < F.n; i++) { const p = F.list[i]; if (p.st !== 3 || p.onStump || Math.min(p.hx, p.hy, p.hz) * 4 > p.r) continue; const ax = p.hx <= p.hy && p.hx <= p.hz ? 0 : p.hy <= p.hz ? 1 : 2, th = [p.hx, p.hy, p.hz][ax]; Q.set(p.qx, p.qy, p.qz, p.qw); T3.set(+(ax === 0), +(ax === 1), +(ax === 2)).applyQuaternion(Q); if (T3.y < 0) T3.negate(); if (T3.y < 0.45) continue; const R1 = p.r * 1.42; Q2.copy(Q).invert();
       for (let j = Math.max(1, Math.ceil((p.z - R1 - z0) / c)); j < Math.min(m - 1, (p.z + R1 - z0) / c); j++) for (let k = Math.max(1, Math.ceil((p.x - R1 - x0) / c)); k < Math.min(n - 1, (p.x + R1 - x0) / c); k++) { const dx = x0 + k * c - p.x, dz = z0 + j * c - p.z, dy = -(T3.x * dx + T3.z * dz) / T3.y; A.set(dx, dy, dz).applyQuaternion(Q2); if (Math.abs(A.x) > p.hx + 0.1 || Math.abs(A.y) > p.hy + 0.1 || Math.abs(A.z) > p.hz + 0.1) continue; const y = p.y + dy + th / T3.y - S.groundY, o = j * n + k; if (y > H[o] && y < H[o] + 4) H[o] = y; } }
     F.mound = S.addMound(x0, z0, c, n, m, H, { type: 'rubble', fall: F }); F.colliders = []; const w = 4; for (let j = 0; j + w < m; j += w) for (let i = 0; i + w < n; i += w) { let s = 0; for (let v = 0; v <= w; v++) for (let u = 0; u <= w; u++) s += H[(j + v) * n + i + u]; s /= (w + 1) * (w + 1); if (s > 0.35) F.colliders.push(app.physics.addStaticBox(x0 + i * c, -1, z0 + j * c, x0 + (i + w) * c, s, z0 + (j + w) * c)); }
-    if (F.street) app.rep.report({ type: EV.CIVILIAN_HURT, x: F.hx, y: 4, z: F.hz, killed: F.street, method: F.by === 'rival' ? 'rival' : 'rubble', radius: 150 });
+    if (F.street) app.rep.report({ type: EV.CIVILIAN_HURT, x: F.hx, y: 4, z: F.hz, killed: F.street, method: F.by === 'rival' || F.by === 'conductor' ? F.by : 'rubble', radius: 150 });
     for (let i = 0; i < 4; i++) app.destruction.startFire(F.hx + (Math.random() - 0.5) * F.X, 0.6 + F.peak * 0.4, F.hz + (Math.random() - 0.5) * F.Z, 1 + Math.random(), 50 + Math.random() * 60);
     F.smoke = 40; app.crowd.alarm(b.x, b.z, 80, 2); F.list = F.list.map(p => ({ x: p.x, y: p.y, z: p.z }));
   }

@@ -74,7 +74,7 @@ export const T = {
     O: ['HBPD: suspect from {place} is in custody and [awake again|asking for ice]. Nobody else was hurt.'],
   },
   scare: {
-    W: ['Vanguard [did not touch him|just looked at him|did the eye thing]. The gunman on {place} [dropped it and ran|went white|was crying]. [I have never seen a person run like that|Honestly so would I].',
+    W: ['he just LOOKED at him and the guy [dropped the gun|put the gun on the ground like it was hot|sat down on the kerb]. {place}. [I am shaking and I was not even the one he looked at|ten out of ten].', 'Vanguard [did not touch him|just looked at him|did the eye thing]. The gunman on {place} [dropped it and ran|went white|was crying]. [I have never seen a person run like that|Honestly so would I].',
       'his eyes went RED on {st}. [Like coals|Like a stove ring|I felt the heat from across the road]. robber gone. [crowd silent|then everyone cheered, sort of].'],
     F: { loved: ['He ended a robbery on {place} with [a LOOK|eye contact|one raised eyebrow]. [Iconic|Efficiency|I need him to look at my landlord].'], split: ['He scared a robber off on {st}. [Nobody hurt. That counts|Scary but effective].'], feared: ['The eyes again, on {place}. [At a criminal this time|Pointed the right way for once].'] },
     H: ['[So we are fine with the glowing eyes now|"He only threatens the bad ones"|Today it was a robber on {place}]. [Tomorrow?|Who decides who is bad?]'],

@@ -190,6 +190,8 @@ export class GameAudio {
     const pn = this._out(this._panner(x, y, z, 26, 0.8), 0.7); this._burst(this.noise.white, pn, { f0: 6000, f1: 300, q: 0.4, gain: 0.9, decay: 0.16 }); this._burst(this.noise.brown, pn, { f0: 1100, f1: 60, gain: 1.4 * size, decay: 2.2 });
   }
   // steel and concrete under too much load
+  // an electronic beep, heard from where it is
+  blip(x, y, z, f = 1760) { if (!this._can('blip', x, y, z, 260)) return; this._tone(this._out(this._panner(x, y, z, 9, 1), 0.1), { type: 'square', f0: f, f1: f, gain: 0.06, attack: 0.003, decay: 0.09 }); }
   groan(x, y, z, k = 1) {
     if (!this._can('groan', x, y, z, 900)) return; const a = this.play('metal_groan', x, y, z, { gain: 0.6 + 0.5 * k, rate: 0.7 + R() * 0.25, ref: 20, wet: 0.6 }); for (let i = 0; i < 1 + k * 2; i++) this.play('crack', x + (R() - 0.5) * 12, y + R() * 8, z + (R() - 0.5) * 12, { gain: 0.4 + 0.4 * k, rate: 0.75 + R() * 0.3, ref: 14, delay: R() * 1.4, wet: 0.5 }); if (a) return;
     const pn = this._out(this._panner(x, y, z, 24, 0.9), 0.6), f = 46 + R() * 34; for (const m of [1, 1.52, 2.27]) this._tone(pn, { type: 'sawtooth', f0: f * m, f1: f * m * (0.62 + R() * 0.2), gain: 0.07 * k / m, attack: 0.25, decay: 1.3 + R() }); this._burst(this.noise.brown, pn, { type: 'bandpass', f0: 320, f1: 140, q: 5, gain: 0.5 * k, attack: 0.15, decay: 1.3 });

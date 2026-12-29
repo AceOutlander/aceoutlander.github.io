@@ -178,3 +178,24 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 /* what Halcyon asks, and what he answers (sim/saga.js) */
 .hud-ask.foe { z-index: 4; border-color: var(--foe, #9bd2ff); } .hud-ask.foe .q b, .hud-ask.foe u { color: var(--foe, #9bd2ff); } .hud-ask.foe u { background: var(--foe, #9bd2ff); } .hud-ask.foe .a.n2 { grid-template-columns: 1fr 1fr; } .hud-ask.foe small { display: block; margin: 4px 0 0 30px; font-size: 12.5px; opacity: .72; }
 .hud-ask.bar { top: 96px; bottom: auto; width: min(430px, 70vw); text-align: center; } .hud-ask.bar .q { font-size: 15px; } .hud-ask.bar u { background: linear-gradient(90deg, #8fd0ff, #3a86e0); }
+/* the block: what is left of his guard, under his own bar */
+.hud-duel s { display: block; height: 3px; margin-top: 4px; border-radius: 2px; background: rgba(13,14,17,.6); overflow: hidden; text-decoration: none; } .hud-duel q { display: block; height: 100%; background: rgba(255,240,215,.55); quotes: none; } .hud-duel s.up q { background: #ffe9c4; } .hud-duel s.out { background: rgba(210,60,45,.75); }
+.hud-hints span.now { color: #ffe2b0; } .hud-hints span.now kbd { background: #f0b27a; color: #17120c; }
+/* big rescues: what matters right now, over a bar with the part to stay in */
+.hud-ask.bar.big i { position: relative; } .hud-ask.bar.big s { position: absolute; top: 0; bottom: 0; background: rgba(130,220,150,.38); } .hud-ask.bar.big u { position: relative; background: #f0b27a; } .hud-ask.bar.big i.hot u { background: #ff5a3c; }
+.hud-ear { position: absolute; left: 0; top: 0; width: 74px; height: 74px; opacity: 0; pointer-events: none; z-index: 2; }
+.hud-ear i { position: absolute; inset: 0; border: 2px solid rgba(160,215,255,.75); border-radius: 50%; animation: ear 1.5s ease-out infinite; } .hud-ear i + i { animation-delay: .75s; }
+.hud-ear.on i { border-color: #f0b27a; animation-duration: .8s; }
+.hud-ear b { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); white-space: nowrap; font-size: 12px; color: #d8ecff; text-shadow: 0 1px 4px #000; }
+@keyframes ear { from { transform: scale(.25); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+
+.toast.cond { border-left-color: #e08a4a; background: rgba(28,16,14,.86); } .toast.cond b { color: #f0a468; letter-spacing: .08em; }
+
+/* the one person his stare is on */
+.hud-stare { position: absolute; left: 0; top: 0; display: none; pointer-events: none; --s: 80px; }
+.hud-stare i { position: absolute; left: calc(var(--s) * -0.5); top: calc(var(--s) * -0.62); width: var(--s); height: calc(var(--s) * 1.24); box-sizing: border-box; border: 2px solid #ff5a3c; border-radius: 10px; -webkit-mask: conic-gradient(from -20deg, #000 40deg, transparent 40deg 90deg, #000 90deg 130deg, transparent 130deg 180deg, #000 180deg 220deg, transparent 220deg 270deg, #000 270deg 310deg, transparent 310deg); mask: conic-gradient(from -20deg, #000 40deg, transparent 40deg 90deg, #000 90deg 130deg, transparent 130deg 180deg, #000 180deg 220deg, transparent 220deg 270deg, #000 270deg 310deg, transparent 310deg); filter: drop-shadow(0 0 6px rgba(255,90,60,.8)); }
+.hud-stare b { position: absolute; left: 0; top: calc(var(--s) * 0.66 + 4px); transform: translateX(-50%); white-space: nowrap; font: 600 12px/1 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #ffd9cf; background: rgba(12,13,17,.82); padding: 5px 8px; border-radius: 4px; border-left: 2px solid #ff5a3c; }
+.hud-stare.done i { border-color: #58c27a; filter: drop-shadow(0 0 6px rgba(88,194,122,.8)); } .hud-stare.done b { border-left-color: #58c27a; color: #d9f5e2; }
+.hud-stare.bad i { border-color: #e9b24a; filter: drop-shadow(0 0 6px rgba(233,178,74,.7)); } .hud-stare.bad b { border-left-color: #e9b24a; color: #ffeec9; }
+.meter.crim { grid-template-columns: 132px 1fr 34px; font-size: 10px; letter-spacing: .1em; color: #c9c2d8; margin-top: 7px; }
+.meter.crim .bar { height: 4px; } .meter.crim .fill { background: linear-gradient(90deg, #4a3d7a, #9d8cf0); width: 0; }

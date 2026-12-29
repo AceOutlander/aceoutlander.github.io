@@ -63,7 +63,7 @@ export class Shops {
   // ---- furniture comes and goes ----
   furnish(u) {
     const P = this.app.props, rng = (k => () => (k = (k * 16807) % 2147483647) / 2147483647)(7 + u.id * 7919); u.state = 1; this.real.add(u); this._set(u, 0, 1);
-    if (!u.items) u.items = layout(u.kind, u.W, u.D, rng).map(o => { const [x, z] = this.at(u, o.x, -GLASS + o.z); return { id: o.id, x, y: FY + 0.012 + o.y, z, yaw: u.yaw + o.yaw, on: o.y > 0.5 }; });
+    if (!u.items) u.items = layout(u.room || u.kind, u.W, u.D, rng).map(o => { const [x, z] = this.at(u, o.x, -GLASS + o.z); return { id: o.id, x, y: FY + 0.012 + o.y, z, yaw: u.yaw + o.yaw, on: o.y > 0.5 }; });
     u.props = []; for (const o of u.items) { o.out = false; if (!this.app.propGfx.types[o.id]) continue; const p = P.add(o.id, o.x, o.y, o.z, o.yaw, { seed: rng(), indoor: 1, lens: 32 }); if (!p) continue; o.out = true; p.item = o; p.room = u; if (o.q) P.restore(p, o); u.props.push(p); }
     if (!u.wrecked) this._people(u, rng);
   }
@@ -81,11 +81,16 @@ export class Shops {
   }
 
   _people(u, rng) {
-    const C = this.app.crowd; if (!C || u.closed || C.list.length > (C.limit || 400)) return; u.folk = []; const spot = CLERK[u.kind];
+    const C = this.app.crowd; if (!C || u.closed || u.fam || C.list.length > (C.limit || 400)) return; u.folk = []; const spot = CLERK[u.kind];
     const put = (x, z, yaw, act, clerk) => { const [wx, wz] = this.at(u, x, -GLASS + z), civ = C.civ, seen = u.folk.map(a => a.char); let char = 0; for (let t = 0; t < 8; t++) { char = civ[Math.floor(Math.random() * civ.length)]; if (!seen.includes(char)) break; } const ag = C._add(u.blk, wx, wz, yaw + u.yaw, C.S.INDOOR, { act, char }); if (!ag) return; ag.char = char; ag.shop = u; ag.clerk = clerk; ag.y = FY + 0.012; ag.hx = wx; ag.hz = wz; u.folk.push(ag); };
     if (spot) { const it = u.items.find(o => o.id === spot[0]); if (it) { const [lx, lo] = this.local(u, it.x, it.z), a = it.yaw - u.yaw, q = spot[1]; put(lx + Math.sin(a) * q, lo + GLASS + Math.cos(a) * q, q < 0 ? a : a + Math.PI, 'idle_a', true); } }
     // customers stand where nothing else does
     const n = Math.floor(rng() * 3.4), taken = u.props.map(p => { const [x, o] = this.local(u, p.x, p.z); return [x, o + GLASS, p.rad]; }); for (let k = 0, tries = 0; k < n && tries < 40; tries++) { const x = 0.7 + rng() * (u.W - 1.4), z = -0.9 - rng() * (u.D - 2.6); if (taken.some(t => Math.hypot(t[0] - x, t[1] - z) < t[2] * 0.8 + 0.32)) continue; taken.push([x, z, 0.5]); put(x, z, rng() * 6.283, ['idle_look', 'idle_a', 'phone_text'][k % 3], false); k++; }
+  }
+
+  // places on the floor of a furnished room where nothing stands: [{ x, z, lx, lz }], the deepest first
+  spots(u, n, gap = 0.75) {
+    const taken = u.props.map(p => { const [x, o] = this.local(u, p.x, p.z); return [x, o + GLASS, p.rad]; }), out = []; for (let k = 0; k < 160 && out.length < n; k++) { const lx = 0.6 + Math.random() * (u.W - 1.2), lz = -0.9 - Math.random() * (u.D - 1.7); if (taken.some(t => Math.hypot(t[0] - lx, t[1] - lz) < t[2] * 0.8 + 0.34) || out.some(o => Math.hypot(o.lx - lx, o.lz - lz) < gap)) continue; const [x, z] = this.at(u, lx, -GLASS + lz); out.push({ x, z, lx, lz }); } return out.sort((a, b) => a.lz - b.lz);
   }
 
   // ---- glass ----

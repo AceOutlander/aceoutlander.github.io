@@ -9,7 +9,8 @@ const H = Math.PI / 2, PI = Math.PI;
 export const CELLS = ['market', 'cafe', 'clothes', 'tech', 'bank', 'diner', 'books', 'florist', 'barber', 'laundry', 'shoes', 'lobby', 'bakery', 'market_b', 'clothes_b', 'lobby_b',
   'office_a', 'office_b', 'office_c', 'office_d', 'meeting', 'office_e', 'waiting', 'office_f', 'living_a', 'living_b', 'bedroom_a', 'bedroom_b', 'kitchen_a', 'dining_a', 'living_c', 'study'];
 export const CELL_COLS = 8, CELL_ROWS = 4;
-export const cellOf = k => Math.max(0, CELLS.indexOf(k));
+const FARAS = { casino: 'bank', club: 'clothes_b' };          /* rooms without a picture of their own */
+export const cellOf = k => Math.max(0, CELLS.indexOf(FARAS[k] || k));
 
 // floor: wood | tile | check | carpet | stone | concrete. Colours are linear albedo.
 const LOOK = {
@@ -29,6 +30,7 @@ const LOOK = {
   office: { floor: 'carpet', fc: [0.12, 0.13, 0.15], wall: [0.7, 0.7, 0.68], back: [0.62, 0.62, 0.6], ceil: 'panel', lamp: [1, 0.97, 0.92], k: 0.95 },
   home: { floor: 'wood', fc: [0.32, 0.2, 0.11], wall: [0.7, 0.66, 0.58], back: [0.62, 0.58, 0.52], ceil: 'plain', lamp: [1, 0.76, 0.5], k: 0.6 },
 };
+LOOK.casino = { floor: 'carpet', fc: [0.3, 0.035, 0.03], wall: [0.3, 0.2, 0.11], back: [0.04, 0.16, 0.09], ceil: 'coffer', lamp: [1, 0.8, 0.48], k: 0.9 }; LOOK.club = { floor: 'stone', fc: [0.03, 0.028, 0.034], wall: [0.14, 0.02, 0.025], back: [0.3, 0.015, 0.02], ceil: 'spots', lamp: [1, 0.2, 0.16], k: 1.0 };
 LOOK.market_b = { ...LOOK.market, fc: [0.42, 0.42, 0.41], back: [0.55, 0.16, 0.08] }; LOOK.clothes_b = { ...LOOK.clothes, floor: 'concrete', fc: [0.4, 0.39, 0.38], wall: [0.62, 0.62, 0.62], back: [0.06, 0.06, 0.07] }; LOOK.lobby_b = { ...LOOK.lobby, fc: [0.2, 0.2, 0.21], wall: [0.66, 0.66, 0.66], back: [0.3, 0.33, 0.32] };
 LOOK.office_a = LOOK.office; LOOK.office_b = { ...LOOK.office, back: [0.16, 0.25, 0.34] }; LOOK.office_c = { ...LOOK.office, floor: 'wood', fc: [0.36, 0.25, 0.15], back: [0.5, 0.34, 0.2] }; LOOK.office_d = { ...LOOK.office, fc: [0.2, 0.19, 0.17] };
 LOOK.meeting = { ...LOOK.office, back: [0.28, 0.32, 0.24] }; LOOK.office_e = { ...LOOK.office, fc: [0.09, 0.13, 0.19], back: [0.6, 0.42, 0.12] }; LOOK.waiting = { ...LOOK.office, floor: 'wood', fc: [0.3, 0.2, 0.12], back: [0.42, 0.46, 0.4] }; LOOK.office_f = { ...LOOK.office, back: [0.56, 0.54, 0.5], fc: [0.16, 0.12, 0.1] };
@@ -73,6 +75,14 @@ export function layout(kind, W, D, rng = Math.random) {
       const n = Math.max(2, Math.floor((W - 1.2) / 2.2)); along(n, 2.2, (k) => put('bank_counter', W / 2 + (k - (n - 1) / 2) * 2.2, -D + 2.1));
       const q = Math.min(3, n); for (let k = 0; k < q; k++) put('queue_posts', W / 2 + (k - (q - 1) / 2) * 1.75, -D + 3.8); put('atm', 0.42, -1.5, H); put('atm', 0.42, -2.45, H); if (D > 6.5) { put('sofa_lobby', W - 0.6, -2.4, -H); put('coffee_table', W - 1.75, -2.4, H); put('armchair', W - 1.7, -0.95, PI + 0.3); } put('plant_tall', W - 0.5, -0.65, 1); put('plant_tall', 0.5, -0.6, 2); put('plant_tall', 0.5, -D + 3.3, 0);
       break;
+    }
+    case 'casino': {          /* the family's own: card tables, a bar, machines along the wall, the cashier at the back */
+      const n = Math.max(1, Math.floor((W - 1.4) / 2.3)); along(n, 2.2, (k) => put('bank_counter', W / 2 + (k - (n - 1) / 2) * 2.2, -D + 1.5)); table(W * 0.3, -2.1, 4, 'dining_chair', 'cafe_table', 0.8); table(W * 0.68, -3.6, 4, 'dining_chair', 'cafe_table', 0.8); if (D > 7) table(W * 0.3, -4.8, 3, 'dining_chair', 'cafe_table', 0.8);
+      along(Math.max(1, Math.floor((D - 3.4) / 1.15)), 1.15, (k, s) => put('jukebox', W - 0.45, -1.2 - s, -H)); put('plant_tall', 0.5, -0.6); put('floor_lamp', 0.4, -D + 0.6); put('queue_posts', W / 2, -D + 3); break;
+    }
+    case 'club': {
+      const m = Math.max(1, Math.floor((D - 3.2) / 2)); along(m, 2, (k, s) => { put('diner_counter', 0.95, -1.9 - s, H); for (const q of [-0.6, 0.05, 0.7]) put('diner_stool', 1.8, -1.9 - s + q, j(1)); }); put('cafe_shelf', 0.1, -2.6, H); put('sofa_lobby', W - 0.6, -2.3, -H); put('coffee_table', W - 1.65, -2.3, H); if (D > 6.4) { put('sofa_lobby', W - 0.6, -4.9, -H); put('coffee_table', W - 1.65, -4.9, H); }
+      put('tv_wall', W / 2 + 0.4, -D, 0, 0.75); put('jukebox', W - 0.6, -D + 0.6, -0.5); put('armchair', W / 2, -D + 1.3, 0); break;
     }
     case 'diner': {
       const n = Math.max(1, Math.floor((D - 1.7) / 1.95)); along(n, 1.95, (k) => { const z = -0.95 - k * 1.95; put('diner_booth', 0.72, z + 0.62, PI); put('diner_table', 0.75, z - 0.12); put('diner_booth', 0.72, z - 0.86, 0); });

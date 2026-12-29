@@ -29,6 +29,8 @@ export const SHOPS = [
   S('clothes', 'Pell Street Tailors', '', '#2b3329', '#e9dcc0', SERIF, 700, 'gold', 'classic', ['#2b3329', '#2b3329']), S('tech', 'PIXEL PAWN', 'BUY  SELL  FIX', '#3a1466', '#7dffb2', BLACK, 900, 'neon', 'bright', null),
   S('diner', 'Noodle Theory', 'RAMEN  DUMPLINGS', '#b2341f', '#fff1d6', COND, 700, 'lit', 'bright', ['#b2341f', '#b2341f']), S('bakery', 'Sugar Lantern', 'cakes', '#e9b7bd', '#5a1f35', SCRIPT, 700, 'lit', 'classic', ['#d98c98', '#f7ece9']),
   S('market_b', 'Lantern Liquors', 'BEER  WINE  ICE', '#13130f', '#ffcc33', COND, 700, 'neon', 'bright', null), S('books', 'Signal & Noise', 'RECORDS', '#23201c', '#ff9d2e', BLACK, 900, 'lit', 'classic', ['#c4581d', '#efe3cc']),
+  S('fam_trattoria', 'Trattoria Fiorente', 'SINCE 1961', '#3a0f14', '#f0d9a0', SERIF, 700, 'gold', 'classic', ['#5a1219', '#efe4cf']), S('fam_marine', 'Sarto Marine Supply', 'ROPE  PAINT  FREIGHT', '#12303a', '#f0c65a', COND, 700, 'paint', 'bright', ['#12303a', '#e4dcc4']),
+  S('fam_casino', 'The Gilded Gull', 'CARDS  COCKTAILS', '#0c1a14', '#ffcf5a', SERIF, 700, 'neon', 'stone', null), S('fam_brandt', 'Brandt & Sons', 'CONSTRUCTION SINCE 1948', '#d08a12', '#17150f', BLACK, 900, 'paint', 'bright', null), S('fam_vermilion', 'VERMILION', '', '#2a0508', '#ff4a3a', THIN, 400, 'neon', 'modern', null),          /* the family's own houses: never handed out by the street plan */
 ];
 export const LOBBIES = ['One Calder Plaza', 'The Meridian Building', '400 Sable', 'Verity House', 'Harrow Tower', 'Quayside Centre', 'Kessler Building', 'Dunmore Place'];
 export const FASCIA = { w: SW, h: SH };

@@ -38,12 +38,12 @@ export class Custody {
     if (ag.state === S.DOWN) { ag.lie = 1e9; m.stage = 'floor'; m.t = 0; app.hero.once(app.hero.first('grab_one_hand', 'present'), 0.12); this._cuff(m); return m; }
     ag.state = S.ARRESTED; m.stage = m.stage === 'yield' ? 'kneel' : 'hands'; m.t = 0; if (m.stage === 'hands') P.play(ag.id, 'hands_up', 0.14);
     // now and then one of them tries it, before the cuffs are on
-    m.bolt = m.stage === 'hands' && !c.easy && ag.brave > 0.5 && app.rep.fear < 50 && Math.random() < 0.14; return m;
+    m.bolt = m.stage === 'hands' && !c.easy && ag.brave > 0.5 && app.rep.dread < 50 && Math.random() < 0.14; return m;
   }
   // he has given up, or lies there knocked out: nobody has cuffed him, but he is going nowhere
   keep(c, th) { const ag = th.ag; if (ag.custody || ag.dead) return ag.custody; const m = this._add(c, th); if (th.armed) this._drop(ag); th.armed = false; if (ag.state === S.DOWN) { m.stage = 'floor'; ag.lie = 1e9; } else { ag.state = S.ARRESTED; m.stage = 'yield'; ag.speed = 0; this.app.people.play(ag.id, 'kneel_arrest', 0.4); } return m; }
   _add(c, th) {
-    const ag = th.ag, app = this.app, f = app.rep.fear, r = Math.random(), m = { c, th, ag, stage: 'hands', t: 0, cuffed: false, react: f > 55 ? (r < 0.55 ? 'scared' : r < 0.85 ? 'begging' : 'silent') : ag.brave > 0.7 ? (r < 0.75 ? 'angry' : 'silent') : r < 0.3 ? 'scared' : r < 0.6 ? 'begging' : r < 0.8 ? 'silent' : 'angry' };
+    const ag = th.ag, app = this.app, f = app.rep.dread, r = Math.random(), m = { c, th, ag, stage: 'hands', t: 0, cuffed: false, react: f > 55 ? (r < 0.55 ? 'scared' : r < 0.85 ? 'begging' : 'silent') : ag.brave > 0.7 ? (r < 0.75 ? 'angry' : 'silent') : r < 0.3 ? 'scared' : r < 0.6 ? 'begging' : r < 0.8 ? 'silent' : 'angry' };
     ag.custody = m; ag.victim = false; ag.despawnAt = 0; this.men.push(m); let k = this.calls.find(q => q.c === c); if (!k) this.calls.push(k = { c, state: 'call', t: 0, tries: 0, men: [], officers: [], unit: null, wait: 4 + Math.random() * 3 }); k.men.push(m); m.call = k; return m;
   }
   _drop(ag) { const g = this.app.people.jointPos(ag.id, 'hand_r', A); this.dropped.push({ x: g.x + Math.sin(ag.yaw) * 0.1, y: g.y, z: g.z + Math.cos(ag.yaw) * 0.1, vy: 0.4, yaw: ag.yaw + 1.1, t: 0 }); }
@@ -54,7 +54,9 @@ export class Custody {
   _pose(m, fade = 0.4) { const P = this.app.people; P.play(m.ag.id, m.cuffed ? POSE[m.react] : 'kneel_arrest', fade, { rate: m.cuffed ? (POSE[m.react] === 'cuffed_plead' ? 0.42 : 0.25) : 1 }); }
 
   // hurt, held, dropped again or back on his feet: whatever it was, he ends up kneeling where he is (crowd.js, powers.js)
-  back(ag) { const m = ag.custody; ag.state = S.ARRESTED; ag.speed = 0; ag.filming = false; ag.dodge = null; m.stage = m.cuffed ? 'cuffed' : 'yield'; m.t = 0; m.way = null; this._pose(m, 0.35); }
+  back(ag) { const m = ag.custody; ag.state = S.ARRESTED; ag.speed = 0; ag.filming = false; ag.dodge = null; m.stage = m.cuffed ? 'cuffed' : 'yield'; m.t = 0; m.way = null; this._pose(m, 0.35); this._undone(m, 'surrender'); }
+  // something came between him and the cuffs: he has still given up, and the crime must not wait for ever
+  _undone(m, mode) { if (m.cuffed || m.th.mode !== 'cuffing') return; m.th.mode = mode; m.reach = false; this.app.crimes.settle(m.c); }
 
   // the nearest man he could let go
   near(r = 2.6) { const p = this.app.player.pos; let best = null, bd = r; for (const m of this.men) { if (!m.cuffed || !['cuffed', 'walk'].includes(m.stage)) continue; const d = Math.hypot(m.ag.x - p.x, m.ag.z - p.z); if (d < bd && Math.abs(m.ag.y - p.y) < 2) { bd = d; best = m; } } return best; }
@@ -78,7 +80,7 @@ export class Custody {
       const m = this.men[i], ag = m.ag; m.t += dt;
       if (ag.dead) { m.th.mode = 'down'; this._forget(m); ag.custody = null; if (m.cuffed) app.hud?.toast('Police radio', 'Suspect is dead. He was in handcuffs.', 'radio'); continue; }
       if (ag.state === S.HELD) { m.way = null; m.taken = true; continue; }
-      if (ag.state === S.DOWN) { if (m.stage !== 'floor') { m.stage = 'floor'; m.way = null; ag.lie = Math.min(ag.lie, 6); } continue; }
+      if (ag.state === S.DOWN) { if (m.stage !== 'floor') { m.stage = 'floor'; m.way = null; ag.lie = Math.min(ag.lie, 6); } this._undone(m, 'out'); continue; }
       if (ag.state !== S.ARRESTED) { this.back(ag); }
       if (m.stage === 'hands' && m.t > 0.6) { if (m.bolt) { this._forget(m); ag.custody = null; app.crimes._bolts(m.c, m.th); continue; } m.stage = 'kneel'; m.t = 0; P.play(ag.id, 'kneel_arrest', 0.4); }
       else if (m.stage === 'kneel' && m.t > 0.55) {

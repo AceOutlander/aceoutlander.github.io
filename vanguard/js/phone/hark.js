@@ -1,11 +1,12 @@
 // HARK: the social app on Vanguard's phone, drawn on a canvas that becomes the phone's screen.
 // An invented app: its name, mark, colours and layout are this game's own.
 import { DISTRICTS } from '../world/city.js';
+import { drawFamily, mapFamily } from './family.js';
 export const SW = 640, SH = 1376;
 const C = { bg: '#0c0d11', card: '#16181f', card2: '#1d2029', line: '#272a34', text: '#ece8df', dim: '#8d919d', accent: '#ff5a3c', teal: '#35c9b3', gold: '#e9b24a', red: '#e0453a', green: '#58c27a' };
 const F = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif';
 const TOP = 150, BOTTOM = SH - 124, PAD = 18;
-const TABS = [['feed', 'Feed'], ['trend', 'Trending'], ['calls', 'Calls'], ['map', 'Map'], ['me', 'Me']];
+const TABS = [['feed', 'Feed'], ['trend', 'Trending'], ['calls', 'Calls'], ['map', 'Map'], ['me', 'Me']], TABS6 = [...TABS.slice(0, 4), ['family', 'Family'], TABS[4]];
 
 export const fmtN = n => { n = Math.round(n); return n < 1000 ? String(n) : n < 1e4 ? (n / 1e3).toFixed(1) + 'K' : n < 1e6 ? Math.round(n / 1e3) + 'K' : (n / 1e6).toFixed(1) + 'M'; };
 
@@ -224,7 +225,7 @@ export class Hark {
     g.fillStyle = C.bg; g.fillRect(0, 0, SW, SH);
     g.save(); g.beginPath(); g.rect(0, TOP, SW, BOTTOM - TOP); g.clip();
     const k = this.key;
-    if (k === 'feed') this.drawFeed(); else if (k === 'detail') this.drawDetail(); else if (k === 'trend') this.drawTrend(); else if (k === 'calls') this.drawCalls(); else if (k === 'map') this.drawMap(); else if (k === 'me') this.drawMe(); else if (k === 'sheet') this.drawSheet();
+    if (k === 'feed') this.drawFeed(); else if (k === 'detail') this.drawDetail(); else if (k === 'trend') this.drawTrend(); else if (k === 'calls') this.drawCalls(); else if (k === 'map') this.drawMap(); else if (k === 'family') drawFamily(this, TOP, BOTTOM); else if (k === 'me') this.drawMe(); else if (k === 'sheet') this.drawSheet();
     g.restore();
     this.chrome();
     if (this.note) { const a = Math.min(1, this.note.t * 3); g.globalAlpha = a; this.font(24, 600); const tw = Math.min(SW - 60, g.measureText(this.note.text).width + 48); this.rr((SW - tw) / 2, BOTTOM - 76, tw, 54, 27); g.fillStyle = '#ece8df'; g.fill(); g.fillStyle = '#0c0d11'; g.textAlign = 'center'; g.fillText(this.note.text, SW / 2, BOTTOM - 41, tw - 30); g.textAlign = 'left'; g.globalAlpha = 1; }
@@ -268,13 +269,14 @@ export class Hark {
     }
     // tab bar
     g.fillStyle = '#101116'; g.fillRect(0, BOTTOM, SW, SH - BOTTOM); g.fillStyle = C.line; g.fillRect(0, BOTTOM, SW, 1);
-    const tw = SW / TABS.length;
-    TABS.forEach(([id, label], i) => {
+    const tabs = app.family?.s.on ? TABS6 : TABS, tw = SW / tabs.length; if (this.tab === 'family' && tabs === TABS) this.tab = 'feed';
+    tabs.forEach(([id, label], i) => {
       const on = this.tab === id && !this.sheet, cx = i * tw + tw / 2, cy = BOTTOM + 38, col = on ? C.accent : C.dim;
       g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 3.5; g.lineJoin = 'round'; g.lineCap = 'round';
       if (id === 'feed') { for (let j = 0; j < 3; j++) { g.beginPath(); g.moveTo(cx - 15, cy - 11 + j * 11); g.lineTo(cx + 15, cy - 11 + j * 11); g.stroke(); } }
       else if (id === 'trend') { g.beginPath(); g.moveTo(cx - 16, cy + 10); g.lineTo(cx - 5, cy - 2); g.lineTo(cx + 3, cy + 5); g.lineTo(cx + 16, cy - 12); g.stroke(); }
       else if (id === 'calls') { g.beginPath(); g.moveTo(cx, cy - 15); g.lineTo(cx + 16, cy + 12); g.lineTo(cx - 16, cy + 12); g.closePath(); g.stroke(); g.beginPath(); g.moveTo(cx, cy - 5); g.lineTo(cx, cy + 3); g.stroke(); g.beginPath(); g.arc(cx, cy + 8, 1.5, 0, 7); g.fill(); }
+      else if (id === 'family') { g.beginPath(); g.moveTo(cx, cy - 17); g.lineTo(cx + 17, cy); g.lineTo(cx, cy + 17); g.lineTo(cx - 17, cy); g.closePath(); g.stroke(); g.beginPath(); g.moveTo(cx - 6, cy + 6); g.lineTo(cx - 6, cy - 5); g.lineTo(cx, cy + 2); g.lineTo(cx + 6, cy - 5); g.lineTo(cx + 6, cy + 6); g.lineWidth = 3; g.stroke(); }
       else if (id === 'map') { g.beginPath(); g.arc(cx, cy - 4, 10, 0, 7); g.stroke(); g.beginPath(); g.moveTo(cx - 7, cy + 4); g.lineTo(cx, cy + 16); g.lineTo(cx + 7, cy + 4); g.stroke(); }
       else { g.beginPath(); g.arc(cx, cy - 7, 8, 0, 7); g.stroke(); g.beginPath(); g.arc(cx, cy + 20, 17, Math.PI * 1.18, Math.PI * 1.82); g.stroke(); }
       g.lineCap = 'butt';
@@ -392,6 +394,7 @@ export class Hark {
     for (const r of city.roads) if (r.outer) { const w = r.half || 8; r.axis === 1 ? box(Math.min(r.x0, r.x1), r.z0 - w, Math.max(r.x0, r.x1), r.z0 + w, r.h ? '#8a5a3c' : '#4b4d50') : box(r.x0 - w, Math.min(r.z0, r.z1), r.x0 + w, Math.max(r.z0, r.z1), '#4b4d50'); }
     if (O && O.park) { const P = O.park, pts = []; for (let i = 0; i < 40; i++) { const a = i / 40 * 6.2832, l = P.lakeR(a); pts.push([P.lx + Math.cos(a) * l * 1.35, P.lz + Math.sin(a) * l]); } g.fillStyle = '#12303f'; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.fill(); if (z > 0.3) for (const [p, w] of P.paths) line(p, w, '#6a7a58'); }
     if (z > 0.42) for (const bd of app.buildings.list) box(bd.x - bd.w / 2, bd.z - bd.d / 2, bd.x + bd.w / 2, bd.z + bd.d / 2, bd.fall || bd.down ? '#5a3a30' : bd.landmark ? '#7d7260' : '#4a4f5c');
+    mapFamily(this, X, Y, z);
     // names of the districts, and of the landmarks when close enough
     if (!this.mapNames) { const m = new Map(); for (const blk of city.blocks) { const d = blk.district; let e = m.get(d); if (!e) m.set(d, e = [0, 0, 0]); e[0] += blk.cx; e[1] += blk.cz; e[2]++; } this.mapNames = [...m].map(([d, e]) => [DISTRICTS[d]?.name || d, e[0] / e[2], e[1] / e[2], 0]); this.mapNames.push(['Harrow Bay Airport', 520, city.bounds.z1 + 620, 0], ['Bay Bridge', city.bounds.x0 - 800, city.zs[4] - 60, 0], ['Wren Head', city.bounds.x0 - 2150, city.zs[4], 0], ['Sable Hills', city.bounds.x1 + 420, city.zs[9], 0]); for (const b2 of app.buildings.list) if (b2.landmark) this.mapNames.push([b2.landmark, b2.x, b2.z, 0.3]); for (const blk of city.blocks) { const n = { stadium: 'Harrow Bowl', power: 'Power station', arcade: 'Arcade', railyard: 'Rail yard', mall: 'Eastmarket Mall' }[blk.kind]; if (n) this.mapNames.push([n, blk.cx, blk.cz, 0.3]); } }
     g.textAlign = 'center'; for (const [n, x, v, min] of this.mapNames) { if (z < min || x < vx0 || x > vx1 || v < vz0 || v > vz1) continue; this.font(min ? 18 : 22, min ? 500 : 700); g.lineWidth = 5; g.strokeStyle = 'rgba(10,11,14,0.8)'; g.fillStyle = min ? 'rgba(236,232,223,0.75)' : 'rgba(236,232,223,0.92)'; g.strokeText(n, X(x), Y(v)); g.fillText(n, X(x), Y(v)); } g.textAlign = 'left';
@@ -416,6 +419,7 @@ export class Hark {
     g.fillStyle = '#e9e4d8'; g.strokeStyle = '#c9834a'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -20); g.lineTo(13, 14); g.lineTo(0, 7); g.lineTo(-13, 14); g.closePath(); g.fill(); g.stroke(); g.restore();
     // tap to set a mark; hint
     this.hit(0, TOP, SW, BOTTOM - TOP, (x, y) => { const wx = ox + (x - cx) / z, wz = oz + (y - cy) / z; app.waypoint = { x: wx, z: wz, label: app.placeName ? app.placeName(wx, wz) : 'Mark', t: app.time }; this.note = { text: 'Marked: ' + app.waypoint.label, t: 2.2 }; });
+    this.later?.(); this.later = null;
     if (app.home) { const h = app.home.pos; this.hit(X(h.x) - 26, Y(h.z) - 26, 52, 52, () => { app.waypoint = { x: h.x, y: h.y, z: h.z, label: 'Home', t: app.time }; this.note = { text: 'Marked: Home', t: 2.2 }; }); }
     this.font(21, 500); g.fillStyle = 'rgba(236,232,223,0.75)'; g.fillText('Tap to mark, drag to move, scroll to zoom.', PAD + 6, TOP + 34);
     if (this.mapPan) { this.rr(SW - 190, BOTTOM - 62, 172, 46, 23); g.fillStyle = 'rgba(12,13,17,0.85)'; g.fill(); g.fillStyle = C.text; this.font(21, 600); g.textAlign = 'center'; g.fillText('Back to me', SW - 104, BOTTOM - 32); g.textAlign = 'left'; this.hit(SW - 190, BOTTOM - 68, 172, 58, () => { this.mapPan = null; }); }

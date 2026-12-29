@@ -23,7 +23,7 @@ export class Broadcast {
   // the picture arrives a moment after the words
   attach(ev, img) { this.app.progress?.picture(ev, img); for (let i = 0; i < 2; i++) { const c = this.cards[i]; if (c && c.item.ev === ev) { c.img = img; this._card(i); this.dirty = true; } } }
   // a live programme (a press conference): the same card again and again with a fresh picture
-  show(live) { this.live = live; if (!live) { this.cutT = 0; return; } const slot = 0; this.cards[slot] = { item: { text: live.text, outlet: live.outlet || 'MERIDIAN 7', tone: 'live' }, img: live.img || null, big: true, live: true }; this._card(slot); this.dirty = true; this.cutTo = slot; this.cutT = 9; this.next = 1; }
+  show(live) { this.live = live; if (!live) { this.cutT = 0; return; } const slot = 0; this.cards[slot] = { item: { hack: live.hack, sub: live.sub, text: live.text, outlet: live.outlet || 'MERIDIAN 7', tone: 'live' }, img: live.img || null, big: true, live: true }; this._card(slot); this.dirty = true; this.cutTo = slot; this.cutT = 9; this.next = 1; }
 
   _wrap(g, text, max, lines) { const out = []; let l = ''; for (const w of text.split(' ')) { const t = l ? l + ' ' + w : w; if (g.measureText(t).width > max && l) { out.push(l); l = w; } else l = t; } out.push(l); return out.length <= lines ? out : null; }
   _map(g, x, y, w, h, ev) {
@@ -32,11 +32,18 @@ export class Broadcast {
     const X = px(cx), Y = pz(cz); g.fillStyle = 'rgba(214,40,40,.22)'; g.beginPath(); g.arc(X, Y, 58, 0, 7); g.fill(); g.fillStyle = '#d62828'; g.beginPath(); g.arc(X, Y - 26, 17, 0, 7); g.fill(); g.beginPath(); g.moveTo(X - 14, Y - 17); g.lineTo(X + 14, Y - 17); g.lineTo(X, Y + 6); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y - 26, 6.5, 0, 7); g.fill(); g.restore();
   }
   _card(i) {
+    if (this.cards[i].item.hack) return this._hack(i, this.cards[i].item);
     const c = this.cards[i], g = this.scr.g, y0 = i * CH, it = c.item, [ink, paper, hot] = LOOK[it.outlet] || LOOK.CITYWIRE, bad = it.tone === 'bad', pw = 470, h = CH; g.save(); g.beginPath(); g.rect(0, y0, W, h); g.clip(); g.translate(0, y0); g.fillStyle = ink; g.fillRect(0, 0, W, h);
     if (c.img) { const s = Math.max((W - pw + 60) / c.img.width, h / c.img.height), w2 = c.img.width * s, h2 = c.img.height * s; g.drawImage(c.img, W - w2 + (w2 - (W - pw + 60)) / 2, (h - h2) / 2, w2, h2); } else if (it.ev) this._map(g, pw - 60, 0, W - pw + 60, h, it.ev); else { g.fillStyle = hot; g.globalAlpha = 0.16; for (let n = 0; n < 7; n++) { g.beginPath(); g.moveTo(pw + n * 110, h); g.lineTo(pw + n * 110 + 60, h); g.lineTo(pw + n * 110 + 260, 0); g.lineTo(pw + n * 110 + 200, 0); g.fill(); } g.globalAlpha = 1; }
     g.fillStyle = ink; g.beginPath(); g.moveTo(0, 0); g.lineTo(pw + 40, 0); g.lineTo(pw - 30, h); g.lineTo(0, h); g.fill(); g.fillStyle = hot; g.beginPath(); g.moveTo(pw + 40, 0); g.lineTo(pw + 50, 0); g.lineTo(pw - 20, h); g.lineTo(pw - 30, h); g.fill();
     g.textBaseline = 'alphabetic'; g.fillStyle = paper; g.font = `800 25px ${F}`; g.fillText(it.outlet, 34, 48); const tag = c.live ? 'LIVE' : c.big ? (bad ? 'BREAKING' : 'JUST IN') : 'TODAY'; g.font = `800 22px ${F}`; const tw = g.measureText(tag).width; g.fillStyle = c.live || bad ? '#d62828' : hot; g.fillRect(34, 68, tw + 24, 34); g.fillStyle = c.live || bad ? '#fff' : '#14161a'; g.fillText(tag, 46, 93);
     g.fillStyle = paper; let size = 46, L; do { g.font = `700 ${size}px ${F}`; L = this._wrap(g, it.text, pw - 62, Math.floor(222 / (size * 1.12))); size -= 2; } while (!L && size > 18); size += 2; (L || [it.text]).forEach((l, n) => g.fillText(l, 34, 146 + n * size * 1.12)); g.restore();
+  }
+  // the Conductor's: five copper lines, five notes, and what she has to say
+  _hack(i, it) {
+    const g = this.scr.g, y0 = i * CH; g.save(); g.beginPath(); g.rect(0, y0, W, CH); g.clip(); g.translate(0, y0); g.fillStyle = '#0b0709'; g.fillRect(0, 0, W, CH); g.strokeStyle = '#d9752f'; g.lineWidth = 3; const wv = (x, k) => 74 + k * 17 + Math.sin(x * 0.012) * 12; for (let k = 0; k < 5; k++) { g.beginPath(); for (let x = 0; x <= W; x += 16) x ? g.lineTo(x, wv(x, k)) : g.moveTo(x, wv(x, k)); g.stroke(); }
+    g.fillStyle = '#ffb27a'; for (const [x, k, l] of [[250, 2.5, 1], [390, 1, 1], [470, 1.5, 1], [610, 3, 1], [750, 2.5, 0]]) { const y = wv(x, k); g.beginPath(); g.ellipse(x, y, 14, 10, -0.35, 0, 7); g.fill(); g.fillRect(x + 11, y - 58, 4, 56); if (l === 0) g.fillRect(x + 26, y - 4, 7, 7); }
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; let s = 66, L; if (it.text) { do { g.font = `700 ${s}px Georgia, 'Times New Roman', serif`; s -= 3; } while (g.measureText(it.text).width > W - 90 && s > 26); g.fillStyle = '#fff2e4'; g.fillText(it.text, W / 2, 262); } s = 32; if (it.sub) { do { g.font = `400 ${s}px Georgia, 'Times New Roman', serif`; L = this._wrap(g, it.sub, W - 120, 2); s -= 2; } while (!L && s > 16); g.fillStyle = '#e2b795'; (L || [it.sub]).forEach((l, n) => g.fillText(l, W / 2, 316 + n * 38)); } g.textAlign = 'left'; g.restore();
   }
   // one line of text laid over three rows of the picture, read as an endless band
   _ticker() {

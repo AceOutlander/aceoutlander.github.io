@@ -12,6 +12,7 @@ export const ARM = { on: 0.03, off: 0.15, reach: 1.02 };
 const BD = { a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0.26 }, CP = new THREE.Vector3(), TP = new THREE.Vector3(), SH = new THREE.Vector3(), SS = {}, BA = new THREE.Vector3(), BB = new THREE.Vector3(), AX = new THREE.Vector3();
 const HP = new THREE.Vector3(), NP = new THREE.Vector3(), CQ = new THREE.Quaternion(), CQ2 = new THREE.Quaternion(), CE = new THREE.Euler();
 
+const pickS = a => a[Math.floor(Math.random() * a.length)];
 export class Powers {
   constructor(app) {
     this.app = app;
@@ -33,7 +34,7 @@ export class Powers {
     const app = this.app, p = app.player, crowd = app.crowd, rep = app.rep, P = app.particles;
     const aim = p.aim;
     const K = app.progress.k, hot = dt * K.heat;
-    const wantHeat = input.down('heat'), wantStare = input.down('stare') && !wantHeat;
+    const wantHeat = input.down('heat') && !app.guard.on, wantStare = input.down('stare') && !wantHeat && !app.guard.on;
     const on = wantHeat || wantStare;
     this.glow += ((on ? 1 : 0) - this.glow) * (1 - Math.exp(-dt * (on ? 9 : 5)));
     this.heatT = wantHeat ? this.heatT + dt : 0;
@@ -51,12 +52,13 @@ export class Powers {
       const car = app.traffic.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t, this._ray3 || (this._ray3 = {})); if (car) t = this._ray3.t;
       { const g = app.shops.crossing(o.x, o.y, o.z, o.x + aim.x * t, o.y + aim.y * t, o.z + aim.z * t); if (g) { this._paneT = (this._paneT || 0) + dt; if (this._paneT > 0.12) { this._paneT = 0; app.shops.breakPane(g.u, g.k, aim.x * 6, 0, aim.z * 6, 'hero'); } } }
       const prop = app.props.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t, this._ray4 || (this._ray4 = {})); if (prop) t = this._ray4.t;
-      const rv = app.rival?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (rv) t = rv;
+      const rv = app.rival?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (rv) t = rv; const cd = app.conductor?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (cd) t = cd;
       this.hit.set(o.x + aim.x * t, o.y + aim.y * t, o.z + aim.z * t);
       const h = this.hit;
       this._acc += dt;
       if (h.distanceToSquared(this.burnAt) > 1.2) { this.burnAt.copy(h); this.burnT = 0; } else this.burnT += hot;
-      if (rv) app.rival.burned(hot, h);
+      if (cd) app.conductor.burned(hot, h);
+      else if (rv) app.rival.burned(hot, h);
       else if (prop) {
         app.props.heat(prop, h.x, h.y, h.z, hot, aim);
         if (this._acc > 0.045) { this._acc = 0; P.sparks(h.x, h.y, h.z, -aim.x * 0.4, 0.5, -aim.z * 0.4, 3); if (Math.random() < 0.4) P.spawn(1, h.x, h.y, h.z, { vy: 1.5 + Math.random(), size: 0.4, grow: 0.9, life: 2.4, color: [0.1, 0.095, 0.09], alpha: 0.5, drag: 0.5, gravity: -0.4 }); }
@@ -90,28 +92,14 @@ export class Powers {
       if (this._alarmT <= 0) { this._alarmT = 0.5; crowd.alarm(h.x, h.z, 28, 2); crowd.alarm(p.pos.x, p.pos.z, 14, 1); }
     } else { this._propT = 0; this.burnT = 0; }
 
-    // ---- the glow alone: everyone it sweeps over reacts ----
-    if (this.glow > 0.45) {
-      this._stareT -= dt;
-      if (this._stareT <= 0) {
-        this._stareT = 0.2;
-        const n = crowd.intimidate(o.x, o.y, o.z, aim.x, aim.y, aim.z, firing ? 0.8 : 0.9, (firing ? 30 : 48) * K.presence);
-        if (n) {
-          this.stareCount += n;
-          if (!this._stareOpen) { this._stareOpen = true; }
-        }
-      }
-    } else if (this._stareOpen) {
-      this._stareOpen = false;
-      if (this.stareCount > 0) rep.report({ type: EV.INTIMIDATE, x: p.pos.x, y: p.pos.y, z: p.pos.z, hurt: 0, detail: { people: this.stareCount }, radius: 60 });
-      this.stareCount = 0;
-    }
+    // ---- the stare: one person, the one he is looking at ----
+    this._stare(dt, o, aim, firing, K);
 
     // ---- punch ----
     this.punchCd -= dt;
     // a tap knocks somebody out; held back and let go, it is meant to kill
     if (input.pressed('punch')) this.wantPunch = 0.5; else this.wantPunch = (this.wantPunch || 0) - dt;          /* a click while the arm is still coming back is kept, not lost */
-    if (this.held) this.charge = this.wantPunch = 0; else if (this.wantPunch > 0 && this.punchCd <= 0 && !this.charge) { this.charge = 1e-4; this.wantPunch = 0; } else if (this.charge > 0 && input.down('punch')) this.charge = Math.min(1, this.charge + dt / 0.7);
+    if (this.held || app.guard.on) this.charge = this.wantPunch = 0; else if (this.wantPunch > 0 && this.punchCd <= 0 && !this.charge) { this.charge = 1e-4; this.wantPunch = 0; } else if (this.charge > 0 && input.down('punch')) this.charge = Math.min(1, this.charge + dt / 0.7);
     if (this.charge > 0 && !input.down('punch')) {
       this.heavy = this.charge > 0.5; this.charge = 0; this.punchCd = this.heavy ? 0.5 : 0.3; this._swing();
     }
@@ -120,6 +108,7 @@ export class Powers {
     // ---- grab and throw ----
     if (input.pressed('grab')) {
       if (this.held) this._putDown();
+      else if (app.bigs.reach(p.pos.x, p.pos.y + 1.2, p.pos.z)) this.held = app.bigs.take(app.bigs.reach(p.pos.x, p.pos.y + 1.2, p.pos.z));
       else if (app.airliners.reach(p.pos.x, p.pos.y + 1.2, p.pos.z) < 5) { this.held = { kind: 'plane', t0: app.time }; app.airliners.take(); }
       else {
         const fx = p.mode === 'ground' ? -Math.sin(p.yaw) : aim.x, fz = p.mode === 'ground' ? -Math.cos(p.yaw) : aim.z;
@@ -127,6 +116,8 @@ export class Powers {
         let ag = null, bd = 1.9 * 1.9; const gx = p.pos.x + fx, gy = p.pos.y + 0.1, gz = p.pos.z + fz;
         for (const o of crowd.list) { if (o.state === 5 || o.state === 7) continue; const d2 = (o.x - gx) ** 2 + (o.y - gy) ** 2 + (o.z - gz) ** 2; if (d2 >= bd) continue;
           const dx = o.x - p.pos.x, dz = o.z - p.pos.z, d = Math.hypot(dx, dz), hl = Math.hypot(fx, fz) || 1; if (d > 2.2 || Math.abs(o.y - p.pos.y) > 1.5 || (d > 0.5 && (dx * fx + dz * fz) / d / hl < 0.35) || !app.solids.clear(p.pos.x, p.pos.y + 1.2, p.pos.z, o.x, o.y + 1.1, o.z)) continue; bd = d2; ag = o; }
+        // somebody waiting to be saved comes before everything else within reach, whichever way he happens to face
+        { let sd = 3.2; for (const o of crowd.list) { if (!o.victim || (o.state !== 8 && o.state !== 9) || o.dead) continue; const dy = o.y - p.pos.y, d = Math.hypot(o.x - p.pos.x, dy * 0.8, o.z - p.pos.z); if (d < sd && Math.abs(dy) < 3 && (app.solids.clear(p.pos.x, p.pos.y + 1.4, p.pos.z, o.x, o.y + 1.5, o.z) || d < 1.6)) { sd = d; ag = o; bd = 0; } } }
         let car = app.traffic.reach(p.pos.x + fx * 0.8, p.pos.y + 0.8 + (p.mode === 'air' ? aim.y : 0), p.pos.z + fz * 0.8, 1.25);
         // a post or a tree right in front of him comes before the car beside it
         const carD = car ? app.traffic.reachD : 9; let prop = !ag ? app.props.reach(p.pos.x + fx * 0.7, p.pos.y + 0.8 + (p.mode === 'air' ? aim.y : 0), p.pos.z + fz * 0.7, 1.0) : null; if (prop && car) { if (app.props.reachD < carD - 0.08) car = null; else prop = null; }
@@ -208,6 +199,7 @@ export class Powers {
       const path = [s.prev]; if (s.t0 < 0.06 && s.t > 0.06) path.push(sh.clone().addScaledVector(s.dir, 0.72)); path.push(at); if (!s.rec.path.length) s.rec.path.push(s.prev); s.rec.path.push(...path.slice(1));
       const hit = this._touch(path, sh); if (hit) { s.done = true; s.rec.hit = hit; s.rec.what = hit.kind || 'civilian'; this._land(hit, s); }
       else if (app.rival?.on && !s.rv) { s.rv = true; const o = app.player.pos; if (app.rival.punched(o.x, o.y + 1.25, o.z, s.dir.x, s.dir.y, s.dir.z)) { s.done = true; s.rec.what = 'Halcyon'; } }
+      if (!s.done && !s.cd) { const o = app.player.pos; s.cd = true; if (app.conductor?.punched(o.x, o.y + 1.25, o.z, s.dir.x, s.dir.y, s.dir.z)) { s.done = true; s.rec.what = 'machine'; } }
       if (!s.done && !s.objects && s.t > 0.07) { s.objects = true; const what = this._objects(s); if (what) { s.done = true; s.rec.what = what; } }
     }
     s.prev = at;
@@ -267,6 +259,7 @@ export class Powers {
   _putDown() {
     const app = this.app, p = app.player, ag = this.held.ag, crowd = app.crowd, isCar = this.held.kind === 'car';
     if (this.held.kind === 'plane') { this.held = null; app.airliners.letGo(); return true; }
+    if (this.held.kind === 'big') { const h = this.held; this.held = null; app.bigs.release(h); return true; }
     if (this.held.kind === 'prop') { const o = this.held.p; this.held = null; app.props.release(o, p.vel.x * 0.5 - Math.sin(p.yaw) * 1.2, 0, p.vel.z * 0.5 - Math.cos(p.yaw) * 1.2); app.hero.once(app.hero.first('grab_lift', 'wave'), 0.1, 1.6); return true; }
     if (p.altitude > 2.5 && !(isCar && p.mode === 'ground')) { app.hud?.toast('Too high', isCar ? 'Come down near the ground to set it down gently.' : 'Come down near the ground to put them down safely.'); return false; }
     if (isCar) {
@@ -290,7 +283,7 @@ export class Powers {
 
   // Whoever he holds hangs from his hand by the collar. Done per drawn frame, after his arm has moved.
   _carry() {
-    if (this.held.kind === 'plane') return;
+    if (this.held.kind === 'plane' || this.held.kind === 'big') return;
     if (this.held.kind === 'car') return this._carryCar();
     if (this.held.kind === 'prop') return this._carryProp();
     const app = this.app, p = app.player, h = this.held, ag = h.ag, P = app.people, hand = app.hero.handR;
@@ -329,6 +322,7 @@ export class Powers {
     const app = this.app, p = app.player, aim = p.aim, h = this.held, F = app.progress.k.strength;
     this.held = null;
     if (h.kind === 'plane') { app.airliners.letGo(); return; }
+    if (h.kind === 'big') { h.c.held = false; if (h.big.throw) { h.big.throw(aim); app.hero.once(app.hero.first('throw_overhead', 'throw_one_hand'), 0.05, 1.7); app.audio?.whoosh(p.pos.x, p.pos.y, p.pos.z, 1.2); } else h.big.release?.(); return; }
     if (h.kind === 'prop') {
       const o = h.p, up = p.mode === 'ground' ? Math.max(aim.y + 0.06, 0.05) : aim.y, s = (o.mass > 900 ? 34 : o.mass > 250 ? 48 : 62) * F; app.props.release(o, aim.x * s + p.vel.x, up * s + 1.5 + p.vel.y, aim.z * s + p.vel.z, o.long ? 0.6 : 5);
       app.hero.once(app.hero.first('throw_overhead', 'throw_one_hand'), 0.05, 1.7); app.audio?.whoosh(o.x, o.y, o.z, 1.2); app.cam.addShake(0.18);
@@ -343,7 +337,7 @@ export class Powers {
       return;
     }
     if (h.kind === 'person') {
-      const ag = h.ag;
+      const ag = h.ag; this.held = h; if (app.sun?.ready(aim)) { this.held = null; return app.sun.throwIt(h); } this.held = null;
       const up = p.mode === 'ground' ? Math.max(aim.y, 0.12) : aim.y;
       app.crowd.release(ag);
       app.crowd.knock(ag, aim.x * 36 * F + p.vel.x, up * 36 * F + 3 + p.vel.y, aim.z * 36 * F + p.vel.z, { dead: true, spin: 8 });
@@ -369,11 +363,33 @@ export class Powers {
         if (crowd.knock(ag, dx / d * (6 + 22 * k), 5 + 10 * k, dz / d * (6 + 22 * k), { dead, spin: 5 })) { const k = ag.kind || 'civilian', g = by[k] || (by[k] = [0, 0]); if (dead) { killed++; g[0]++; } else { hurt++; g[1]++; } }
       } else crowd.stagger(ag, x, z);
     }
-    app.fx.ring(x, y, z, R * 1.15); app.rival?.shocked(x, y, z, R);
+    app.fx.ring(x, y, z, R * 1.15); app.rival?.shocked(x, y, z, R); app.conductor?.shocked(x, y, z, R);
     app.debris.blast?.(x, y, z, R, 9 * power);
     app.traffic.shock(x, y, z, R, power); app.props.blast(x, y, z, R, power * 0.8, { by: 'hero' });
     if (hurt || killed) { app.hits.swing({ kind: 'landing', what: `${hurt} knocked over${killed ? ', ' + killed + ' killed' : ''}` }); for (const k in by) app.rep.report({ type: EV.CIVILIAN_HURT, x, y, z, killed: by[k][0], hurt: by[k][1], method: 'shockwave', target: k }); }
     else app.rep.report({ type: EV.PROPERTY, x, y, z, method: 'shockwave', detail: { what: 'street' } });
+  }
+
+  // The stare has one target: whoever he looks at. A criminal loses his nerve, and the street knows whose side he is on.
+  // An innocent person is simply frightened, and that is what the city remembers.
+  _stare(dt, o, aim, firing, K) {
+    const app = this.app, crowd = app.crowd, rep = app.rep, T = this.st || (this.st = { ag: null, hold: 0, idle: 0, scan: 0, wide: false, said: 0 });
+    if (this.glow <= 0.45) { T.ag = null; T.hold = T.idle = 0; this.stareAt = null; return; }
+    if ((T.scan -= dt) <= 0) { T.scan = 0.1; const t = crowd.stareTarget(o.x, o.y, o.z, aim.x, aim.y, aim.z, (firing ? 30 : 46) * K.presence, app.gfx?.camera?.position); if (t !== T.ag) { T.ag = t; T.hold = 0; T.wide = false; } }
+    const ag = T.ag; this.stareAt = ag;
+    if (!ag) {          /* eyes alight with nobody in them: in a crowd that is unsettling, if he keeps it up */
+      if (firing || crowd.count(o.x, o.z, 16) < 4 || app.crimes.active.some(c => Math.hypot(c.x - o.x, c.z - o.z) < 45)) { T.idle = 0; return; }
+      if ((T.idle += dt) > 5) { T.idle = -7; crowd.uneasy(o.x, o.z, 16); rep.nudge(-0.4, 0.8, 'kept his eyes glowing in a crowd'); } return;
+    }
+    T.hold += dt; T.idle = 0; const fresh = app.time - (ag.staredAt ?? -99) > 20;
+    if (ag.kind === 'thug') {
+      const need = (0.3 + ag.brave * 1.4) / (1 + rep.dread / 45);          /* tough ones hold out longer; the more they have heard about him, the shorter */
+      if (T.hold > need && fresh) { ag.staredAt = app.time; if (ag.brave > 0.93 && Math.random() < 0.3) { ag.panic = true; app.hud?.toast('Gunman', pickS(['He drops the gun, picks it up again, and drops it again.', '"I am not scared! I am NOT..." He is backing into a lamp post.'])); } ag.spooked = true; crowd.sideWith(ag, o.x, o.z); if (app.time - T.said > 9) { T.said = app.time; const q = crowd.lineFor(ag); if (q) app.hud?.toast('Bystander', q); } }
+      if (T.hold > need + 1.1 && !T.wide) { T.wide = true; for (const q of crowd.around(ag.x, ag.z, 4.5)) if (q !== ag && q.kind === 'thug' && q.state === 8 && app.time - (q.staredAt ?? -99) > 20) { q.staredAt = app.time; q.spooked = true; } }
+    } else if (fresh && T.hold > 0.3) {
+      ag.staredAt = app.time; crowd.freeze(ag, o.x, o.z);
+      rep.report({ type: EV.INTIMIDATE, x: ag.x, y: ag.y + 1, z: ag.z, hurt: 0, victim: ag, target: ag.kind || 'civilian', detail: { people: 1, who: ag.kind ? 'an officer' : 'a bystander' }, radius: 60 });
+    }
   }
 
   // Per rendered frame: put the glow and the beams where his eyes are now.

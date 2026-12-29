@@ -20,8 +20,9 @@ export class Troubles {
     for (let i = 0; i < KINDS.length; i++) { if (!this.bag.length) this.bag = KINDS.slice().sort(() => Math.random() - 0.5); const c = this.start(this.bag.shift()); if (c) return c; }
     return null;
   }
-  start(kind) {
-    const c = this['_' + kind](); if (!c) return null;
+  start(kind, arg) { return this.begin(kind, this['_' + kind](arg)); }
+  begin(kind, c) {
+    if (!c) return null;
     const app = this.app; c.id = ++app.crimes.count; c.kind = kind; c.state = 'active'; c.t = 0; c.seenHero = false; c.victims = c.victims || []; c.thugs = c.thugs || []; c.place = placeName(c.x, c.z); app.crimes.list.push(c);
     app.hud?.toast('Police radio', c.radio.replace('{place}', c.place), 'radio');
     app.log.add({ type: EV.MISSION, pos: { x: c.x, y: 0, z: c.z }, detail: { kind, place: c.place, crime: c.id }, witnesses: 0 });
@@ -31,9 +32,9 @@ export class Troubles {
   // ---------------------------------------------------------------- who and where
 
   _man(blk, x, z, yaw, act, o = {}) {
-    const app = this.app, C = app.crimes, ch = C.thugChars; if (!ch.length || app.solids.boxAt(x, 1.1, z)) return null;
-    const ag = app.crowd._add(blk, x, z, yaw, S.SCRIPT, { act, char: ch[Math.floor(Math.random() * ch.length)] }); if (!ag) return null;
-    ag.kind = 'thug'; ag.brave = 0.3 + Math.random() * 0.7; app.people.play(ag.id, act, 0, { time: 'random' });
+    const app = this.app, C = app.crimes, ch = C.thugChars; if (!ch.length || app.solids.boxAt(x, (o.y ?? 0) + 1.1, z)) return null;
+    const ag = app.crowd._add(blk, x, z, yaw, S.SCRIPT, { act, char: o.char ?? ch[Math.floor(Math.random() * ch.length)] }); if (!ag) return null;
+    ag.kind = 'thug'; ag.brave = 0.3 + Math.random() * 0.7; app.people.play(ag.id, act, 0, { time: 'random' }); if (o.y !== undefined) ag.y = o.y;
     return { ag, mode: 'rob', shotT: Math.random(), t: 0, armed: true, ...o };
   }
   _civ(blk, x, z, yaw, act, y) {
@@ -81,7 +82,7 @@ export class Troubles {
   think(c, th, dt, d, low) {
     const app = this.app, ag = th.ag, P = app.people, hp = app.player.pos;
     if (th.mode === 'fight') {
-      if (d < 20 && low) { c.seenHero = true; th.t = 0; if (app.rep.fear > 55 || ag.brave < 0.4) { th.mode = 'surrender'; th.armed = false; c.scared = true; P.play(ag.id, 'hands_up', 0.2); } else th.mode = 'shoot'; return; }
+      if (d < 20 && low) { c.seenHero = true; th.t = 0; if (app.rep.dread > 55 || ag.brave < 0.4) { th.mode = 'surrender'; th.armed = false; c.scared = true; P.play(ag.id, 'hands_up', 0.2); } else th.mode = 'shoot'; return; }
       let foe = null, bd = 1e9; for (const o of c.thugs) if (o.side !== th.side && (o.mode === 'fight' || o.mode === 'shoot')) { const q = Math.hypot(o.ag.x - ag.x, o.ag.z - ag.z); if (q < bd) { bd = q; foe = o; } }
       if (!foe) { if (c.t > 6 && th.t > 5 && !c.seenHero) { th.mode = 'gone'; ag.state = S.WALK; ag.fx = c.x; ag.fz = c.z; app.crowd._flee(ag, 2, 0); ag.despawnAt = app.time + 25; } return; }
       ag.yaw = turnTo(ag.yaw, Math.atan2(foe.ag.x - ag.x, foe.ag.z - ag.z), dt * 6); th.shotT -= dt;
@@ -91,7 +92,7 @@ export class Troubles {
         if (!c.seenHero) { c.seenHero = true; app.hud?.toast('Gunman', pick(['"One more step and they die!"', '"Back off! I mean it! Back off!"', '"Stay where you are, or I shoot!"']), 'radio'); }
         ag.yaw = turnTo(ag.yaw, Math.atan2(hp.x - ag.x, hp.z - ag.z), dt * 4);
         if (th === c.thugs.find(t => t.mode === 'hold')) c.clock -= dt * (d < 9 ? 1.6 : 1);
-        if (app.rep.fear > 70 && ag.brave < 0.6 && th.t > 2) { th.mode = 'surrender'; th.t = 0; th.armed = false; c.scared = true; P.play(ag.id, 'hands_up', 0.2); return; }
+        if (app.rep.dread > 70 && ag.brave < 0.6 && th.t > 2) { th.mode = 'surrender'; th.t = 0; th.armed = false; c.scared = true; P.play(ag.id, 'hands_up', 0.2); return; }
         if (c.clock <= 0) { const v = c.victims.find(o => o.state === S.SCRIPT); c.clock = 7; if (v) { this._bullet(ag, v, true); app.crowd.knock(v, Math.sin(v.yaw) * 1.6, 0.6, Math.cos(v.yaw) * 1.6, { dead: true, spin: 0.6 }); c.lost = (c.lost || 0) + 1; app.crowd.alarm(c.x, c.z, 45, 2); app.hud?.toast('Police radio', 'He shot one of them. Get in there.', 'radio'); } else th.mode = 'shoot'; }
       }
     }
@@ -105,8 +106,8 @@ export class Troubles {
   // ---------------------------------------------------------------- a car chase
 
   _chase(from = null) {
-    const app = this.app, F = app.forces, u = F.getaway(from); if (!u) return null; for (let i = 0; i < 2; i++) F.chaser(u, i);
-    return { x: u.c.x, z: u.c.z, y: 1, u, run: 'chase', move: true, limit: 120, still: 0, what: 'Car chase, they are driving on the pavement', radio: 'Vehicle pursuit, {place}. Armed suspects, speeds over ninety. Requesting anyone who can stop a car.' };
+    const app = this.app, F = app.forces, u = from?.u || F.getaway(); if (!u) return null; for (let i = 0; i < (from?.police ?? 2); i++) F.chaser(u, i);
+    return { x: u.c.x, z: u.c.z, y: 1, u, run: 'chase', move: true, limit: 120, still: 0, what: 'Car chase, they are driving on the pavement', radio: 'Vehicle pursuit, {place}. Armed suspects, speeds over ninety. Requesting anyone who can stop a car.', ...from?.more };
   }
   _runChase(c, dt) {
     const app = this.app, T = app.traffic, car = c.u.c, p = app.player, L = car.dead ? null : T.toLocal(car, p.pos.x, p.pos.y + 0.6, p.pos.z, this._w || (this._w = app.gfx.camera.position.clone())); c.x = car.x; c.z = car.z; c.y = car.y + 1;
@@ -121,7 +122,7 @@ export class Troubles {
     const v = car.mode === M.HELD ? 9 : car.body ? Math.hypot(car.body.linvel().x, car.body.linvel().y, car.body.linvel().z) : 0; c.still = v < 1.2 && car.y < 2 ? c.still + dt : 0;
     if (c.still > 0.8) {
       // they crawl out with their hands up
-      c.run = null; c.move = false; c.scared = true; const blk = app.crowd._nearBlocks(400)[0]; for (const s of [-1, 1]) { const x = car.x + Math.cos(car.yaw) * s * (car.hw + 0.9), z = car.z - Math.sin(car.yaw) * s * (car.hw + 0.9), m = blk && this._man(blk, x, z, Math.atan2(p.pos.x - x, p.pos.z - z), 'hands_up', { mode: 'surrender', armed: false }); if (m) c.thugs.push(m); }
+      c.run = null; c.move = false; c.scared = true; const blk = app.crowd._nearBlocks(400)[0]; for (const [n, s] of [-1, 1].entries()) { const x = car.x + Math.cos(car.yaw) * s * (car.hw + 0.9), z = car.z - Math.sin(car.yaw) * s * (car.hw + 0.9), m = blk && this._man(blk, x, z, Math.atan2(p.pos.x - x, p.pos.z - z), 'hands_up', { mode: 'surrender', armed: false, char: c.chars?.[n] }); if (m) { m.role = c.roles?.[n]; c.thugs.push(m); } }
       car.occ = null; c.freed = true; if (!c.thugs.length) { app.rep.report({ type: EV.CRIME_STOPPED, x: c.x, y: 1, z: c.z, method: 'arrest', detail: { kind: 'chase', place: c.place } }); this._over(c, 'resolved'); }
     }
   }
@@ -159,23 +160,33 @@ export class Troubles {
     if (!c.falling && v.state === S.SCRIPT && (c.t > c.limit || c.near > 4.5)) { c.falling = true; app.audio?.scream(v.x, v.y, v.z); app.hud?.toast('Falling', 'Catch them! Fly into them with empty hands.', 'radio'); }
     if (c.falling && v.state === S.SCRIPT) {
       c.vy = Math.max(-34, c.vy - 9.8 * dt); v.y += c.vy * dt; const k = Math.min(1.6, (c.out || 0) + dt * 1.8); v.x += c.e.nx * (k - (c.out || 0)); v.z += c.e.nz * (k - (c.out || 0)); c.out = k; v.yaw += dt * 0.7; if ((c.scr = (c.scr || 0) + dt) > 2.4) { c.scr = 0; app.audio?.scream(v.x, v.y, v.z); }
-      if (d < 2.9 && !pw.held && app.crowd.hold(v)) { pw.held = { kind: 'person', ag: v, t0: app.time, x: v.x, y: v.y, z: v.z }; c.caught = true; app.audio?.whoosh?.(v.x, v.y, v.z, 0.7); app.hud?.toast('Caught', 'Bring them down to the street and set them down.'); }
+      if (d < 2.9 && !pw.held && app.crowd.hold(v)) this.caught(v, c.vy, c);
       else if (v.y < app.solids.groundAt(v.x, v.z) + 0.4) { v.y = app.solids.groundAt(v.x, v.z) + 0.3; app.crowd.knock(v, c.e.nx, 1, c.e.nz, { dead: true, spin: 1 }); app.particles.blood(v.x, v.y + 0.3, v.z); app.crowd.alarm(v.x, v.z, 40, 2); }
     }
     this._people(c, dt); if (c.saved + c.lost >= c.total) this._done(c);
+  }
+
+  // somebody in the air. How fast he comes at them decides whether the catch saves them or breaks them
+  drop(v, dt, c) {
+    const app = this.app, p = app.player, pw = app.powers; v.vy = Math.max(-34, (v.vy || 0) - 9.8 * dt); v.y += v.vy * dt; const k = Math.min(1.6, (v.out || 0) + dt * 1.8); v.x += v.nx * (k - (v.out || 0)); v.z += v.nz * (k - (v.out || 0)); v.out = k; v.yaw += dt * 0.7;
+    const d = Math.hypot(p.pos.x - v.x, p.pos.y - v.y, p.pos.z - v.z), g = app.solids.groundAt(v.x, v.z); if (d < 2.9 && !pw.held && app.crowd.hold(v)) this.caught(v, v.vy, c); else if (v.y < g + 0.4) { v.y = g + 0.3; app.crowd.knock(v, v.nx, 1, v.nz, { dead: true, spin: 1 }); app.particles.blood(v.x, v.y + 0.3, v.z); app.crowd.alarm(v.x, v.z, 40, 2); }
+  }
+  caught(v, vy, c) {
+    const app = this.app, p = app.player, r = Math.hypot(p.vel.x, p.vel.y - vy, p.vel.z), kmh = Math.round(r * 3.6); app.powers.held = { kind: 'person', ag: v, t0: app.time, x: v.x, y: v.y, z: v.z }; c.caught = true; app.audio?.whoosh?.(v.x, v.y, v.z, 0.7); p.vel.x *= 0.5; p.vel.z *= 0.5;
+    if (r < 18) app.hud?.toast('Perfect catch', 'They hardly felt it. Bring them down to the street.'); else if (r < 42) { v.bruised = true; app.hud?.toast('Caught, roughly', `${kmh} km/h difference: that is a few ribs. Fall with them first, then catch.`); } else { v.bruised = true; app.cam.addShake(0.5); app.hud?.toast('Caught much too fast', `You hit them at ${kmh} km/h. They need a hospital. Fall with them first, then catch.`, 'radio'); } v.catchV = r;
   }
 
   // whoever had to be carried down: safe once set on the street, lost once they lie there
   _people(c) {
     const app = this.app; for (const v of c.victims) { if (v.safe || v.gone) continue; if (v.state === S.HELD) { v.taken = true; continue; } if (v.state === S.DOWN) { v.gone = true; c.lost++; continue; }
       if (v.state === S.SCRIPT) { if (!c.falling) v.y = v.ry; continue; }
-      if (v.taken && v.y < app.solids.groundAt(v.x, v.z) + 1.5) { v.safe = true; v.victim = false; c.saved++; v.despawnAt = app.time + 70; app.rep.report({ type: EV.RESCUE, x: v.x, y: v.y + 1, z: v.z, saved: 1, detail: { kind: c.kind, place: c.place, crime: c.id } }); app.crowd.cheer(v.x, v.z, 24); if (c.total > 1) app.hud?.toast('Safe', c.saved + c.lost < c.total ? `${c.saved} of ${c.total} down. Go back up.` : `${c.saved} of ${c.total} saved.`); }
+      if (v.taken && v.y < app.solids.groundAt(v.x, v.z) + 1.5) { v.safe = true; v.victim = false; c.saved++; v.despawnAt = app.time + 70; app.rep.report({ type: EV.RESCUE, x: v.x, y: v.y + 1, z: v.z, saved: 1, hurt: v.bruised ? 1 : 0, detail: { kind: c.kind, place: c.place, crime: c.id, grade: v.bruised ? 'messy' : 'clean' } }); app.bigs.remember(v, c, !v.bruised); app.crowd.cheer(v.x, v.z, 24); if (c.total > 1) app.hud?.toast('Safe', c.saved + c.lost < c.total ? `${c.saved} of ${c.total} down. Go back up.` : `${c.saved} of ${c.total} saved.`); }
       else if (!v.taken) { v.state = S.SCRIPT; app.people.play(v.id, 'scared', 0.3); } }                       // a stare or a bang must not make them walk off the roof
   }
   _done(c) { this._over(c, c.saved > 0 ? 'resolved' : 'escaped'); c.method = 'rescue'; }
-  _over(c, state) { c.state = state; c.t = 0; c.run = null; c.move = false; if (state === 'escaped') { const app = this.app, p = app.player.pos; app.log.add({ type: EV.MISSION, outcome: 'failed', pos: { x: c.x, y: 1, z: c.z }, place: c.place, public: true, witnesses: 6, killed: c.lost || 0, detail: { kind: c.kind, place: c.place, what: c.what, crime: c.id, near: Math.hypot(p.x - c.x, p.z - c.z) < 90 } }); if (c.lost > 0) app.rep.love = Math.max(0, app.rep.love - Math.min(4, 1 + c.lost * 0.5)); } }
+  _over(c, state) { c.state = state; c.t = 0; c.run = null; c.move = false; if (state === 'escaped') { const app = this.app, p = app.player.pos; app.log.add({ type: EV.MISSION, outcome: 'failed', pos: { x: c.x, y: 1, z: c.z }, place: c.place, public: true, witnesses: 6, killed: c.lost || 0, detail: { kind: c.kind, place: c.place, what: c.what, crime: c.id, near: Math.hypot(p.x - c.x, p.z - c.z) < 90 } }); } }
 
-  run(c, dt) { if (c.run === 'chase') this._runChase(c, dt); else if (c.run === 'fire') this._runFire(c, dt); else this._runFall(c, dt); }
+  run(c, dt) { if (c.big) this.app.bigs.run(c, dt); else if (c.run === 'chase') this._runChase(c, dt); else if (c.run === 'fire') this._runFire(c, dt); else this._runFall(c, dt); }
   // the shop's alarm bell rings while the robbers are at it
   sounds(W, cp) { for (const c of this.app.crimes.list) if (c.unit && c.state === 'active' && Math.hypot(c.x - cp.x, c.z - cp.z) < 170) W.want('ra' + c.id, 'alarm_2', { x: c.x, y: 4, z: c.z, gain: 0.55, ref: 9 }); }
 }

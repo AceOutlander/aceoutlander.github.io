@@ -8,6 +8,10 @@ import { placeName } from '../world/names.js';
 
 const v1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), s1 = new THREE.Vector3(1, 1, 1), s2 = new THREE.Vector3(1.3, 1.5, 3.6), UP = new THREE.Vector3(0, 1, 0), FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
 
+// a lone man with a pistol, and what he does when the sky lands in front of him: [clip, what he says]
+const FUNNY = [['shrug', '"This? This is a lighter. It is a novelty lighter. Look, I am throwing it away."'], ['hands_up', '"NOPE. Nope nope nope. Here. Take the gun. Take the wallet. Take MY wallet."'], ['wave', '"Officer! I caught this man robbing... me. I caught me."'], ['clap', '"Wow. Great landing. Ten out of ten. I was just leaving, on my knees."'], ['scared', '"I told Kevin. I SAID Vanguard lives here. Kevin said he would be busy."'], ['nod', '"You know what, this is the push I needed. I am going back to dental school."'], ['refuse', '"Can we say a bus hit me? My cousins are going to ask."'], ['kneel', '"I have been kneeling this whole time. Ask anyone."'], ['take_photo', '"Before you arrest me, one selfie? No? No. That is fair."'], ['scared', 'He looks at you, looks at the pistol, and says sorry to the pistol.'], ['present', 'He holds the gun out to you like a waiter with the bill.']];
+
+const CONFESS = ['"Okay! Okay. It was not even my gun."', '"I will tell them everything. The car is round the corner, the keys are in it."', '"Do not look at me like that. Please. I am putting it down."', '"It was Benny\'s idea. Benny is the one in the green jacket. I hate Benny."', '"I did the pharmacy on Tuesday as well. I do not know why I said that."', '"There is a man who pays us. I never saw his face. I swear I never saw it."'];
 export class Crimes {
   constructor(app) {
     this.app = app; this.list = []; this.extraArmed = []; this.timer = 14; this.count = 0; this.maxActive = 2;
@@ -22,7 +26,7 @@ export class Crimes {
     this.flash = new THREE.PointLight(0xffc27a, 0, 9, 2); app.env.gfx.scene.add(this.flash);
   }
 
-  get active() { return this.list.filter(c => c.state === 'active'); }
+  get active() { return this.list.filter(c => c.state === 'active' && !c.quiet); }
 
   // Start a hold-up on a pedestrian who is already on the street, some way from the hero and (if possible) out of sight.
   start(near = null) {
@@ -48,7 +52,7 @@ export class Crimes {
     app.people.play(vic.id, rng() < 0.6 ? 'hands_up' : 'scared', 0.25, { time: 'random' });
     const c = { id: ++this.count, kind: 'mugging', x: vic.x, z: vic.z, place: placeName(vic.x, vic.z), thugs: [{ ag: thug, mode: 'rob', shotT: 0, t: 0, armed: true }], victims: [vic], state: 'active', t: 0, limit: 75 + rng() * 40, seenHero: false };
     // now and then he has a friend with him
-    if (this.count > 3 && rng() < 0.4) { const a = yaw + 0.9, m = crowd._add(vic.b, vic.x + Math.sin(a) * 2.6, vic.z + Math.cos(a) * 2.6, a + Math.PI, S.SCRIPT, { act: 'aim_pistol', char: this.thugChars[Math.floor(rng() * this.thugChars.length)] }); if (m) { m.kind = 'thug'; m.brave = 0.35 + rng() * 0.65; app.people.play(m.id, 'aim_pistol', 0, {}); c.thugs.push({ ag: m, mode: 'rob', shotT: 0, t: 0, armed: true }); } }
+    if (this.count > 3 && rng() < 0.14) { const a = yaw + 0.9, m = crowd._add(vic.b, vic.x + Math.sin(a) * 2.6, vic.z + Math.cos(a) * 2.6, a + Math.PI, S.SCRIPT, { act: 'aim_pistol', char: this.thugChars[Math.floor(rng() * this.thugChars.length)] }); if (m) { m.kind = 'thug'; m.brave = 0.35 + rng() * 0.65; app.people.play(m.id, 'aim_pistol', 0, {}); c.thugs.push({ ag: m, mode: 'rob', shotT: 0, t: 0, armed: true }); } }
     this.list.push(c);
     crowd.alarm(c.x, c.z, 9, 1);
     app.hud?.toast('Police radio', `Armed hold-up, ${c.place}. Units are four minutes out. Follow the red marker.`, 'radio');
@@ -80,7 +84,7 @@ export class Crimes {
     const app = this.app, crowd = app.crowd, P = app.people;
     c.state = 'resolved'; c.method = method; c.t = 0; if (c.lost) app.rep.nudge(-3 * c.lost, 0, c.lost > 1 ? c.lost + ' hostages were shot' : 'a hostage was shot');
     const lethal = method === 'lethal';
-    if (!lethal) app.rep.report({ type: EV.CRIME_STOPPED, x: c.x, y: 0.5, z: c.z, saved: c.victims.length - (c.lost || 0), method, detail: { kind: c.kind, place: c.place, crime: c.id, by: c.by } });
+    if (!lethal) app.rep.report({ type: EV.CRIME_STOPPED, x: c.x, y: 0.5, z: c.z, saved: c.victims.length - (c.lost || 0), method, detail: { kind: c.kind, place: c.place, crime: c.id, by: c.by, stared: c.stared } });
     for (const [i, vic] of c.victims.entries()) {
       if (method === 'arrest' && (vic.state === S.SCRIPT || (vic.state === S.WATCH && c.freed && Math.hypot(vic.x - c.x, vic.z - c.z) < 20))) { app.custody.thank(vic, i); continue; }
       if (vic.state !== S.SCRIPT) continue;
@@ -94,7 +98,7 @@ export class Crimes {
   step(dt) {
     const app = this.app, crowd = app.crowd, P = app.people, rng = crowd.rng, hero = app.player, hp = hero.pos, rep = app.rep;
     this.timer -= dt;
-    if (this.timer <= 0) { this.timer = 38 + rng() * 34; if (this.active.length < this.maxActive && !app.debug?.noCrime && !((this.turn = !this.turn) ? this.start() : app.troubles.next())) this.timer = 4; }
+    if (this.timer <= 0) { this.timer = 38 + rng() * 34; if (this.active.length < this.maxActive && !app.debug?.noCrime && !app.conductor?.busy && !(((this.turn = (this.turn || 0) + 1) % 4 === 1 ? this.start() : app.troubles.next()) || this.turn % 4 === 3 && this.start())) this.timer = 4; }
     if (app.input.pressed('arrest')) this.arrest();
     this.flash.intensity *= Math.exp(-dt * 40);
     for (let k = this.list.length - 1; k >= 0; k--) {
@@ -109,7 +113,7 @@ export class Crimes {
       let threat = 0;
       for (const th of c.thugs) {
         const ag = th.ag; th.t += dt;
-        if (th.mode === 'gone' || th.mode === 'arrested' || ag.custody) continue; if (ag.spooked) { ag.spooked = false; if (th.shield) this._freeShield(c, th); th.mode = 'surrender'; th.armed = false; th.t = 0; c.scared = true; P.play(ag.id, 'hands_up', 0.2); }
+        if (th.mode === 'gone' || th.mode === 'arrested' || ag.custody) continue; if (ag.spooked) { ag.spooked = false; if (th.hard) { if (!th.toldHard) { th.toldHard = true; app.hud?.toast('Captain', '"Lovely eyes. I have been stared at by judges."'); } } else if (ag.panic && !th.shield && !th.inside) { ag.panic = false; if (th.armed) app.custody._drop(ag); th.armed = false; c.scared = true; this._bolts(c, th); } else if (th.mode !== 'surrender') { ag.panic = false; if (th.shield) this._freeShield(c, th); if (th.armed) app.custody._drop(ag); th.mode = 'surrender'; th.armed = false; th.t = 0; c.scared = c.stared = true; P.play(ag.id, 'hands_up', 0.2); if (rng() < 0.45) app.hud?.toast(c.thugs.length > 1 ? 'One of them' : 'Gunman', CONFESS[Math.floor(rng() * CONFESS.length)]); } }
         if (ag.state === S.DOWN) { if (th.shield) this._freeShield(c, th); if (ag.dead ? th.mode !== 'down' : th.mode !== 'out') { th.mode = ag.dead ? 'down' : 'out'; th.armed = false; th.t = 0; if (ag.dead) c.lethal = true; } continue; }
         if (ag.woke) { ag.woke = false; th.mode = 'surrender'; th.t = 0; P.play(ag.id, 'hands_up', 0.4); }
         if (ag.state === S.HELD) { if (th.shield) this._freeShield(c, th); th.armed = false; continue; }
@@ -117,11 +121,12 @@ export class Crimes {
         if (th.mode === 'run') { threat++; this._runs(c, th, dt); continue; }
         if (ag.state !== S.SCRIPT) { if (th.shield) this._freeShield(c, th); if (th.mode !== 'surrender') { th.mode = 'surrender'; th.armed = false; th.t = 0; c.scared = true; } else if (ag.state === S.FLEE || ag.state === S.WALK) { th.mode = 'gone'; ag.despawnAt = app.time + 25; } continue; }
         const dx = hp.x - ag.x, dz = hp.z - ag.z, d = Math.hypot(dx, dz), low = hp.y - ag.y < 9;
-        if (th.mode === 'fight' || th.mode === 'hold') { threat++; app.troubles.think(c, th, dt, d, low); }
+        if (th.mode === 'post') { threat++; c.think(c, th, dt, d, low); }
+        else if (th.mode === 'fight' || th.mode === 'hold') { threat++; app.troubles.think(c, th, dt, d, low); }
         else if (th.mode === 'cover' || th.mode === 'shield') { threat++; this._tactics(c, th, dt, d, low); }
         else if (th.mode === 'rob') {
           threat++;
-          if (d < 17 && low) { th.mode = this._plan(c, th); th.t = 0; c.seenHero = true; if (th.mode === 'surrender') { th.armed = false; c.scared = true; P.play(ag.id, 'hands_up', 0.2); } }
+          if (d < 17 && low) { th.mode = this._plan(c, th); th.t = 0; c.seenHero = true; if (th.mode === 'surrender') { th.armed = false; c.scared = true; if (th.funny) app.custody._drop(ag); P.play(ag.id, th.funny || 'hands_up', 0.2); } }
         } else if (th.mode === 'shoot') {
           threat++;
           ag.yaw = turnTo(ag.yaw, Math.atan2(dx, dz), dt * 6);
@@ -132,15 +137,15 @@ export class Crimes {
             if (!th.fired) { th.fired = true; crowd.alarm(ag.x, ag.z, 34, 1); }
           }
           // it dawns on him that this is pointless
-          if (th.t > 4 + ag.brave * 6 && d > 3 && app.powers.glow < 0.5 && !c.easy && rng() < 0.7) this._bolts(c, th);
-          else if (th.t > 4 + ag.brave * 6 || d > 45 || (app.powers.glow > 0.5 && d < 25)) { th.mode = 'surrender'; th.t = 0; th.armed = false; c.scared = c.scared || app.powers.glow > 0.5; P.play(ag.id, 'hands_up', 0.2); }
+          if (th.t > 4 + ag.brave * 6 && d > 3 && app.powers.stareAt !== ag && !c.easy && !th.inside && rng() < 0.7) this._bolts(c, th);
+          else if (th.t > 4 + ag.brave * 6 || d > 45) { th.mode = 'surrender'; th.t = 0; th.armed = false; P.play(ag.id, 'hands_up', 0.2); }
         } else if (th.mode === 'surrender') {
-          ag.yaw = turnTo(ag.yaw, Math.atan2(dx, dz), dt * 5);
+          ag.yaw = turnTo(ag.yaw, Math.atan2(dx, dz), dt * 5); if (th.funny && th.funny !== 'hands_up' && th.t > 4) { th.funny = ''; P.play(ag.id, 'hands_up', 0.5); }
           // left alone long enough, he takes his chance and runs
-          if (th.t > 9 && d > 6) { th.mode = 'gone'; ag.state = S.WALK; ag.fx = hp.x; ag.fz = hp.z; crowd._flee(ag, 2, 0); ag.despawnAt = app.time + 25; }
+          if (th.t > (c.fam ? 30 : 9) && d > 6 && !th.roof) { th.mode = 'gone'; if (th.inside) { ag.shop = c.unit; ag.state = S.INDOOR; crowd._bolt(ag, 2, false); } else { ag.state = S.WALK; ag.fx = hp.x; ag.fz = hp.z; crowd._flee(ag, 2, 0); } ag.despawnAt = app.time + 25; }
         }
       }
-      const left = c.thugs.filter(th => ['rob', 'shoot', 'fight', 'hold', 'cover', 'shield', 'run'].includes(th.mode)).length;
+      const left = c.thugs.filter(th => ['post', 'rob', 'shoot', 'fight', 'hold', 'cover', 'shield', 'run'].includes(th.mode)).length;
       if (!left) {
         if (c.thugs.some(th => th.mode === 'arrested') && c.thugs.every(th => th.mode !== 'cuffing')) this.settle(c);
         else if (c.thugs.every(th => th.mode === 'down')) { c.state = 'resolved'; c.method = 'lethal'; c.t = 0; this._resolve2(c); }
@@ -166,26 +171,29 @@ export class Crimes {
 
   // victims are safe as soon as nobody threatens them any more
   _freed(c) {
-    if (c.freed) return; c.freed = true; const P = this.app.people;
+    if (c.freed) return; c.freed = true; if (c.onFree) return c.onFree(c); const P = this.app.people;
     for (const vic of c.victims) if (vic.state === S.SCRIPT) { vic.victim = false; vic.state = S.WATCH; vic.t = 8; vic.act = 'idle_nervous'; vic.filming = false; vic.prev = S.WALK; P.play(vic.id, 'idle_nervous', 0.6); }          /* hands down, and breathing again */
   }
 
   // ---- what a gunman does when Vanguard comes down in front of him ----
   _plan(c, th) {
-    const app = this.app, ag = th.ag, r = app.crowd.rng(), hp = app.player.pos; if (app.rep.fear > 55 ? ag.brave < 0.85 : ag.brave < 0.42) return 'surrender'; if (c.easy) return 'shoot';
+    const app = this.app, ag = th.ag, r = app.crowd.rng(), hp = app.player.pos; if (c.kind === 'mugging' && c.thugs.length === 1 && app.crowd.rng() < 0.82) return this._funny(c, th); if (app.rep.dread > 55 ? ag.brave < 0.85 : ag.brave < 0.42) return 'surrender'; if (c.easy) return 'shoot';
     const vic = c.victims.find(v => v.state === S.SCRIPT && !v.shield && Math.hypot(v.x - ag.x, v.z - ag.z) < 4);
     if (vic && r < 0.36 && !c.thugs.some(t => t.shield)) { th.shield = vic; vic.shield = th; th.clock = 15; th.arm = 0; app.hud?.toast('Gunman', ['"One step closer and I shoot!"', '"Stay back! I will do it!"', '"Do not even look at me! Back off!"'][Math.floor(app.crowd.rng() * 3)], 'radio'); app.people.play(vic.id, 'hands_up', 0.2); return 'shield'; }
+    if (th.inside) return 'shoot';
     if (r < 0.8) {          /* the far side of a parked car */
       let best = null, bs = 15; for (const k of app.traffic.cars) { if (k.dead || (k.mode !== 1 && k.mode !== 2) || k.y > 0.6) continue; const d = Math.hypot(k.x - ag.x, k.z - ag.z); if (d > bs || Math.hypot(k.x - hp.x, k.z - hp.z) < 4) continue; bs = d; best = k; }
       if (best) { th.car = best; th.phase = 'go'; th.pops = 0; th.shotT = 1; app.people.play(ag.id, 'sprint', 0.15, {}); return 'cover'; }
     }
     return 'shoot';
   }
+  // most of them take one look and think again
+  _funny(c, th) { const app = this.app, l = FUNNY.filter(q => q !== this.lastFunny && app.people.hasClip(th.ag.id, q[0])), q = this.lastFunny = l[Math.floor(app.crowd.rng() * l.length)] || FUNNY[1]; app.hud?.toast('Gunman', q[1], 'radio'); th.funny = q[0]; return 'surrender'; }
   _freeShield(c, th) { const v = th.shield; th.shield = null; if (!v) return; v.shield = null; if (v.state === S.SCRIPT && !c.thugs.some(t => t !== th && (t.mode === 'rob' || t.mode === 'shoot' || t.mode === 'shield'))) this._freed(c); }
 
   // run for it: on foot, and faster than he looks
   _bolts(c, th) {
-    const app = this.app, ag = th.ag, hp = app.player.pos; th.mode = 'run'; th.t = 0; th.far = 0; c.ran = true; if (th.shield) this._freeShield(c, th); ag.state = S.WALK; ag.fx = hp.x; ag.fz = hp.z; ag.b = ag.b || app.crowd._nearBlocks(200)[0]; app.crowd._flee(ag, 2, 0);
+    const app = this.app, ag = th.ag, hp = app.player.pos; if (th.inside) { if (th.shield) this._freeShield(c, th); th.mode = 'surrender'; th.t = 0; th.armed = false; app.people.play(ag.id, 'hands_up', 0.2); return; } th.mode = 'run'; th.t = 0; th.far = 0; c.ran = true; if (th.shield) this._freeShield(c, th); ag.state = S.WALK; ag.fx = hp.x; ag.fz = hp.z; ag.b = ag.b || app.crowd._nearBlocks(200)[0]; app.crowd._flee(ag, 2, 0);
     if (!c.told) { c.told = true; app.hud?.toast('Police radio', 'Suspect is running. He is still armed.', 'radio'); } if (!c.thugs.some(t => t.mode === 'rob' || t.mode === 'shoot' || t.mode === 'shield')) this._freed(c);
   }
   _runs(c, th, dt) {
@@ -197,13 +205,13 @@ export class Crimes {
   }
 
   _tactics(c, th, dt, d, low) {
-    const app = this.app, ag = th.ag, P = app.people, hp = app.player.pos, rng = app.crowd.rng, glare = app.powers.glow > 0.5 && d < 25;
+    const app = this.app, ag = th.ag, P = app.people, hp = app.player.pos, rng = app.crowd.rng, glare = app.powers.stareAt === ag;
     const yield_ = () => { if (th.shield) this._freeShield(c, th); th.mode = 'surrender'; th.t = 0; th.armed = false; c.scared = c.scared || glare; ag.speed = 0; P.play(ag.id, 'hands_up', 0.2); };
     if (th.mode === 'shield') {
       const v = th.shield; if (!v || v.state !== S.SCRIPT) { th.shield = null; th.mode = 'shoot'; th.t = 0; return; }
       // behind them, gun to the head, always keeping them between himself and Vanguard
       const a = Math.atan2(hp.x - v.x, hp.z - v.z); v.yaw = turnTo(v.yaw, a, dt * 3); ag.yaw = turnTo(ag.yaw, a, dt * 4); const tx = v.x - Math.sin(v.yaw) * 0.52 - Math.cos(v.yaw) * 0.16, tz = v.z - Math.cos(v.yaw) * 0.52 + Math.sin(v.yaw) * 0.16, k = Math.min(1, dt * 4); ag.x += (tx - ag.x) * k; ag.z += (tz - ag.z) * k;
-      if (th.t < 1) return; if (app.rep.fear > 70 && ag.brave < 0.7 || (glare && th.t > 1.8 && ag.brave < 0.85)) return yield_();
+      if (th.t < 1) return; if (app.rep.dread > 70 && ag.brave < 0.7 || (glare && th.t > 1.8 && ag.brave < 0.85)) return yield_();
       if (d < 40 && low) th.clock -= dt * (d < 6 ? 1.8 : 1); if (d > 60) th.clock -= dt * 0.4;
       if (th.clock < 5 && !th.warned) { th.warned = true; app.hud?.toast('Gunman', '"I am counting to three!"', 'radio'); }
       if (th.clock <= 0) { app.troubles._bullet(ag, v, true); th.shield = null; v.shield = null; app.crowd.knock(v, Math.sin(v.yaw) * 1.6, 0.6, Math.cos(v.yaw) * 1.6, { dead: true, spin: 0.6 }); c.lost = (c.lost || 0) + 1; app.crowd.alarm(c.x, c.z, 45, 2); app.hud?.toast('Police radio', 'Shot fired. The hostage is down.', 'radio'); this._bolts(c, th); }
@@ -256,7 +264,7 @@ export class Crimes {
       const g = P.jointPos(ag.id, 'hand_r', v1);
       g.y -= 0.035; g.x += Math.sin(ag.yaw) * 0.05; g.z += Math.cos(ag.yaw) * 0.05;
       q1.setFromAxisAngle(UP, ag.yaw);
-      this.guns.setMatrixAt(n++, m1.compose(g, q1, s1));
+      this.guns.setMatrixAt(n++, m1.compose(g, q1, th.long ? s2 : s1));
     }
     for (const ag of this.extraArmed) {
       if (P.hidden[ag.id] || n >= 24 || ag.state === S.DOWN) continue;

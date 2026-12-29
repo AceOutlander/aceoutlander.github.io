@@ -4,7 +4,7 @@ import { settings, saveSettings } from '../core/settings.js';
 import { POWERS } from '../sim/progress.js';
 
 const CONTROLS = [
-  ['Move', 'move'], ['Look', 'look'], ['Take off / up', 'ascend'], ['Down / land', 'descend'], ['Boost / super speed', 'boost'], ['Punch', 'punch'],
+  ['Move', 'move'], ['Look', 'look'], ['Take off / up', 'ascend'], ['Down / land', 'descend'], ['Boost / super speed', 'boost'], ['Punch', 'punch'], ['Block (hold; X works too)', 'block'],
   ['Heat vision', 'heat'], ['Stare (eyes glow)', 'stare'], ['Grab / put down', 'grab'], ['Throw (while holding)', 'punch'], ['Shockwave landing (in the air)', 'slam'], ['Arrest', 'arrest'],
   ['Speak', 'speak'], ['Phone', 'phone'], ['Map', 'map'], ['Skip to later in the day', 'later'], ['Rain on / off', 'weather'], ['Photo mode', 'photo'], ['Pause', 'pause'],
 ];

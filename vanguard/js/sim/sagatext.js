@@ -34,6 +34,7 @@ export const ALLYSAY = {
 
 export const SAY = {
   arrive: ['I asked you nicely. That part is over.', 'I was made for one evening. This is it.', 'Everybody down there, get inside. He will not care where you are standing.'],
+  lied: ['You said you would stop. I believed you. That was my mistake, and they paid for it.', 'You gave me your word. I told them you meant it.', '"I will do better." I have it recorded. I played it on the way here.'],
   returns: { spared: ['You let me live. I spent the time watching every second of our fight.', 'I owe you my life. I do not owe you the city.'], humiliated: ['You held me up to a camera like something you had caught. Everybody saw. So did I.', 'They laughed for a week. Then they stopped, and trained me.'], '': ['Round two. I read my own file this time.', 'You did not stay down. Neither do I.'] },
   successor: ['You killed the last one while they were kneeling. I was in the next room.', 'They gave me Halcyon\'s number, and crossed it out.', 'There will always be another one of us. You taught them that.'],
   hit: ['Is that what they were all afraid of?', 'You have never been hit before. I can tell.', 'Get up. I was promised more.'],
@@ -41,6 +42,8 @@ export const SAY = {
   slow: ['You are slowing down. I am not.', 'They patched me up in mid air. Did they do that for you?'],
   last: ['Then the city comes down with us. I will answer for it. Will you?', 'I would rather drop this street on you than leave you one of them.'],
   drop: ['Look up.', 'Forgive me.', 'It is empty enough. I checked. I think I checked.'],
+  parried: ['...You felt that one coming.', 'Who taught you that?', 'Good. Now do it again.'],
+  broke: ['You cannot hide behind your arms.', 'Everything breaks. Even that.'],
   won: ['Stay down. They only asked for this once.', 'That is what they wanted to see. Remember it.'],
   counter: { fist: ['You always lead with the right.', 'I have seen that punch four thousand times.'], heat: ['Skin like a mirror. It cost them a fortune. It is for you.', 'Your eyes give you away a second early.'], ram: ['You fly in straight lines. You always have.', 'Too fast to turn. I noticed.'], car: ['I believe that you dropped this.', 'You throw things. I catch things.'], shock: ['Jump. That is all it takes. Jump.', 'You land like a door slamming. I hear it coming.'] },
   beaten: ['Finish it, then. That is what you do.', 'I have been alive for eleven months. Is it always like this?', 'They are all filming. Go on. Show them which one you are.'],

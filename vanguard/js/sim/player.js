@@ -58,17 +58,18 @@ export class Player {
     const lookX = -sy * cp, lookY = spi, lookZ = -cy * cp;          // where the camera looks
     const flatX = -sy, flatZ = -cy, rightX = cy, rightZ = -sy;
     this.aim.set(lookX, lookY, lookZ);
-    const boost = input.down('boost');
+    const G = this.app.guard, gd = !!G?.on, boost = input.down('boost') && !gd;
     if (this.stagger > 0) this.stagger -= dt / (this.app.progress?.k.tough || 1);
     if (this.app.powers?.held?.kind === 'plane') return this.app.airliners.steer(dt, input, cam, this);      // he goes where the airliner goes
+    const big = this.app.powers?.held?.kind === 'big' ? this.app.powers.held.big : null; if (big?.steer) return big.steer(dt, input, cam, this);
 
     if (this.mode === 'ground') {
-      const top = boost ? SPRINT * (this.app.progress?.k.speed || 1) : WALK;
+      const top = boost ? SPRINT * (this.app.progress?.k.speed || 1) : gd ? WALK * 0.7 : WALK;
       const wx = (flatX * move.y + rightX * move.x) * top, wz = (flatZ * move.y + rightZ * move.x) * top;
       const k = boost ? 3.2 : 9;
       this.vel.x = damp(this.vel.x, wx, k, dt); this.vel.z = damp(this.vel.z, wz, k, dt);
       this.vel.y = 0;
-      if (Math.hypot(wx, wz) > 0.3) this.yaw = angleDamp(this.yaw, Math.atan2(-this.vel.x, -this.vel.z), 12, dt);
+      if (gd) this.yaw = angleDamp(this.yaw, G.yaw, 16, dt); else if (Math.hypot(wx, wz) > 0.3) this.yaw = angleDamp(this.yaw, Math.atan2(-this.vel.x, -this.vel.z), 12, dt);
       this.pitch = damp(this.pitch, 0, 10, dt); this.roll = damp(this.roll, 0, 10, dt);
       if (input.pressed('ascend')) {                 // take off
         this.mode = 'air'; this.onGround = false; this.vel.y = 9; this.takeoffT = 0.5;
@@ -86,15 +87,15 @@ export class Player {
         // throttle builds while boost is held and he is pushing forward; it bleeds off otherwise
         const pushing = boost && move.y > 0.3;
         this.throttle = Math.max(0, Math.min(1, this.throttle + (pushing ? dt / 4.5 * (this.app.progress?.k.speed || 1) : -dt / 1.2)));
-        const fast = boost ? CRUISE + (MAX_SPEED * (this.app.progress?.k.speed || 1) - CRUISE) * this.throttle * this.throttle : HOVER_SPEED;
-        const w = this._wish.set(
+        const fast = boost ? CRUISE + (MAX_SPEED * (this.app.progress?.k.speed || 1) - CRUISE) * this.throttle * this.throttle : gd ? HOVER_SPEED * 0.5 : HOVER_SPEED;
+        const lim = big?.top || 1e9; const w = this._wish.set(
           lookX * move.y + rightX * move.x,
           lookY * move.y + up * 0.9,
           lookZ * move.y + rightZ * move.x);
         const wl = w.length();
         if (wl > 1) w.multiplyScalar(1 / wl);
-        w.multiplyScalar(fast);
-        if (!boost) w.y = lookY * move.y * fast + up * 20;
+        w.multiplyScalar(Math.min(fast, lim));
+        if (!boost) w.y = lookY * move.y * Math.min(fast, lim) + up * Math.min(20, lim * 0.5);
         // quick to respond when slow, heavier when fast
         const k = this.stagger > 0 ? 0.4 : (this.speed > 150 ? 1.6 : (boost ? 2.4 : 4.5));
         this.vel.x = damp(this.vel.x, w.x, k, dt); this.vel.y = damp(this.vel.y, w.y, k, dt); this.vel.z = damp(this.vel.z, w.z, k, dt);
@@ -104,9 +105,9 @@ export class Player {
       const hs = Math.hypot(this.vel.x, this.vel.z);
       const targetYaw = hs > 2 ? Math.atan2(-this.vel.x, -this.vel.z) : cam.yaw;
       const prevYaw = this.yaw;
-      this.yaw = angleDamp(this.yaw, this.speed > 14 ? targetYaw : cam.yaw, 7, dt);
+      this.yaw = angleDamp(this.yaw, gd ? G.yaw : this.speed > 14 ? targetYaw : cam.yaw, gd ? 16 : 7, dt);
       const turn = angleDiff(this.yaw, prevYaw) / Math.max(dt, 1e-4);
-      const lean = Math.min(1, this.speed / 45);                                // 0 upright hover, 1 fully prone
+      const lean = Math.min(1, this.speed / 45) * (1 - 0.8 * (G?.k || 0));                                // 0 upright hover, 1 fully prone
       const climb = Math.atan2(this.vel.y, Math.max(hs, 0.01));
       this.pitch = damp(this.pitch, lean * (-Math.PI / 2 + 0.12) + lean * climb, 6, dt);
       this.roll = damp(this.roll, Math.max(-0.9, Math.min(0.9, -turn * 0.35 * lean - move.x * 0.25 * (1 - lean))), 5, dt);
@@ -140,6 +141,7 @@ export class Player {
         if (prop.vn < 0) { this.vel.x -= prop.nx * prop.vn; this.vel.y -= prop.ny * prop.vn; this.vel.z -= prop.nz * prop.vn; }
         if (prop.ny > 0.7 && this.mode === 'air' && this.takeoffT <= 0) this._land(-prop.vn, null);
       }
+      const rail = c.y > 8 && c.y < 16 && Math.abs(c.x - this.app.railway.X) < 4 ? this.app.railway.resolve(c, RADIUS, this) : null; if (rail) { if (rail.vn < 0) { this.vel.x -= rail.nx * rail.vn; this.vel.y -= rail.ny * rail.vn; this.vel.z -= rail.nz * rail.vn; } if (rail.ny > 0.7 && this.mode === 'air' && this.takeoffT <= 0) this._land(-rail.vn, null); }
       if (hit && hit.box && hit.box.glass) {                          // a shop window: gives way unless he only walks into it
         const vn = this.vel.x * hit.nx + this.vel.y * hit.ny + this.vel.z * hit.nz, u = hit.box.ref.u;
         if (-vn > 7) { c.x -= hit.nx * hit.depth; c.y -= hit.ny * hit.depth; c.z -= hit.nz * hit.depth; this.app.shops.shatter(c.x, c.y, c.z, 1.5, this.vel.x, this.vel.y, this.vel.z, 'hero'); hit.box.off = true; this.app.physics.refresh(hit.box); void u; }
@@ -175,7 +177,7 @@ export class Player {
     this.altitude = this.pos.y - solids.groundAt(this.pos.x, this.pos.z);
     if (this.mode === 'ground') {
       const below = solids.raycast(this.pos.x, this.pos.y + 0.6, this.pos.z, 0, -1, 0, 1.2, this._ray || (this._ray = {}));
-      let roof = this.app.traffic ? this.app.traffic.topAt(this.pos.x, this.pos.z, this.pos.y) : null; const top = this.app.props ? this.app.props.topAt(this.pos.x, this.pos.z, this.pos.y) : null; if (top !== null && (roof === null || top > roof)) roof = top;
+      let roof = this.app.traffic ? this.app.traffic.topAt(this.pos.x, this.pos.z, this.pos.y) : null; const top = this.app.props ? this.app.props.topAt(this.pos.x, this.pos.z, this.pos.y) : null; if (top !== null && (roof === null || top > roof)) roof = top; if (roof === null) roof = this.app.railway.topAt(this.pos.x, this.pos.z, this.pos.y);
       if (roof !== null && (!below || below.ground || roof > below.y)) { this.pos.y = roof; this.onGround = true; }
       else if (solids.groundAt(this.pos.x, this.pos.z) - solids.groundY > 0.2 && (!below || below.ground) && this.pos.y - solids.groundAt(this.pos.x, this.pos.z) < 1.1) { const gy = solids.groundAt(this.pos.x, this.pos.z); this.pos.y = damp(this.pos.y, gy, this.pos.y > gy ? 14 : 24, dt); this.onGround = true; }
       else if (!below) { this.mode = 'air'; this.onGround = false; }
@@ -230,7 +232,7 @@ export class ChaseCamera {
     const sp = player.speed;
     const fast = Math.min(1, sp / 300);
     const wantDist = (player.mode === 'air' ? 5.6 : 4.4) + fast * 3.2;
-    const load = (k => k === 'plane' ? 7.5 : k === 'car' ? 1 : k === 'prop' && this.app.powers.held.p.long ? 0.9 : 0)(this.app.powers?.held?.kind); this.load = (this.load || 0) + (load - (this.load || 0)) * (1 - Math.exp(-4 * dt));
+    const load = (k => k === 'plane' ? 7.5 : k === 'big' ? this.app.powers.held.big.load || 0 : k === 'car' ? 1 : k === 'prop' && this.app.powers.held.p.long ? 0.9 : 0)(this.app.powers?.held?.kind); this.load = (this.load || 0) + (load - (this.load || 0)) * (1 - Math.exp(-4 * dt));
     this.dist += (wantDist + this.load * 3.4 - this.dist) * (1 - Math.exp(-3 * dt));
     const wantFov = 62 + Math.min(1, sp / 380) * 22;
     this.fov += (wantFov - this.fov) * (1 - Math.exp(-3.5 * dt));

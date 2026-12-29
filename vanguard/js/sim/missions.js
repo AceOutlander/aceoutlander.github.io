@@ -18,7 +18,7 @@ export class Missions {
   step() {
     const app = this.app;
     for (const c of app.crimes.list) {
-      if (this.byCrime.has(c.id) || c.state !== 'active') continue;
+      if (this.byCrime.has(c.id) || c.state !== 'active' || c.quiet) continue;
       const m = { id: ++this.count, kind: c.kind, crime: c, what: c.what || WHAT[c.id % WHAT.length], place: c.place, pos: { x: c.x, y: c.y || 0, z: c.z }, state: 'open', t: app.time, until: app.time + c.limit - c.t, saved: 0, postAt: app.time + 3 };
       this.byCrime.set(c.id, m); this.list.push(m);
       if (this.list.length > 24) this.byCrime.delete(this.list.shift().crime?.id);

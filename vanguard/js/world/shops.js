@@ -52,7 +52,20 @@ export function planShops(city, rng) {
       fill(f, a, z);
     }
   }
-  return units;
+  frontUnits(units, city); return units;
+}
+// The businesses the Marchetti family hides behind: real shops, a few streets from the start, with their own name over the door.
+// at: where in the city it belongs. room: what it looks like inside.
+const FAMILY = [
+  { id: 'trattoria', from: /^diner$/, shop: 'fam_trattoria', room: 'diner', at: null, d: 430 }, { id: 'marine', from: /^market/, shop: 'fam_marine', room: 'market_b', at: 'docks' },
+  { id: 'casino', from: /^(bank|tech|clothes)/, shop: 'fam_casino', room: 'casino', at: 'lantern' }, { id: 'brandt', from: /^(tech|books|shoes|laundry|clothes|market)/, shop: 'fam_brandt', room: 'office_c', at: 'works' }, { id: 'vermilion', from: /^(clothes|tech|books|shoes|bank)/, shop: 'fam_vermilion', room: 'club', at: 'ostler' },
+];
+function frontUnits(units, city) {
+  const taken = []; for (const F of FAMILY) {
+    const i = SHOPS.findIndex(s => s.kind === F.shop), s = SHOPS[i], own = F.at ? city.blocks.filter(b => b.district === F.at) : []; let best = null, bs = 1e9; for (const u of units) {
+      if (!F.from.test(u.kind || '') || !u.open || u.side || u.fam || u.W < 7.2 || u.gap > 9 || taken.some(t => Math.hypot(t.x - u.x, t.z - u.z) < 340)) continue; const far = Math.hypot(u.x, u.z), e = (F.at ? own.reduce((m, b) => Math.min(m, Math.max(0, Math.abs(b.cx - u.x) - (b.x1 - b.x0) / 2) + Math.max(0, Math.abs(b.cz - u.z) - (b.z1 - b.z0) / 2)), 1e9) + far * 0.12 : Math.abs(far - F.d)) - Math.min(u.W, 10) * 12; if (e < bs) { bs = e; best = u; } }
+    if (best) { Object.assign(best, { fam: F.id, shop: i, s, name: s.name, front: s.front, kind: 'front', room: F.room }); taken.push(best); }
+  }
 }
 
 export function facesOf(b, vol) {
@@ -122,7 +135,7 @@ export function buildFront(U, G, A, C) {
   const setFrame = () => frame ? metal(frame) : mat(paint, 0.38, 0, KIND.WOOD), lobby = st === 'lobby', signH = lobby ? 0.42 : st === 'modern' ? 0.62 : 0.74, corn = st === 'classic' ? 0.16 : st === 'stone' ? 0.2 : 0.05, y1 = h - signH - corn, g0 = -GLASS, z0 = g0 - 0.05, z1 = g0 + 0.05;
 
   // ---- board and cornice ----
-  mat(board, st === 'modern' || st === 'lobby' ? 0.35 : 0.5, st === 'stone' ? 0.3 : 0); G.box(0, W, y1, h - corn, -0.26, 0.07, 'fb'); if (!U.side && !U.shut) { G.set({ sc: [...lookOf(U.kind).wall.map(v => v * 0.3), 0.9] }); G.quad([W, y1, -0.26], [0, y1, -0.26], [0, h, -0.26], [W, h, -0.26]); mat(board, 0.4); }
+  mat(board, st === 'modern' || st === 'lobby' ? 0.35 : 0.5, st === 'stone' ? 0.3 : 0); G.box(0, W, y1, h - corn, -0.26, 0.07, 'fb'); if (!U.side && !U.shut) { G.set({ sc: [...lookOf((U.room || U.kind)).wall.map(v => v * 0.3), 0.9] }); G.quad([W, y1, -0.26], [0, y1, -0.26], [0, h, -0.26], [W, h, -0.26]); mat(board, 0.4); }
   { const cw = Math.min(W - 0.3, signH * 8), k = cw / (signH * 8), r = fasciaUV(U.shop ?? 0), x0 = (W - cw) / 2, x1 = x0 + cw, uv = [[r[0], r[3]], [r[2], r[3]], [r[2], r[1]], [r[0], r[1]]], pad = signH * (1 - k) / 2, ya = y1 + pad, yb = h - corn - pad, f = 0.07;
     G.quad([0, y1, f], [x0, y1, f], [x0, h - corn, f], [0, h - corn, f]); G.quad([x1, y1, f], [W, y1, f], [W, h - corn, f], [x1, h - corn, f]); if (pad > 0.001) { G.quad([x0, y1, f], [x1, y1, f], [x1, ya, f], [x0, ya, f]); G.quad([x0, yb, f], [x1, yb, f], [x1, h - corn, f], [x0, h - corn, f]); }
     mat([1, 1, 1], st === 'classic' ? 0.42 : 0.4, 0, KIND.SIGN); G.quad([x0, ya, f], [x1, ya, f], [x1, yb, f], [x0, yb, f], uv); }
@@ -143,11 +156,11 @@ export function buildFront(U, G, A, C) {
   }
 
   // ---- how the front is divided ----
-  const fancy = lobby || st === 'stone', dw = fancy || U.kind === 'market' || U.kind === 'market_b' ? 1.9 : 1.02, bulk = { modern: 0.1, classic: 0.56, bright: 0.46, stone: 0.5, diner: 0.66, lobby: 0.1 }[st], dh = Math.min(2.38, y1 - Y - 0.3), place = rnd(), xa = e0, xb = W - e0;
+  const fancy = lobby || st === 'stone', dw = fancy || (U.room || U.kind) === 'market' || (U.room || U.kind) === 'market_b' ? 1.9 : 1.02, bulk = { modern: 0.1, classic: 0.56, bright: 0.46, stone: 0.5, diner: 0.66, lobby: 0.1 }[st], dh = Math.min(2.38, y1 - Y - 0.3), place = rnd(), xa = e0, xb = W - e0;
   let dx = U.side ? -1 : lobby ? W / 2 - dw / 2 : place < 0.4 ? xb - dw - 0.05 : place < 0.65 ? xa + 0.05 : W / 2 - dw / 2; if (W < 5.5 && !U.side) dx = place < 0.6 ? xb - dw - 0.05 : xa + 0.05;
   const spans = U.side ? [[xa, xb]] : [[xa, dx - 0.05], [dx + dw + 0.05, xb]], maxP = st === 'classic' ? 1.55 : st === 'lobby' ? 1.75 : 2.3, F = 0.052;
   U.door = U.side ? null : { x0: dx, x1: dx + dw, y1: Y + dh, leaves: dw > 1.5 ? 2 : 1 }; U.y1 = y1; U.bulk = bulk;
-  const room = { rq: [cellOf(U.kind), id, U.D, U.seed], rn: [nearOf(U)[0], nearOf(U)[1], W, h - 0.05] }, pane = (x0, x1, ya, yb, k) => {
+  const room = { rq: [cellOf((U.room || U.kind)), id, U.D, U.seed], rn: [nearOf(U)[0], nearOf(U)[1], W, h - 0.05] }, pane = (x0, x1, ya, yb, k) => {
     const p = { x0, x1, y0: ya, y1: yb, k }; U.panes.push(p); const v = (x, y) => ({ rp: [x - W / 2, y - Y, k, 0] }); A.set(room); A.quad([x0, ya, g0], [x1, ya, g0], [x1, yb, g0], [x0, yb, g0], [[x0, ya], [x1, ya], [x1, yb], [x0, yb]], [v(x0, ya), v(x1, ya), v(x1, yb), v(x0, yb)]);
     if (!U.side) { C.set({ rq: [k, id, x1 - x0, yb - ya] }); C.quad([x0, ya, g0], [x1, ya, g0], [x1, yb, g0], [x0, yb, g0], [[0, 0], [x1 - x0, 0], [x1 - x0, yb - ya], [0, yb - ya]]); } return p;
   };
@@ -185,9 +198,9 @@ export function buildFront(U, G, A, C) {
   function decal(cell, x, y, size, z, keep, glow = 0) { const r = decalUV(cell); if (!keep) G.set({ dh: [0, 0, 0, 0] }); mat([1, 1, 1], 0.5, 0, KIND.VINYL, glow); G.quad([x, y, z], [x + size, y, z], [x + size, y + size, z], [x, y + size, z], [[r[0], r[3]], [r[2], r[3]], [r[2], r[1]], [r[0], r[1]]]); }
   if (s && !lobby) {
     const big = U.panes.filter(p => p.y0 < 1 && p.x1 - p.x0 > 0.9); if (big.length) {
-      const pick = () => big[Math.floor(rnd() * big.length)], p = pick(); if (!/bank|clothes|tech/.test(U.kind)) decal(rnd() < 0.5 ? DECAL.OPEN : DECAL.OPEN2, p.x0 + 0.12, p.y1 - 0.62, 0.5, g0 - 0.03, false, 1);
-      if (/clothes|shoes/.test(U.kind) && rnd() < 0.7) decal([DECAL.SALE, DECAL.SALE2, DECAL.NEW][Math.floor(rnd() * 3)], pick().x0 + 0.15, Y + 1.25, 0.62, g0 - 0.02); if (/market/.test(U.kind)) { decal(DECAL.SALE2, pick().x0 + 0.1, Y + 1.0, 0.5, g0 - 0.02); decal(DECAL.ATM, pick().x1 - 0.5, Y + 1.7, 0.34, g0 - 0.02); }
-      if (rnd() < 0.4) decal(rnd() < 0.5 ? DECAL.POSTER_A : DECAL.POSTER_B, pick().x1 - 0.42, Y + 0.95, 0.34, g0 - 0.02); if (/cafe|bakery|books/.test(U.kind)) decal(DECAL.WIFI, pick().x1 - 0.4, Y + 1.6, 0.26, g0 - 0.02); decal(DECAL.CARDS, big[0].x0 + 0.05, Y + 1.05, 0.16, g0 - 0.02);
+      const pick = () => big[Math.floor(rnd() * big.length)], p = pick(); if (!/bank|clothes|tech/.test((U.room || U.kind))) decal(rnd() < 0.5 ? DECAL.OPEN : DECAL.OPEN2, p.x0 + 0.12, p.y1 - 0.62, 0.5, g0 - 0.03, false, 1);
+      if (/clothes|shoes/.test((U.room || U.kind)) && rnd() < 0.7) decal([DECAL.SALE, DECAL.SALE2, DECAL.NEW][Math.floor(rnd() * 3)], pick().x0 + 0.15, Y + 1.25, 0.62, g0 - 0.02); if (/market/.test((U.room || U.kind))) { decal(DECAL.SALE2, pick().x0 + 0.1, Y + 1.0, 0.5, g0 - 0.02); decal(DECAL.ATM, pick().x1 - 0.5, Y + 1.7, 0.34, g0 - 0.02); }
+      if (rnd() < 0.4) decal(rnd() < 0.5 ? DECAL.POSTER_A : DECAL.POSTER_B, pick().x1 - 0.42, Y + 0.95, 0.34, g0 - 0.02); if (/cafe|bakery|books/.test((U.room || U.kind))) decal(DECAL.WIFI, pick().x1 - 0.4, Y + 1.6, 0.26, g0 - 0.02); decal(DECAL.CARDS, big[0].x0 + 0.05, Y + 1.05, 0.16, g0 - 0.02);
     }
     // awning: frame, cloth with a hanging edge
     if (s.awn && !U.side) {
@@ -203,7 +216,7 @@ export function buildFront(U, G, A, C) {
     if ((st === 'classic' || (st === 'bright' && rnd() < 0.4)) && !U.side) { const n = Math.max(2, Math.round(W / 2.1)); for (let i = 0; i < n; i++) { const x = (i + 0.5) * W / n, y = h - 0.02; metal(st === 'classic' ? 'black' : 'alu'); G.tube([[x, y - 0.06, 0.18], [x, y + 0.1, 0.3], [x, y + 0.13, 0.46], [x, y + 0.06, 0.58], [x, y + 0.0, 0.6]], 0.011, 5); G.tube([[x, y + 0.02, 0.6], [x, y - 0.03, 0.6], [x, y - 0.1, 0.6]], [0.025, 0.05, 0.105], 10); mat([1, 0.86, 0.62], 0.4, 0, KIND.LAMP, 2.2); G.quad([x - 0.06, y - 0.085, 0.54], [x + 0.06, y - 0.085, 0.54], [x + 0.06, y - 0.085, 0.66], [x - 0.06, y - 0.085, 0.66]); } }
     // a sign hanging out over the sidewalk
     if (!U.side && rnd() < 0.52 && !(s.awn && U.gap < 6 && rnd() < 0.5)) {
-      const x = rnd() < 0.5 ? 0.16 : W - 0.16, R = 0.36, yc = h + 0.32, zc = 0.62, r = decalUV(bladeCell(U.kind)), seg = 20, disc = st !== 'modern' && st !== 'bright', T = 0.035; metal('black'); G.box(x - 0.03, x + 0.03, yc + R - 0.05, yc + R + 0.17, 0, 0.02); G.tube([[x, yc + R + 0.06, 0], [x, yc + R + 0.06, zc + R]], 0.014, 6); for (const z of [zc - 0.2, zc + 0.2]) G.tube([[x, yc + R + 0.06, z], [x, yc + R - 0.06, z]], 0.006, 4);
+      const x = rnd() < 0.5 ? 0.16 : W - 0.16, R = 0.36, yc = h + 0.32, zc = 0.62, r = decalUV(bladeCell((U.room || U.kind))), seg = 20, disc = st !== 'modern' && st !== 'bright', T = 0.035; metal('black'); G.box(x - 0.03, x + 0.03, yc + R - 0.05, yc + R + 0.17, 0, 0.02); G.tube([[x, yc + R + 0.06, 0], [x, yc + R + 0.06, zc + R]], 0.014, 6); for (const z of [zc - 0.2, zc + 0.2]) G.tube([[x, yc + R + 0.06, z], [x, yc + R - 0.06, z]], 0.006, 4);
       const pt = q => { const a = q / seg * 2 * PI; if (disc) return [Math.cos(a) * R, Math.sin(a) * R]; const c = Math.cos(a), t = Math.sin(a), m = Math.max(Math.abs(c), Math.abs(t)); return [c / m * R, t / m * R]; }, uv = (a, b) => [r[0] + (r[2] - r[0]) * (0.5 + a / R * 0.47), r[1] + (r[3] - r[1]) * (0.5 - b / R * 0.47)];
       for (const o of [-1, 1]) { mat([1, 1, 1], 0.45, 0, KIND.SIGN); const n = G.N(o, 0, 0), c = G.vert(G.P(x + o * T, yc, zc), n, uv(0, 0)); let p = null; for (let q = 0; q <= seg; q++) { const [a, b] = pt(q), v = G.vert(G.P(x + o * T, yc + b, zc + a), n, uv(-o * a, b)); if (p !== null) o < 0 ? G.idx.push(c, p, v) : G.idx.push(c, v, p); p = v; } }
       mat([0.03, 0.03, 0.032], 0.4, 0.4); let p = null; for (let q = 0; q <= seg; q++) { const [a, b] = pt(q), l = Math.hypot(a, b), n = G.N(0, b / l, a / l), v = [G.vert(G.P(x - T, yc + b, zc + a), n, [0, q]), G.vert(G.P(x + T, yc + b, zc + a), n, [1, q])]; if (p) G.idx.push(p[0], v[0], v[1], p[0], v[1], p[1]); p = v; }
@@ -215,16 +228,16 @@ const nearOf = U => [U.b.nH[U.f], U.b.nD[U.f]];
 
 // The room itself: floor, walls, ceiling, lights.
 export function buildRoom(U, R) {
-  const { W, D, h } = U, L = lookOf(U.kind), H = h - 0.05, Y = FY + 0.012, zf = -GLASS, zb = -GLASS - D, id = U.id, set = (c, rough, kind, m = 0) => R.set({ sc: [...c, rough], sk: [kind, m, L.k, id], rs: [W, D, H, L.ceil === 'panel' ? 1 : L.ceil === 'coffer' ? 2 : L.ceil === 'spots' ? 3 : 4], rl: [...L.lamp, U.f] });
+  const { W, D, h } = U, L = lookOf((U.room || U.kind)), H = h - 0.05, Y = FY + 0.012, zf = -GLASS, zb = -GLASS - D, id = U.id, set = (c, rough, kind, m = 0) => R.set({ sc: [...c, rough], sk: [kind, m, L.k, id], rs: [W, D, H, L.ceil === 'panel' ? 1 : L.ceil === 'coffer' ? 2 : L.ceil === 'spots' ? 3 : 4], rl: [...L.lamp, U.f] });
   R.frame(U); const rp = p => ({ rp: [p[0], p[1] - Y, zf - p[2]] }), q = (a, b, c, d, uv) => R.quad(a, b, c, d, uv, [a, b, c, d].map(rp)), fk = { tile: 1, wood: 2, check: 3, carpet: 4, stone: 5, concrete: 6 }[L.floor];
   set(L.fc, L.floor === 'stone' ? 0.12 : L.floor === 'tile' || L.floor === 'check' ? 0.2 : L.floor === 'wood' ? 0.36 : 0.85, fk); q([0, Y, zf], [W, Y, zf], [W, Y, zb], [0, Y, zb], [[0, 0], [W, 0], [W, D], [0, D]]);
-  set(L.wall, 0.8, 0); q([0, Y, zb], [0, Y, zf], [0, H, zf], [0, H, zb]); q([W, Y, zf], [W, Y, zb], [W, H, zb], [W, H, zf]); set(L.back, 0.75, /cafe|diner|bakery/.test(U.kind) ? 7 : /bank|lobby|books/.test(U.kind) ? 8 : 0); q([0, Y, zb], [W, Y, zb], [W, H, zb], [0, H, zb]);
+  set(L.wall, 0.8, 0); q([0, Y, zb], [0, Y, zf], [0, H, zf], [0, H, zb]); q([W, Y, zf], [W, Y, zb], [W, H, zb], [W, H, zf]); set(L.back, 0.75, /cafe|diner|bakery/.test((U.room || U.kind)) ? 7 : /bank|lobby|books/.test((U.room || U.kind)) ? 8 : 0); q([0, Y, zb], [W, Y, zb], [W, H, zb], [0, H, zb]);
   set(L.ceil === 'dark' ? [0.03, 0.03, 0.032] : [0.7, 0.7, 0.68], 0.9, L.ceil === 'panel' ? 9 : 10); q([0, H, zb], [W, H, zb], [W, H, zf], [0, H, zf], [[0, D], [W, D], [W, 0], [0, 0]]);
   // skirting, back door
   set([0.1, 0.1, 0.1], 0.5, 10); const b = (x0, x1, y0, y1, z0, z1, skip) => { const own = R.quad; R.quad = (a, c, d, e, uv) => own.call(R, a, c, d, e, uv, [a, c, d, e].map(rp)); R.box(x0, x1, y0, y1, z0, z1, skip); R.quad = own; };
   b(0, W, Y, Y + 0.11, zb, zb + 0.018, 'bulr'); b(0, 0.018, Y, Y + 0.11, zb, zf, 'bulf'); b(W - 0.018, W, Y, Y + 0.11, zb, zf, 'burf');
   if (L.ceil === 'dark') { set([0.4, 0.41, 0.42], 0.35, 10, 0.8); const own = R.vert; R.vert = (p, n, uv) => own.call(R, p, n, uv, { rp: [W * 0.3, H - 0.5, D / 2] }); R.tube([[W * 0.3, H - 0.34, zf - 0.1], [W * 0.3, H - 0.34, zb]], 0.19, 12); R.vert = own; }
-  for (const l of lamps(U.kind, W, D, H)) {
+  for (const l of lamps((U.room || U.kind), W, D, H)) {
     const z = zf + l.z; if (l.hang) { set([0.03, 0.03, 0.03], 0.4, 10, 0.5); const own = R.vert; R.vert = (p, n, uv) => own.call(R, p, n, uv, { rp: [l.x, l.y, -l.z] }); R.tube([[l.x, H, z], [l.x, l.y + 0.16, z]], 0.006, 4); R.tube([[l.x, l.y + 0.17, z], [l.x, l.y + 0.12, z], [l.x, l.y, z]], [0.03, 0.06, 0.19], 14); R.tube([[l.x, l.y, z], [l.x, l.y + 0.11, z]], [0.185, 0.05], 14); R.vert = own; }
     set(L.lamp, 0.5, 11); const y = l.hang ? l.y + 0.02 : H - 0.004, a = l.w / 2, c = l.d / 2; q([l.x - a, y, z - c], [l.x + a, y, z - c], [l.x + a, y, z + c], [l.x - a, y, z + c], [[0, 0], [1, 0], [1, 1], [0, 1]]);
     if (!l.hang) { set([0.6, 0.6, 0.58], 0.4, 10); for (const [x0, x1, z0, z1] of [[-a - 0.02, a + 0.02, -c - 0.02, -c], [-a - 0.02, a + 0.02, c, c + 0.02], [-a - 0.02, -a, -c, c], [a, a + 0.02, -c, c]]) b(l.x + x0, l.x + x1, H - 0.018, H, z + z0, z + z1, 't'); }
