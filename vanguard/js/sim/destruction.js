@@ -25,7 +25,7 @@ export class Destruction {
     if (room && radius > 0.6) { const px = ax ? (ax > 0 ? box.maxX : box.minX) : x, pz = az ? (az > 0 ? box.maxZ : box.minZ) : z; if (S.roomAt(px + ax * 0.3, y, pz + az * 0.3)) this.app.holes?.add(px, Math.max(radius * 0.7, y), pz, ax, 0, az, radius * 0.95); }
     const face = buildings.damageAt(box, x, y, z, nx, nz, room ? 0.01 : radius, room ? 0 : depth, room ? 0 : shatter);
     if (!face) return null;
-    const b = face.b; if (radius > 1.2) this.app.collapse?.hole(b, x, y, z, nx, nz, radius * (opts.by ? 0.6 : 1), opts.by);
+    const b = face.b; if (radius > 0.5 && depth > 0.2) this.app.props?.unhang?.(b, x, y, z, radius, opts.vel); if (radius > 1.2) this.app.collapse?.hole(b, x, y, z, nx, nz, radius * (opts.by ? 0.6 : 1), opts.by);
     const base = WALL_COLOR[b.st.wall] || WALL_COLOR.concrete;
     const col = room ? [0.62, 0.6, 0.56] : [base[0] * b.wallTint[0], base[1] * b.wallTint[1], base[2] * b.wallTint[2]].map(v => Math.min(1, v));
     const glassy = b.st.wall === 'cladding' ? 1 : 0.45;

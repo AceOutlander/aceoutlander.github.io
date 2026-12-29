@@ -82,10 +82,22 @@
   },
   "tint": {
    "note": "Canvas, bodywork or tarpaulin that the game colours per prop. UV in the file (v from the top): v above 0.5 plain, v below 0.5 striped across u (six stripes)."
+  },
+  "flag": {
+   "note": "Cloth that sways (flags, banners, washing). The game colours it per prop. UV: u = how far the point swings (0 fixed, 1 free), v (from the top) in quarters = which of four colours made from the prop colour."
+  },
+  "neon": {
+   "on": [
+    1,
+    0.3,
+    0.5
+   ],
+   "note": "Neon tube. The game colours it per prop and lights it after dark. UV v (from the top) in quarters = which of four colours made from the prop colour."
   }
  },
  "atlas_materials": {
   "props_street": "baked atlas for all street props: props_street_c.webp (sRGB), props_street_n.webp (normal, +Y up), props_street_orm.webp (R occlusion, G roughness, B metal)",
+  "props_wall": "same for what hangs on walls and stands on roofs (signs, flags, washing, roof gardens ...): props_wall_{c,n,orm}.webp",
   "props_deco": "same for the street decorations (stalls, carts, kiosk, scaffolding ...): props_deco_{c,n,orm}.webp",
   "props_roof": "same for the rooftop set, billboard frame and wall screen: props_roof_{c,n,orm}.webp",
   "props_shop": "same for the shop, cafe and diner furniture (kind \"shop\"): props_shop_{c,n,orm}.webp, colour 4096, the others 2048",
@@ -231,6 +243,24 @@
    "height": 272,
    "bytes": 8016,
    "srgb": true
+  },
+  "props_wall_c.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 393030,
+   "srgb": true
+  },
+  "props_wall_orm.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 415784,
+   "srgb": false
+  },
+  "props_wall_n.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 392740,
+   "srgb": false
   },
   "bark_orn_c.webp": {
    "width": 1024,
@@ -2145,6 +2175,913 @@
     30
    ],
    "cull_m": 260
+  },
+  {
+   "id": "wall_ac",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Window air conditioner: a box that sticks out of the wall, grille to the street.",
+   "nodes": [
+    "wall_ac_LOD0",
+    "wall_ac_LOD1"
+   ],
+   "tris": [
+    88,
+    24
+   ],
+   "size_m": [
+    0.7,
+    0.43,
+    0.47
+   ],
+   "bbox_min": [
+    -0.35,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.35,
+    0.43,
+    0.47
+   ],
+   "materials": [
+    "props_wall"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    16
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "wall_box",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Window box: a trough of earth with green and flowers.",
+   "nodes": [
+    "wall_box_LOD0",
+    "wall_box_LOD1"
+   ],
+   "tris": [
+    281,
+    142
+   ],
+   "size_m": [
+    0.96,
+    0.42,
+    0.242
+   ],
+   "bbox_min": [
+    -0.48,
+    0,
+    -0.001
+   ],
+   "bbox_max": [
+    0.48,
+    0.42,
+    0.241
+   ],
+   "materials": [
+    "props_wall",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 110
+  },
+  {
+   "id": "wall_laundry",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Washing line under a window: two arms, a line, a row of washing that moves in the wind.",
+   "nodes": [
+    "wall_laundry_LOD0",
+    "wall_laundry_LOD1"
+   ],
+   "tris": [
+    238,
+    70
+   ],
+   "size_m": [
+    2.585,
+    0.873,
+    0.43
+   ],
+   "bbox_min": [
+    -1.293,
+    0,
+    0
+   ],
+   "bbox_max": [
+    1.293,
+    0.873,
+    0.43
+   ],
+   "materials": [
+    "flag",
+    "props_wall"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 140
+  },
+  {
+   "id": "wall_sign_a",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Hanging shop sign: a painted board on an iron arm, a plain mark on both faces (no words).",
+   "nodes": [
+    "wall_sign_a_LOD0",
+    "wall_sign_a_LOD1"
+   ],
+   "tris": [
+    160,
+    104
+   ],
+   "size_m": [
+    0.12,
+    0.85,
+    1.12
+   ],
+   "bbox_min": [
+    -0.06,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.06,
+    0.85,
+    1.12
+   ],
+   "materials": [
+    "props_wall",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 180
+  },
+  {
+   "id": "wall_sign_b",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Round hanging sign on an iron arm with a diamond mark (no words).",
+   "nodes": [
+    "wall_sign_b_LOD0",
+    "wall_sign_b_LOD1"
+   ],
+   "tris": [
+    294,
+    162
+   ],
+   "size_m": [
+    0.12,
+    1.03,
+    1.1
+   ],
+   "bbox_min": [
+    -0.06,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.06,
+    1.03,
+    1.1
+   ],
+   "materials": [
+    "props_wall",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 180
+  },
+  {
+   "id": "wall_flag",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Flag on a pole that leans out from the wall; three stripes, it moves in the wind.",
+   "nodes": [
+    "wall_flag_LOD0",
+    "wall_flag_LOD1"
+   ],
+   "tris": [
+    156,
+    42
+   ],
+   "size_m": [
+    0.14,
+    1.85,
+    1.516
+   ],
+   "bbox_min": [
+    -0.07,
+    0.006,
+    0
+   ],
+   "bbox_max": [
+    0.07,
+    1.856,
+    1.516
+   ],
+   "materials": [
+    "flag",
+    "props_wall"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    28
+   ],
+   "cull_m": 230
+  },
+  {
+   "id": "wall_banner",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Tall banner between two arms, standing off the wall; it bellies in the wind.",
+   "nodes": [
+    "wall_banner_LOD0",
+    "wall_banner_LOD1"
+   ],
+   "tris": [
+    140,
+    60
+   ],
+   "size_m": [
+    0.1,
+    3.18,
+    0.88
+   ],
+   "bbox_min": [
+    -0.05,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.05,
+    3.18,
+    0.88
+   ],
+   "materials": [
+    "flag",
+    "props_wall"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    28
+   ],
+   "cull_m": 240
+  },
+  {
+   "id": "wall_neon_a",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Neon blade sign that stands out from the wall: a frame, three arrows and a ring (no words). Glows after dark.",
+   "nodes": [
+    "wall_neon_a_LOD0",
+    "wall_neon_a_LOD1"
+   ],
+   "tris": [
+    436,
+    264
+   ],
+   "size_m": [
+    0.194,
+    2.4,
+    0.79
+   ],
+   "bbox_min": [
+    -0.097,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.097,
+    2.4,
+    0.79
+   ],
+   "materials": [
+    "neon",
+    "props_wall"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    22
+   ],
+   "cull_m": 300
+  },
+  {
+   "id": "wall_neon_b",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Neon sign flat on the wall: a stemmed glass in a frame (no words). Glows after dark.",
+   "nodes": [
+    "wall_neon_b_LOD0",
+    "wall_neon_b_LOD1"
+   ],
+   "tris": [
+    204,
+    132
+   ],
+   "size_m": [
+    1.5,
+    1,
+    0.097
+   ],
+   "bbox_min": [
+    -0.75,
+    0,
+    0.02
+   ],
+   "bbox_max": [
+    0.75,
+    1,
+    0.117
+   ],
+   "materials": [
+    "neon",
+    "props_wall"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    22
+   ],
+   "cull_m": 280
+  },
+  {
+   "id": "wall_neon_c",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Neon sign flat on the wall: a steaming bowl with two sticks (no words). Glows after dark.",
+   "nodes": [
+    "wall_neon_c_LOD0",
+    "wall_neon_c_LOD1"
+   ],
+   "tris": [
+    276,
+    162
+   ],
+   "size_m": [
+    1.2,
+    1.1,
+    0.097
+   ],
+   "bbox_min": [
+    -0.6,
+    0,
+    0.02
+   ],
+   "bbox_max": [
+    0.6,
+    1.1,
+    0.117
+   ],
+   "materials": [
+    "neon",
+    "props_wall"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    22
+   ],
+   "cull_m": 280
+  },
+  {
+   "id": "wall_balcony",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Small iron balcony at a window: a slab, railings, two pots of flowers.",
+   "nodes": [
+    "wall_balcony_LOD0",
+    "wall_balcony_LOD1"
+   ],
+   "tris": [
+    579,
+    343
+   ],
+   "size_m": [
+    1.5,
+    1.069,
+    0.6
+   ],
+   "bbox_min": [
+    -0.75,
+    0,
+    0
+   ],
+   "bbox_max": [
+    0.75,
+    1.069,
+    0.6
+   ],
+   "materials": [
+    "props_wall",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 170
+  },
+  {
+   "id": "roof_pots",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Three plant pots in a row: a bush, a tall grass and flowers.",
+   "nodes": [
+    "roof_pots_LOD0",
+    "roof_pots_LOD1"
+   ],
+   "tris": [
+    459,
+    242
+   ],
+   "size_m": [
+    1.013,
+    1.04,
+    0.37
+   ],
+   "bbox_min": [
+    -0.511,
+    0,
+    -0.185
+   ],
+   "bbox_max": [
+    0.502,
+    1.04,
+    0.185
+   ],
+   "materials": [
+    "props_wall",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    16
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "roof_bed",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Raised garden bed of boards: rows of greens, a few flowers, bean poles.",
+   "nodes": [
+    "roof_bed_LOD0",
+    "roof_bed_LOD1"
+   ],
+   "tris": [
+    429,
+    198
+   ],
+   "size_m": [
+    2.45,
+    1.552,
+    1.05
+   ],
+   "bbox_min": [
+    -1.225,
+    0,
+    -0.525
+   ],
+   "bbox_max": [
+    1.225,
+    1.552,
+    0.525
+   ],
+   "materials": [
+    "props_wall",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    26
+   ],
+   "cull_m": 230
+  },
+  {
+   "id": "roof_pool",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Roof pool in a timber deck, 6 x 3.6 m, with steps and a ladder.",
+   "nodes": [
+    "roof_pool_LOD0",
+    "roof_pool_LOD1"
+   ],
+   "tris": [
+    340,
+    60
+   ],
+   "size_m": [
+    6.75,
+    1.066,
+    3.6
+   ],
+   "bbox_min": [
+    -3.75,
+    0,
+    -1.8
+   ],
+   "bbox_max": [
+    3,
+    1.066,
+    1.8
+   ],
+   "materials": [
+    "props_wall"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    50
+   ],
+   "cull_m": 500
+  },
+  {
+   "id": "roof_lounger",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Sun lounger: timber frame, a cushion in the house colour.",
+   "nodes": [
+    "roof_lounger_LOD0",
+    "roof_lounger_LOD1"
+   ],
+   "tris": [
+    112,
+    80
+   ],
+   "size_m": [
+    0.66,
+    0.831,
+    1.9
+   ],
+   "bbox_min": [
+    -0.33,
+    0,
+    -0.95
+   ],
+   "bbox_max": [
+    0.33,
+    0.831,
+    0.95
+   ],
+   "materials": [
+    "props_wall",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 180
+  },
+  {
+   "id": "roof_bar",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Roof bar: counter, a back shelf of bottles, a striped canopy on four posts.",
+   "nodes": [
+    "roof_bar_LOD0",
+    "roof_bar_LOD1"
+   ],
+   "tris": [
+    182,
+    98
+   ],
+   "size_m": [
+    3.5,
+    2.748,
+    2.091
+   ],
+   "bbox_min": [
+    -1.75,
+    0,
+    -1.442
+   ],
+   "bbox_max": [
+    1.75,
+    2.748,
+    0.649
+   ],
+   "materials": [
+    "props_wall",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    35
+   ],
+   "cull_m": 350
+  },
+  {
+   "id": "roof_stool",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Bar stool: steel stem, round seat.",
+   "nodes": [
+    "roof_stool_LOD0",
+    "roof_stool_LOD1"
+   ],
+   "tris": [
+    240,
+    80
+   ],
+   "size_m": [
+    0.4,
+    0.8,
+    0.38
+   ],
+   "bbox_min": [
+    -0.2,
+    0,
+    -0.19
+   ],
+   "bbox_max": [
+    0.2,
+    0.8,
+    0.19
+   ],
+   "materials": [
+    "props_wall"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    14
+   ],
+   "cull_m": 110
+  },
+  {
+   "id": "roof_helipad",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Helicopter pad painted on the roof, 10 m square: a ring, a letter H, lamps along the edge.",
+   "nodes": [
+    "roof_helipad_LOD0",
+    "roof_helipad_LOD1"
+   ],
+   "tris": [
+    232,
+    200
+   ],
+   "size_m": [
+    10,
+    0.1,
+    10
+   ],
+   "bbox_min": [
+    -5,
+    0,
+    -5
+   ],
+   "bbox_max": [
+    5,
+    0.1,
+    5
+   ],
+   "materials": [
+    "lamp",
+    "props_wall"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    70
+   ],
+   "cull_m": 700
+  },
+  {
+   "id": "roof_solar",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Solar panels on a tilted frame, 3.4 x 2 m.",
+   "nodes": [
+    "roof_solar_LOD0",
+    "roof_solar_LOD1"
+   ],
+   "tris": [
+    120,
+    44
+   ],
+   "size_m": [
+    3.5,
+    1.231,
+    2.042
+   ],
+   "bbox_min": [
+    -1.75,
+    0,
+    -1.11
+   ],
+   "bbox_max": [
+    1.75,
+    1.231,
+    0.932
+   ],
+   "materials": [
+    "props_wall"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    40
+   ],
+   "cull_m": 380
+  },
+  {
+   "id": "roof_greenhouse",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Small greenhouse, 3.2 x 2.4 m: aluminium frame, glass all round, a bench of plants inside.",
+   "nodes": [
+    "roof_greenhouse_LOD0",
+    "roof_greenhouse_LOD1"
+   ],
+   "tris": [
+    691,
+    462
+   ],
+   "size_m": [
+    3.2,
+    2.625,
+    2.42
+   ],
+   "bbox_min": [
+    -1.6,
+    0,
+    -1.21
+   ],
+   "bbox_max": [
+    1.6,
+    2.625,
+    1.21
+   ],
+   "materials": [
+    "glass",
+    "props_wall",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    30
+   ],
+   "cull_m": 350
+  },
+  {
+   "id": "roof_coop",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Pigeon loft: a timber hut on legs with a wire front, a landing board, birds on the ridge.",
+   "nodes": [
+    "roof_coop_LOD0",
+    "roof_coop_LOD1"
+   ],
+   "tris": [
+    216,
+    64
+   ],
+   "size_m": [
+    2.04,
+    2.22,
+    1.53
+   ],
+   "bbox_min": [
+    -1.02,
+    0,
+    -0.72
+   ],
+   "bbox_max": [
+    1.02,
+    2.22,
+    0.81
+   ],
+   "materials": [
+    "props_wall"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    28
+   ],
+   "cull_m": 230
+  },
+  {
+   "id": "roof_lights",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "String of lamps between two poles six metres apart; the lamps burn after dark.",
+   "nodes": [
+    "roof_lights_LOD0",
+    "roof_lights_LOD1"
+   ],
+   "tris": [
+    480,
+    378
+   ],
+   "size_m": [
+    6.48,
+    2.72,
+    0.48
+   ],
+   "bbox_min": [
+    -3.24,
+    0,
+    -0.24
+   ],
+   "bbox_max": [
+    3.24,
+    2.72,
+    0.24
+   ],
+   "materials": [
+    "lamp",
+    "props_wall"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    28
+   ],
+   "cull_m": 300
+  },
+  {
+   "id": "roof_table",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "High round table for a roof bar.",
+   "nodes": [
+    "roof_table_LOD0",
+    "roof_table_LOD1"
+   ],
+   "tris": [
+    188,
+    94
+   ],
+   "size_m": [
+    0.7,
+    1.06,
+    0.682
+   ],
+   "bbox_min": [
+    -0.35,
+    0,
+    -0.341
+   ],
+   "bbox_max": [
+    0.35,
+    1.06,
+    0.341
+   ],
+   "materials": [
+    "props_wall"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    16
+   ],
+   "cull_m": 130
+  },
+  {
+   "id": "roof_shade",
+   "kind": "prop",
+   "file": "props_wall.glb",
+   "about": "Square sun shade on a pole in a concrete foot; the cloth takes the house colour.",
+   "nodes": [
+    "roof_shade_LOD0",
+    "roof_shade_LOD1"
+   ],
+   "tris": [
+    78,
+    47
+   ],
+   "size_m": [
+    2.404,
+    2.62,
+    2.404
+   ],
+   "bbox_min": [
+    -1.202,
+    0,
+    -1.202
+   ],
+   "bbox_max": [
+    1.202,
+    2.62,
+    1.202
+   ],
+   "materials": [
+    "props_wall",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    26
+   ],
+   "cull_m": 230
   },
   {
    "id": "barrier_concrete",
@@ -5190,7 +6127,7 @@
    "cull_m": 130
   }
  ],
- "total_bytes": 22274614,
+ "total_bytes": 23757400,
  "file_bytes": {
   "barrier_concrete.glb": 21568,
   "props_deco.glb": 231264,
@@ -5198,6 +6135,7 @@
   "props_rooms.glb": 622868,
   "props_shop.glb": 1168052,
   "props_street.glb": 252936,
+  "props_wall.glb": 281232,
   "tree_orn.glb": 1624984,
   "tree_park.glb": 2056320,
   "tree_street.glb": 1665312

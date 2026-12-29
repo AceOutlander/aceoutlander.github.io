@@ -333,7 +333,7 @@ class App {
     this.people.update(fdt, this.gfx.camera, this.gfx.renderer); this.handhelds.frame();
     this.collapse.frame(); this.vehicles.update(this.gfx.camera);
     this.shops.update(fdt, this.gfx.camera); this.penthouse.frame(fdt); this.home.frame(); this._heightShadow();
-    this.propGfx.update(fdt, this.gfx.camera);
+    this.propGfx.update(fdt, this.gfx.camera); this.wallArt?.update(this.gfx.camera);
     this.particles.update(fdt, this.gfx.camera);
     this.buildings.flushDamage(this.gfx.renderer);
     this.hud.markers(this.gfx.camera, onPhone || this.titleMode); this.hud._stareMark(this.gfx.camera);

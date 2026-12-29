@@ -22,6 +22,10 @@ const SPEC = {
   market_stall: { mass: 160, hold: 4, fp: [-1.28, 1.28, -0.73, 0.73], spill: 'fruit' }, parasol: { mass: 35, hold: 3, pole: 0.2 }, bistro_table: { mass: 18, hold: 2 }, bistro_chair: { mass: 6, hold: 0.8 }, scooter: { mass: 110, hold: 3.5 },
   vending_machine: { mass: 320, hold: 7, glass: true, goods: true }, fountain: { mass: 3000, hold: 16, water: true, spray: true }, statue: { mass: 4500, hold: 18, fp: [-0.85, 0.85, -0.85, 0.85] }, scaffold: { mass: 500, hold: 6, shed: 2.5 },
   works_sign: { mass: 9, hold: 0.8 }, works_pile: { mass: 900, hold: 12 }, trench_plate: { mass: 300, hold: 99, flat: true }, dumpster: { mass: 380, hold: 7, spill: 'paper' },
+  /* walls and roofs (world/walls.js). Wall pieces hang on a building (p.wall) and come down when the wall behind them is holed. */
+  wall_ac: { mass: 35, hold: 3 }, wall_box: { mass: 12, hold: 1.5, spill: 'petals' }, wall_laundry: { mass: 4, hold: 0.8 }, wall_sign_a: { mass: 18, hold: 2.5 }, wall_sign_b: { mass: 18, hold: 2.5 }, wall_flag: { mass: 9, hold: 2 }, wall_banner: { mass: 8, hold: 2 }, wall_neon_a: { mass: 40, hold: 3.5, glass: true }, wall_neon_b: { mass: 30, hold: 3, glass: true }, wall_neon_c: { mass: 30, hold: 3, glass: true }, wall_balcony: { mass: 260, hold: 7 },
+  roof_pots: { mass: 25, hold: 1.5 }, roof_bed: { mass: 420, hold: 8, spill: 'petals' }, roof_pool: { mass: 6000, hold: 22, water: true }, roof_lounger: { mass: 14, hold: 1.2 }, roof_bar: { mass: 600, hold: 9, fp: [-1.56, 1.56, -1.24, 0.39], glass: true }, roof_stool: { mass: 8, hold: 1 }, roof_table: { mass: 16, hold: 1.5 },
+  roof_shade: { mass: 35, hold: 3, pole: 0.2 }, roof_helipad: { mass: 800, hold: 99, flat: true }, roof_solar: { mass: 90, hold: 4, glass: true }, roof_greenhouse: { mass: 350, hold: 5, glass: true }, roof_coop: { mass: 160, hold: 4, spill: 'paper' }, roof_lights: { mass: 30, hold: 2.5, shed: 2.2, fp: [-3.1, 3.1, -0.12, 0.12] },
   tree_street: { mass: 1100, hold: 12, pole: 0.24, tree: 1 }, tree_park: { mass: 4200, hold: 24, pole: 0.6, tree: 1.5 }, tree_orn: { mass: 240, hold: 6, pole: 0.12, tree: 0.55 },
 };
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), B2 = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler();
@@ -91,6 +95,8 @@ export class PropSim {
     if (p.lens) { p.lens = 0; p.dark = true; this.props.lens(p.i, 0); }
     return b;
   }
+  // the wall behind them has a hole in it: what hung there comes down
+  unhang(b, x, y, z, r, v) { for (const p of this.near(x, z, r + 2, []).slice()) { if (!p.wall || p.on !== b || p.st !== ST.FIXED || p.dead) continue; const m = this.mid(p, C); if (Math.hypot(m.x - x, m.y - y, m.z - z) > r + Math.max(0.5, p.h * 0.5)) continue; this.strike(p, m.x, m.y, m.z, (v ? -v.x * 0.15 : 0) + (m.x - x) * 0.8, 1.5, (v ? -v.z * 0.15 : 0) + (m.z - z) * 0.8, { snap: true, quiet: true }); } }
   _settle(p) { this._drop(p); p.st = ST.REST; p.v = 0; const k = this.loose.indexOf(p); if (k >= 0) this.loose.splice(k, 1); this._grid(p); }
 
   // Something hits it at (x, y, z) moving at (vx, vy, vz). Returns true when it gave way.
@@ -118,10 +124,10 @@ export class PropSim {
     }
     const k = p.sp.tree ? 0.28 : p.mass > 600 ? 0.4 : p.mass > 150 ? 0.62 : 0.9, b = this.free(p, 0, 0, 0), m = p.mass * k, lift = (p.sp.tree ? 0.1 : 0.22) * sp;
     b.applyImpulseAtPoint({ x: vx * m, y: (Math.max(vy, -2) * 0.6 + lift) * m, z: vz * m }, { x, y: Math.max(p.y + p.lo + 0.15, y), z }, true);
-    if (p.sp.shed) { const ox = Math.sin(p.yaw), oz = Math.cos(p.yaw); b.setLinvel({ x: ox * 3.5 + vx * 0.08, y: 1.5, z: oz * 3.5 + vz * 0.08 }, true); b.setAngvel({ x: oz * 1.6, y: (Math.random() - 0.5) * 0.6, z: -ox * 1.6 }, true); }      /* it stands against a wall: it can only come down into the street */
+    if (p.sp.shed && p.type === 'scaffold') { const ox = Math.sin(p.yaw), oz = Math.cos(p.yaw); b.setLinvel({ x: ox * 3.5 + vx * 0.08, y: 1.5, z: oz * 3.5 + vz * 0.08 }, true); b.setAngvel({ x: oz * 1.6, y: (Math.random() - 0.5) * 0.6, z: -ox * 1.6 }, true); }      /* it stands against a wall: it can only come down into the street */
     p.pv = b.linvel(); p.grace = 3;
     if (p.pole && !p.sp.tree) app.audio?.crash?.(x, y, z, Math.min(1.8, 0.6 + sp / 24)); else if (p.sp.tree) app.audio?.debris(x, y, z, 1.4); else app.audio?.crash?.(x, y, z, Math.min(1.4, 0.4 + sp / 26));
-    if (/light|signal|pay|cabinet|shelter|screen|billboard|antenna|vending/.test(p.type)) P.sparks(x, y + 0.3, z, 0, 0.7, 0, 14);
+    if (/light|signal|pay|cabinet|shelter|screen|billboard|antenna|vending|neon|wall_ac|solar/.test(p.type)) P.sparks(x, y + 0.3, z, 0, 0.7, 0, 14);
     if (p.sp.tree) { this._leaves(p, 26); P.dustBurst(p.x, p.y + cutY, p.z, hx, 0.3, hz, 0.3, [0.5, 0.42, 0.3]); } else if (!quiet) P.dustBurst(p.x, p.y + 0.2, p.z, hx * 0.5, 0.2, hz * 0.5, 0.25, [0.5, 0.48, 0.44]);
     if (p.sp.glass) this._glass(p); if (p.sp.goods && !p.spilt) this._spill(p, vx, vy, vz);
     if (p.type === 'fire_hydrant') { this.jets.push({ x: p.x, y: p.y, z: p.z, t: 0, life: 75, acc: 0, size: 1 }); app.audio?.debris(p.x, p.y, p.z, 1); }

@@ -4,6 +4,9 @@ The city, the vehicles, aircraft and armour, the street, shop and room furniture
 adverts and texts were made for this game. Any likeness to a real person, company or platform is a coincidence.
 The street decorations (food carts, news kiosks, flower and market stalls, cafe tables, scooters, drinks machines, fountains, sculptures,
 scaffolding, road works, dumpsters) and every word painted on them were made in code for this game.
+The murals, graffiti, posters, ivy, hanging signs, neon, flags, banners, washing, balconies, window boxes and everything on the rooftops
+(gardens, pools, bars, helipads, solar panels, greenhouses, pigeon lofts, string lights) were drawn and modelled in code for this game;
+the names and words on them are invented, and they show no real person, brand or artwork.
 What comes from elsewhere:
 
 ## People and animation: Microsoft Rocketbox Avatar Library (MIT)

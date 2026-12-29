@@ -5,6 +5,7 @@ import { SIDEWALK } from './city.js';
 import { aveName, stName } from './names.js';
 import { LENS } from '../gfx/props.js';
 import { decoEdge, decoBlock, decoPark, decoRng } from './deco.js';
+import { dressWalls, decoRoof } from './walls.js';
 
 const PI = Math.PI;
 
@@ -12,6 +13,7 @@ export function furnish(sim, app, rng) {
   const { city, land, buildings } = app, net = app.traffic.net, pick = a => a[Math.floor(rng() * a.length)], j = k => (rng() - 0.5) * 2 * k;
   const add = (type, x, y, z, yaw, o) => sim.add(type, x, y, z, yaw, o);
   const H = 0.15, signals = [], DECO = !(typeof location !== 'undefined' && /[?&]nodeco\b/.test(location.search));      /* ?nodeco: the city without its street decorations, for comparing */
+  const WALLS = !(typeof location !== 'undefined' && /[?&]nowalls\b/.test(location.search));      /* ?nowalls: without what world/walls.js hangs on walls and stands on roofs */
 
   // ---- crossings ----
   for (const n of net.nodes) {
@@ -114,12 +116,14 @@ export function furnish(sim, app, rng) {
       if (rng() < 0.3) seat('roof_dish', 1, 1, PI * 0.8 + j(0.3));
       for (let k = Math.floor(rng() * 3 + area / 500); k > 0; k--) seat(pick(['roof_vent_gooseneck', 'roof_vent_mushroom', 'roof_vent_turbine', 'roof_vent_stack']), 0.7, 0.5, q());
       if (b.floors > 12 && rng() < 0.35) for (let u = -hw + 2; u < hw - 1; u += 5 + rng() * 0.01) for (const s of [-1, 1]) add('roof_parapet_light', b.x + u, y + b.parapet, b.z + s * (vol.d / 2 - 0.15), s > 0 ? 0 : PI, { on: b, lens: LENS.LAMP });
+      if (WALLS) decoRoof(sim, app, b, y, { taken, fits, hw, hd });      /* what the roof is used for: a garden, a pool, a bar... (world/walls.js) */
     });
     // big screens on the walls of a few towers
     for (let n = b.spec.screens ? b.spec.screens * 2 : b.floors >= 7 && Math.hypot(b.x, b.z) < 260 && rng() < 0.34 ? 1 : 0; n > 0; n--) if (b.spec.screens) {
       const f = (n * 2 + 1 + b.index) % 4, a = [0, Math.PI / 2, Math.PI, -Math.PI / 2][f], nx = Math.round(Math.sin(a)), nz = Math.round(Math.cos(a)), v = b.volumes[0], L = f % 2 ? v.d : v.w, y = b.base + b.groundH + b.floorH * (0.2 + rng()) ; if (L > 11 && y + 5 < b.base + v.y1) add('screen_wall', b.x + nx * (v.w / 2 + 0.02) + nz * j(Math.max(0, L / 2 - 6)), y, b.z + nz * (v.d / 2 + 0.02) + nx * j(Math.max(0, L / 2 - 6)), a, { on: b, lens: LENS.LAMP });
     } else { const s = b.x > blockCentre(city, b.x) ? 1 : -1, y = b.base + b.groundH + b.floorH * (1 + Math.floor(rng() * 3)) + 0.2, v = b.volumes[0]; if (v.d > 11 && y + 5 < b.base + v.y1) add('screen_wall', b.x + s * (v.w / 2 + 0.02), y, b.z + j(Math.max(0, v.d / 2 - 6)), s * PI / 2, { on: b, lens: LENS.LAMP }); }
   }
+  if (WALLS) dressWalls(sim, app);
   return signals;
 }
 

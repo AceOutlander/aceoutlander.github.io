@@ -136,7 +136,7 @@ export class Collapse {
     // what stood on it and in it
     for (const q of b.boxes || []) { if (all || q.minY >= F.stump - 0.5) { q.off = true; app.physics.refresh(q); } else if (q.maxY > F.stump) { q.maxY = F.stump; app.physics.refresh(q); } }
     const inside = (x, z, r) => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r, props = app.props; let n = 0;
-    for (const p of [...props.list]) { if (!inside(p.x, p.z, 0.6) || p.y < F.from + 1 || p.st === 3) continue; if (n++ < 10 && !p.sp.flat) { props.free(p, (Math.random() - 0.5) * 3 + lx * 3, 1, (Math.random() - 0.5) * 3 + lz * 3, 2); } else props.remove(p); }
+    for (const p of [...props.list]) { if (!(inside(p.x, p.z, 0.6) || (p.wall && p.on === b && p.st === 0)) || p.y < F.from + 1 || p.st === 3) continue;      /* p.wall: hung on this building's wall, and a pot on its balcony stands a metre out from it */ if (n++ < 10 && !p.sp.flat) { props.free(p, (Math.random() - 0.5) * 3 + lx * 3, 1, (Math.random() - 0.5) * 3 + lz * 3, 2); } else props.remove(p); }
     if (all) app.shops.demolish(b);
     // everyone still inside
     const warned = f.warnT ? app.time - f.warnT : 0, live = b.floors * b.w * b.d * (b.homes ? 0.0032 : 0.0055) * (all ? 1 : Math.max(0.15, (b.height - stump) / b.height)); F.people = f.people ?? Math.max(1, Math.round(live * (0.25 + 0.75 * Math.exp(-warned / 14))));

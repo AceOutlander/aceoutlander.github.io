@@ -163,7 +163,7 @@ export class Buildings {
     }
     face.rect = r; this._given.push(face); this._origin(face, r.x, r.y - face.vol.y0 / DAMAGE_TEXEL); return r;
   }
-  _origin(face, x, y) { const A = face.geo.attributes.fid; for (const v of face.verts) { for (let k = v; k < v + 4; k++) { A.array[k * 4 + 2] = x; A.array[k * 4 + 3] = y; } A.addUpdateRange(v * 4, 16); } A.needsUpdate = true; }
+  _origin(face, x, y) { const A = face.geo.attributes.fid; for (const v of face.verts) { for (let k = v; k < v + 4; k++) { A.array[k * 4 + 2] = x; A.array[k * 4 + 3] = y; } A.addUpdateRange(v * 4, 16); } A.needsUpdate = true; for (const [Q, v, n] of face.art || []) { for (let k = v; k < v + n; k++) { Q.array[k * 4] = x; Q.array[k * 4 + 1] = y; } Q.addUpdateRange(v * 4, n * 4); Q.needsUpdate = true; } }      /* face.art: what is painted on this wall (world/walls.js) breaks where the wall breaks */
   _touch(x0, y0, x1, y1) { for (let py = Math.floor(y0 / PATCH); py <= Math.floor(y1 / PATCH); py++) for (let px = Math.floor(x0 / PATCH); px <= Math.floor(x1 / PATCH); px++) { const k = py * 4096 + px; if (!this._dirtySet.has(k)) { this._dirtySet.add(k); this._dirty.push(k); } } }
 
   _writeParams(b) {
