@@ -79,10 +79,14 @@
     1
    ],
    "note": "Advert poster face of the bus shelter light box, both sides, UV 0..1. The game draws the poster (lit from behind at night)."
+  },
+  "tint": {
+   "note": "Canvas, bodywork or tarpaulin that the game colours per prop. UV in the file (v from the top): v above 0.5 plain, v below 0.5 striped across u (six stripes)."
   }
  },
  "atlas_materials": {
   "props_street": "baked atlas for all street props: props_street_c.webp (sRGB), props_street_n.webp (normal, +Y up), props_street_orm.webp (R occlusion, G roughness, B metal)",
+  "props_deco": "same for the street decorations (stalls, carts, kiosk, scaffolding ...): props_deco_{c,n,orm}.webp",
   "props_roof": "same for the rooftop set, billboard frame and wall screen: props_roof_{c,n,orm}.webp",
   "props_shop": "same for the shop, cafe and diner furniture (kind \"shop\"): props_shop_{c,n,orm}.webp, colour 4096, the others 2048",
   "props_rooms": "same for the bank, office and home furniture (kind \"room\"): props_rooms_{c,n,orm}.webp, colour 4096, the others 2048"
@@ -118,6 +122,24 @@
    "width": 1024,
    "height": 1024,
    "bytes": 344410,
+   "srgb": false
+  },
+  "props_deco_c.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 390084,
+   "srgb": true
+  },
+  "props_deco_orm.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 373426,
+   "srgb": false
+  },
+  "props_deco_n.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 298126,
    "srgb": false
   },
   "props_roof_c.webp": {
@@ -1520,6 +1542,609 @@
     30
    ],
    "cull_m": 250
+  },
+  {
+   "id": "food_cart",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "Street food cart: steel box on two wheels, striped umbrella, menu board.",
+   "nodes": [
+    "food_cart_LOD0",
+    "food_cart_LOD1"
+   ],
+   "tris": [
+    976,
+    324
+   ],
+   "size_m": [
+    2.413,
+    2.52,
+    2.36
+   ],
+   "bbox_min": [
+    -1.38,
+    0,
+    -1.28
+   ],
+   "bbox_max": [
+    1.033,
+    2.52,
+    1.08
+   ],
+   "materials": [
+    "props_deco",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    30
+   ],
+   "cull_m": 260
+  },
+  {
+   "id": "newsstand",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "News kiosk 2.4 x 1.3 m: open counter, racks of papers and magazines, striped valance, light inside.",
+   "nodes": [
+    "newsstand_LOD0",
+    "newsstand_LOD1"
+   ],
+   "tris": [
+    384,
+    118
+   ],
+   "size_m": [
+    2.76,
+    2.42,
+    1.85
+   ],
+   "bbox_min": [
+    -1.38,
+    0,
+    -0.765
+   ],
+   "bbox_max": [
+    1.38,
+    2.42,
+    1.085
+   ],
+   "materials": [
+    "lamp",
+    "props_deco",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    35
+   ],
+   "cull_m": 320
+  },
+  {
+   "id": "flower_stall",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "Flower stall: stepped stand with buckets of flowers under a striped awning.",
+   "nodes": [
+    "flower_stall_LOD0",
+    "flower_stall_LOD1"
+   ],
+   "tris": [
+    1496,
+    662
+   ],
+   "size_m": [
+    2.36,
+    2.287,
+    1.396
+   ],
+   "bbox_min": [
+    -1.18,
+    0,
+    -0.614
+   ],
+   "bbox_max": [
+    1.18,
+    2.287,
+    0.782
+   ],
+   "materials": [
+    "props_deco",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    30
+   ],
+   "cull_m": 260
+  },
+  {
+   "id": "market_stall",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "Market stall: trestle table with crates of fruit and vegetables under a striped canopy.",
+   "nodes": [
+    "market_stall_LOD0",
+    "market_stall_LOD1"
+   ],
+   "tris": [
+    538,
+    264
+   ],
+   "size_m": [
+    2.84,
+    2.359,
+    1.828
+   ],
+   "bbox_min": [
+    -1.42,
+    0,
+    -0.906
+   ],
+   "bbox_max": [
+    1.42,
+    2.359,
+    0.922
+   ],
+   "materials": [
+    "props_deco",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    30
+   ],
+   "cull_m": 280
+  },
+  {
+   "id": "parasol",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "Cafe parasol on a concrete foot.",
+   "nodes": [
+    "parasol_LOD0",
+    "parasol_LOD1"
+   ],
+   "tris": [
+    158,
+    55
+   ],
+   "size_m": [
+    2.6,
+    2.46,
+    2.6
+   ],
+   "bbox_min": [
+    -1.3,
+    0,
+    -1.3
+   ],
+   "bbox_max": [
+    1.3,
+    2.46,
+    1.3
+   ],
+   "materials": [
+    "props_deco",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    30
+   ],
+   "cull_m": 260
+  },
+  {
+   "id": "bistro_table",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "Small round cafe table.",
+   "nodes": [
+    "bistro_table_LOD0",
+    "bistro_table_LOD1"
+   ],
+   "tris": [
+    156,
+    78
+   ],
+   "size_m": [
+    0.68,
+    0.74,
+    0.663
+   ],
+   "bbox_min": [
+    -0.34,
+    0,
+    -0.331
+   ],
+   "bbox_max": [
+    0.34,
+    0.74,
+    0.331
+   ],
+   "materials": [
+    "props_deco"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 120
+  },
+  {
+   "id": "bistro_chair",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "Light cafe chair: steel legs, slatted seat and back. Faces -Y.",
+   "nodes": [
+    "bistro_chair_LOD0",
+    "bistro_chair_LOD1"
+   ],
+   "tris": [
+    312,
+    108
+   ],
+   "size_m": [
+    0.419,
+    0.862,
+    0.438
+   ],
+   "bbox_min": [
+    -0.209,
+    -0.001,
+    -0.229
+   ],
+   "bbox_max": [
+    0.209,
+    0.861,
+    0.209
+   ],
+   "materials": [
+    "props_deco"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    15
+   ],
+   "cull_m": 100
+  },
+  {
+   "id": "scooter",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "Parked motor scooter on its stand, nose towards +X. Bodywork takes the game's colour.",
+   "nodes": [
+    "scooter_LOD0",
+    "scooter_LOD1"
+   ],
+   "tris": [
+    548,
+    227
+   ],
+   "size_m": [
+    1.76,
+    1.21,
+    0.62
+   ],
+   "bbox_min": [
+    -0.93,
+    0,
+    -0.31
+   ],
+   "bbox_max": [
+    0.83,
+    1.21,
+    0.31
+   ],
+   "materials": [
+    "props_deco",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    22
+   ],
+   "cull_m": 180
+  },
+  {
+   "id": "vending_machine",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "Drinks machine: lit header, glazed front with rows of cans, payment panel. Side panels take the game's colour.",
+   "nodes": [
+    "vending_machine_LOD0",
+    "vending_machine_LOD1"
+   ],
+   "tris": [
+    100,
+    68
+   ],
+   "size_m": [
+    1.014,
+    1.84,
+    0.792
+   ],
+   "bbox_min": [
+    -0.507,
+    0,
+    -0.39
+   ],
+   "bbox_max": [
+    0.507,
+    1.84,
+    0.402
+   ],
+   "materials": [
+    "glass",
+    "lamp",
+    "props_deco",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    25
+   ],
+   "cull_m": 220
+  },
+  {
+   "id": "fountain",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "Small round fountain: stone basin, a bowl on a stem.",
+   "nodes": [
+    "fountain_LOD0",
+    "fountain_LOD1"
+   ],
+   "tris": [
+    670,
+    333
+   ],
+   "size_m": [
+    3.24,
+    1.72,
+    3.24
+   ],
+   "bbox_min": [
+    -1.62,
+    0,
+    -1.62
+   ],
+   "bbox_max": [
+    1.62,
+    1.72,
+    1.62
+   ],
+   "materials": [
+    "props_deco"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    40
+   ],
+   "cull_m": 400
+  },
+  {
+   "id": "statue",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "Civic sculpture on a stone plinth: two bronze arches and a sphere (abstract, no person).",
+   "nodes": [
+    "statue_LOD0",
+    "statue_LOD1"
+   ],
+   "tris": [
+    406,
+    188
+   ],
+   "size_m": [
+    1.7,
+    3.923,
+    1.7
+   ],
+   "bbox_min": [
+    -0.85,
+    0,
+    -0.85
+   ],
+   "bbox_max": [
+    0.85,
+    3.923,
+    0.85
+   ],
+   "materials": [
+    "props_deco"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    40
+   ],
+   "cull_m": 450
+  },
+  {
+   "id": "scaffold",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "One bay of tube scaffolding, 2.4 m wide, with a sidewalk shed: people walk under the deck at 2.6 m. The wall is at +Y.",
+   "nodes": [
+    "scaffold_LOD0",
+    "scaffold_LOD1"
+   ],
+   "tris": [
+    310,
+    186
+   ],
+   "size_m": [
+    2.56,
+    7.62,
+    1.46
+   ],
+   "bbox_min": [
+    -1.28,
+    0,
+    -0.73
+   ],
+   "bbox_max": [
+    1.28,
+    7.62,
+    0.73
+   ],
+   "materials": [
+    "props_deco",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    45
+   ],
+   "cull_m": 450
+  },
+  {
+   "id": "works_sign",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "Folding road-works sign: orange diamond on a frame.",
+   "nodes": [
+    "works_sign_LOD0",
+    "works_sign_LOD1"
+   ],
+   "tris": [
+    100,
+    36
+   ],
+   "size_m": [
+    1.041,
+    1.525,
+    0.661
+   ],
+   "bbox_min": [
+    -0.52,
+    -0.004,
+    -0.33
+   ],
+   "bbox_max": [
+    0.52,
+    1.52,
+    0.33
+   ],
+   "materials": [
+    "props_deco"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 160
+  },
+  {
+   "id": "works_pile",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "Dug-out earth with a stack of paving slabs and a shovel.",
+   "nodes": [
+    "works_pile_LOD0",
+    "works_pile_LOD1"
+   ],
+   "tris": [
+    327,
+    92
+   ],
+   "size_m": [
+    2.468,
+    1.254,
+    1.454
+   ],
+   "bbox_min": [
+    -1.236,
+    0,
+    -0.727
+   ],
+   "bbox_max": [
+    1.232,
+    1.254,
+    0.727
+   ],
+   "materials": [
+    "props_deco"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    25
+   ],
+   "cull_m": 200
+  },
+  {
+   "id": "trench_plate",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "Steel road plate laid over a trench, 2.4 x 1.5 m.",
+   "nodes": [
+    "trench_plate_LOD0",
+    "trench_plate_LOD1"
+   ],
+   "tris": [
+    30,
+    10
+   ],
+   "size_m": [
+    2.4,
+    0.03,
+    1.5
+   ],
+   "bbox_min": [
+    -1.2,
+    0,
+    -0.75
+   ],
+   "bbox_max": [
+    1.2,
+    0.03,
+    0.75
+   ],
+   "materials": [
+    "props_deco"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    20
+   ],
+   "cull_m": 120
+  },
+  {
+   "id": "dumpster",
+   "kind": "prop",
+   "file": "props_deco.glb",
+   "about": "Steel waste container on castors with two plastic lids.",
+   "nodes": [
+    "dumpster_LOD0",
+    "dumpster_LOD1"
+   ],
+   "tris": [
+    308,
+    132
+   ],
+   "size_m": [
+    1.98,
+    1.227,
+    1.17
+   ],
+   "bbox_min": [
+    -0.99,
+    0,
+    -0.585
+   ],
+   "bbox_max": [
+    0.99,
+    1.227,
+    0.585
+   ],
+   "materials": [
+    "props_deco"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    30
+   ],
+   "cull_m": 260
   },
   {
    "id": "barrier_concrete",
@@ -4565,9 +5190,10 @@
    "cull_m": 130
   }
  ],
- "total_bytes": 20981714,
+ "total_bytes": 22274614,
  "file_bytes": {
   "barrier_concrete.glb": 21568,
+  "props_deco.glb": 231264,
   "props_roof.glb": 168916,
   "props_rooms.glb": 622868,
   "props_shop.glb": 1168052,

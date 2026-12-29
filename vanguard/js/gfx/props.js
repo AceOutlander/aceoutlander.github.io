@@ -15,7 +15,9 @@ import { Broadcast, NEWS_H, NEWS_CARD, NEWS_TICK, NEWS_ROWS } from '../sim/broad
 import { StreetNames, posterTexture, screenTexture, POSTER_COLS, POSTER_ROWS, SCREEN_COLS, SCREEN_ROWS, NAME_COLS, NAME_ROWS } from './signs.js';
 
 const TX = 8, ROW = 64, PER_ROW = ROW / TX;               // texels per prop, texture width, props per texture row
-const KIND = ['atlas', 'lamp', 'red', 'amber', 'green', 'walk', 'stop', 'sign_text', 'sign_text_b', 'ad_panel', 'screen'];
+const KIND = ['atlas', 'lamp', 'red', 'amber', 'green', 'walk', 'stop', 'sign_text', 'sign_text_b', 'ad_panel', 'screen', 'tint'];
+// 'tint' parts (canopies, bodywork, tarpaulins) take a colour of their own from the prop's b value: five bits each of red, green and blue
+export const tintOf = hex => { const n = parseInt(hex.replace('#', ''), 16); return ((n >> 19) & 31) + (((n >> 11) & 31) << 5) + (((n >> 3) & 31) << 10); };
 export const LENS = { RED: 1, AMBER: 2, GREEN: 4, WALK: 8, STOP: 16, LAMP: 32 };
 const FAR = 1e9;
 
@@ -179,7 +181,10 @@ export class Props {
     const c = texture(S.c, uv).rgb, orm = texture(S.orm, uv), burn = t4.w, atlas = is('atlas');
     // each one a little different: tone, dust, streaks
     const seed = t4.x, n1 = texture(noise, lp.xy.mul(0.7).add(seed.mul(7.3)).add(lp.zz.mul(0.37))).g;
-    let col = c.mul(mix(0.82, 1.12, fract(seed.mul(13.7)))).mul(mix(0.84, 1.06, n1));
+    /* canvas and bodywork: the prop's own colour, plain or in six stripes with off-white (v of the UV below a half; the model file counts v from the top) */
+    const tb = t6.w.add(0.5), tB = floor(tb.div(1024)), tG = floor(tb.sub(tB.mul(1024)).div(32)), tR = floor(tb.sub(tB.mul(1024)).sub(tG.mul(32))), isTint = is('tint');
+    const tintC = mix(pow(vec3(tR, tG, tB).add(0.5).div(32), vec3(2.2)), vec3(0.74, 0.71, 0.63), step(uv.y, 0.5).mul(step(0.5, fract(uv.x.mul(6)))));
+    let col = mix(c, tintC, isTint).mul(mix(0.82, 1.12, fract(seed.mul(13.7)))).mul(mix(0.84, 1.06, n1));
     const cell = (i, cols, rows, u) => vec2(i.sub(floor(i.div(cols)).mul(cols)).add(u.x).div(cols), floor(i.div(cols)).add(u.y).div(rows));
     const u01 = vec2(uv.x.clamp(0.004, 0.996), uv.y.clamp(0.004, 0.996));
     const name = texture(this.names.tex, cell(mix(t4.z, t6.w, is('sign_text_b')), NAME_COLS, NAME_ROWS, u01)).rgb, isName = is('sign_text').add(is('sign_text_b')).min(1);
@@ -192,9 +197,9 @@ export class Props {
     const scrC = mix(texture(this.screens, cell(scr, SCREEN_COLS, SCREEN_ROWS, u01)).rgb, newsC, nOn).mul(dots);
     const pack = texture(T0.lens, uv), lens = pack.r, off = vec3(0.03).add(vec3(0.24, 0.02, 0.02).mul(is('red'))).add(vec3(0.22, 0.12, 0.015).mul(is('amber'))).add(vec3(0.015, 0.16, 0.08).mul(is('green'))).mul(lens.mul(0.7).add(0.3));
     const lampOff = is('lamp').mul(vec3(0.62, 0.61, 0.57)), ped = is('walk').add(is('stop')).min(1), glassy = is('red').add(is('amber')).add(is('green')).add(ped).add(isScr).add(isAd).add(is('lamp')).min(1);
-    col = col.mul(atlas).add(name.mul(isName)).add(ad.mul(0.55).mul(isAd)).add(vec3(0.012).mul(isScr)).add(lampOff).add(off.mul(float(1).sub(atlas).sub(isName).sub(isAd).sub(isScr).sub(is('lamp')).max(0)));
+    col = col.mul(atlas.add(isTint)).add(name.mul(isName)).add(ad.mul(0.55).mul(isAd)).add(vec3(0.012).mul(isScr)).add(lampOff).add(off.mul(float(1).sub(atlas).sub(isName).sub(isAd).sub(isScr).sub(is('lamp')).sub(isTint).max(0)));
     const soot = saturate(burn.mul(1.7).sub(n1.mul(0.6))); col = mix(col, vec3(0.022, 0.02, 0.019), soot);
-    m.colorNode = col; m.roughnessNode = mix(mix(orm.g, 0.34, isName.add(glassy).min(1)), 0.95, soot); m.metalnessNode = orm.b.mul(atlas).mul(float(1).sub(soot)); const ind = T(2).w.toVarying('ppI'), nUp = normalize(rot(T(1), P.nor)).y.toVarying('ppU'); m.aoNode = mix(float(1), orm.r, atlas).mul(ind.mul(0.86).oneMinus());
+    m.colorNode = col; m.roughnessNode = mix(mix(mix(orm.g, 0.34, isName.add(glassy).min(1)), 0.78, isTint), 0.95, soot); m.metalnessNode = orm.b.mul(atlas).mul(float(1).sub(soot)); const ind = T(2).w.toVarying('ppI'), nUp = normalize(rot(T(1), P.nor)).y.toVarying('ppU'); m.aoNode = mix(float(1), orm.r, atlas).mul(ind.mul(0.86).oneMinus());
     const roomLight = vec3(1, 0.9, 0.76).mul(mix(0.32, 0.78, nUp.mul(0.5).add(0.5))).mul(ind).mul(this.lampK).mul(mix(float(1), orm.r, atlas));
     m.normalNode = normalMap(texture(S.n, uv), vec2(atlas, atlas));
     const live = float(1).sub(soot), wt = pack.g, st = pack.b;

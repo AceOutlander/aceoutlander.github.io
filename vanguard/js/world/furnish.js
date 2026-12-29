@@ -4,13 +4,14 @@
 import { SIDEWALK } from './city.js';
 import { aveName, stName } from './names.js';
 import { LENS } from '../gfx/props.js';
+import { decoEdge, decoBlock, decoPark, decoRng } from './deco.js';
 
 const PI = Math.PI;
 
 export function furnish(sim, app, rng) {
   const { city, land, buildings } = app, net = app.traffic.net, pick = a => a[Math.floor(rng() * a.length)], j = k => (rng() - 0.5) * 2 * k;
   const add = (type, x, y, z, yaw, o) => sim.add(type, x, y, z, yaw, o);
-  const H = 0.15, signals = [];
+  const H = 0.15, signals = [], DECO = !(typeof location !== 'undefined' && /[?&]nodeco\b/.test(location.search));      /* ?nodeco: the city without its street decorations, for comparing */
 
   // ---- crossings ----
   for (const n of net.nodes) {
@@ -35,6 +36,7 @@ export function furnish(sim, app, rng) {
       { x: b.x0, z: b.z0, dx: 1, dz: 0, ox: 0, oz: -1, L: b.x1 - b.x0, ave: false }, { x: b.x1, z: b.z0, dx: 0, dz: 1, ox: 1, oz: 0, L: b.z1 - b.z0, ave: true },
       { x: b.x1, z: b.z1, dx: -1, dz: 0, ox: 0, oz: 1, L: b.x1 - b.x0, ave: false }, { x: b.x0, z: b.z1, dx: 0, dz: -1, ox: -1, oz: 0, L: b.z1 - b.z0, ave: true },
     ];
+    const drng = decoRng((b.i || 0) * 7919 + (b.j || 0) * 104729 + 17);                                  /* the decorations draw their own numbers, so the furniture stays where it was */
     for (const e of edges) {
       const used = [], face = Math.atan2(e.ox, e.oz), free = (s, r) => s - r > 5.5 && s + r < e.L - 5.5 && used.every(u => Math.abs(u[0] - s) > u[1] + r);
       const put = (type, s, depth, yaw = face, o = {}) => add(type, e.x + e.dx * s - e.ox * depth, H, e.z + e.dz * s - e.oz * depth, yaw, o);
@@ -69,13 +71,17 @@ export function furnish(sim, app, rng) {
       if (rng() < 0.34 * K.busy) { const n = 2 + Math.floor(rng() * 4), s = find(n * 0.45 + 0.2, 9, e.L - 9); if (s !== null) for (let k = 0; k < n; k++) put('bike_rack', s + (k - (n - 1) / 2) * 0.9, 0.78, face + PI / 2 + j(0.02)); }
       if (rng() < 0.7 * K.busy) { const s = find(0.4, 14, e.L - 14); if (s !== null) put('pay_station', s, 0.55, face + PI); }
       if (rng() < 0.12) { const s = find(0.5); if (s !== null) for (let k = 0; k < 2; k++) put('traffic_cone', s + j(0.4), 0.3 + rng() * 0.4, rng() * 6); }
+      // stalls, carts, kiosks, scooters, drinks machines, road works (deco.js)
+      if (DECO) { const R = rng; rng = drng; decoEdge(sim, b, e, { put, find, face }, drng); rng = R; }
     }
+
+    if (DECO) decoBlock(sim, app, b, drng);
 
     // ---- a park ----
     if (b.lawn) {
       const l = b.lawn, spots = [], W = l.x1 - l.x0, D = l.z1 - l.z0, clear = (x, z, r) => { const e = Math.min(x - l.x0, l.x1 - x, z - l.z0, l.z1 - z); return Math.abs(e - 5.5) > 1.5 + r && Math.abs(x - (l.x0 + l.x1) / 2) > 1.4 + r && Math.abs(z - (l.z0 + l.z1) / 2) > 1.4 + r && e > 0.6; };
       const plant = (n, sp, r, gap, s0, s1) => { for (let k = 0, t = 0; k < n && t < n * 30; t++) { const x = l.x0 + rng() * W, z = l.z0 + rng() * D; if (!clear(x, z, r) || spots.some(q => Math.hypot(q[0] - x, q[1] - z) < Math.min(gap, q[2] + gap * 0.5))) continue; spots.push([x, z, gap]); add(sp + pick(['a', 'b', 'c']), x, H, z, rng() * 6.283, { scale: s0 + rng() * (s1 - s0) }); k++; } };
-      plant(13, 'tree_park_', 0.8, 15, 0.62, 1.0); plant(12, 'tree_street_', 0.5, 8, 0.6, 0.95); plant(12, 'tree_orn_', 0.3, 5, 0.7, 1.1);
+      if (DECO) decoPark(sim, b, l, spots, clear, drng, H); plant(13, 'tree_park_', 0.8, 15, 0.62, 1.0); plant(12, 'tree_street_', 0.5, 8, 0.6, 0.95); plant(12, 'tree_orn_', 0.3, 5, 0.7, 1.1);
       // seats, bins and lamps along the loop path
       for (const [x0, z0, dx, dz, L, f] of [[l.x0 + 9, l.z0 + 7.6, 1, 0, W - 18, PI], [l.x0 + 9, l.z1 - 7.6, 1, 0, W - 18, 0], [l.x0 + 7.6, l.z0 + 9, 0, 1, D - 18, -PI / 2], [l.x1 - 7.6, l.z0 + 9, 0, 1, D - 18, PI / 2]])
         for (let s = 3 + rng() * 5; s < L; s += 9 + rng() * 9) { const x = x0 + dx * s, z = z0 + dz * s; if (spots.some(q => Math.hypot(q[0] - x, q[1] - z) < 1.8) || Math.abs(x - (l.x0 + l.x1) / 2) < 3 || Math.abs(z - (l.z0 + l.z1) / 2) < 3) continue; const k = rng(); if (k < 0.55) { add('bench', x, H + 0.03, z, f + j(0.03)); if (rng() < 0.4) add('litter_bin', x + dx * 1.6, H + 0.03, z + dz * 1.6, 0); } else if (k < 0.85) add('street_light', x, H, z, f, { scale: 0.62 }); else add('litter_bin', x, H + 0.03, z, 0); }

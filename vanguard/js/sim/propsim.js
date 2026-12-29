@@ -16,6 +16,12 @@ const SPEC = {
   utility_cabinet: { mass: 160, hold: 8 }, bus_shelter: { mass: 700, hold: 12, glass: true }, barrier_concrete: { mass: 1500, hold: 9 },
   billboard_roof: { mass: 1500, hold: 14 }, screen_wall: { mass: 600, hold: 9 }, roof_hvac: { mass: 420, hold: 8 }, roof_cooling_tower: { mass: 1700, hold: 13 }, roof_water_tank: { mass: 1500, hold: 11, water: true }, roof_hut: { mass: 5000, hold: 20 },
   roof_dish: { mass: 60, hold: 5 }, roof_antenna: { mass: 90, hold: 6, pole: 0.25, bend: 1 }, roof_vent_gooseneck: { mass: 25, hold: 5 }, roof_vent_mushroom: { mass: 25, hold: 5 }, roof_vent_turbine: { mass: 25, hold: 5 }, roof_vent_stack: { mass: 25, hold: 5 }, roof_parapet_light: { mass: 9, hold: 4 },
+  /* street decorations (world/deco.js). fp: the part that stands on the ground [x0, x1, z0, z1] where a canopy reaches further; shed: people walk under it up to this height;
+     spill: what flies out when it breaks; spray: a fountain that plays */
+  food_cart: { mass: 190, hold: 5, fp: [-0.82, 1.04, -0.46, 0.46], goods: true }, newsstand: { mass: 900, hold: 10, fp: [-1.2, 1.2, -0.65, 0.65], spill: 'paper' }, flower_stall: { mass: 120, hold: 4, fp: [-1.08, 1.08, -0.54, 0.52], spill: 'petals' },
+  market_stall: { mass: 160, hold: 4, fp: [-1.28, 1.28, -0.73, 0.73], spill: 'fruit' }, parasol: { mass: 35, hold: 3, pole: 0.2 }, bistro_table: { mass: 18, hold: 2 }, bistro_chair: { mass: 6, hold: 0.8 }, scooter: { mass: 110, hold: 3.5 },
+  vending_machine: { mass: 320, hold: 7, glass: true, goods: true }, fountain: { mass: 3000, hold: 16, water: true, spray: true }, statue: { mass: 4500, hold: 18, fp: [-0.85, 0.85, -0.85, 0.85] }, scaffold: { mass: 500, hold: 6, shed: 2.5 },
+  works_sign: { mass: 9, hold: 0.8 }, works_pile: { mass: 900, hold: 12 }, trench_plate: { mass: 300, hold: 99, flat: true }, dumpster: { mass: 380, hold: 7, spill: 'paper' },
   tree_street: { mass: 1100, hold: 12, pole: 0.24, tree: 1 }, tree_park: { mass: 4200, hold: 24, pole: 0.6, tree: 1.5 }, tree_orn: { mass: 240, hold: 6, pole: 0.12, tree: 0.55 },
 };
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), B2 = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler();
@@ -23,7 +29,7 @@ const CELL = 16;
 
 export class PropSim {
   constructor(app, props) {
-    this.app = app; this.props = props; this.list = []; this.grid = new Map(); this.loose = []; this.burning = []; this.jets = []; this.signals = []; this._t = 0; this._sig = {};
+    this.app = app; this.props = props; this.list = []; this.grid = new Map(); this.loose = []; this.burning = []; this.jets = []; this.fountains = []; this.signals = []; this._t = 0; this._sig = {};
     this.stats = { broken: 0, bent: 0, burnt: 0 };
   }
   populate(rng) { this.filling = true; this.signals = furnish(this, this.app, rng); this.app.outland.furnish(this); this.filling = false; this._signals(true); return this; }
@@ -35,6 +41,7 @@ export class PropSim {
     const t = this.props.types[type], sp = SPEC[type.replace(/_[abc]$/, '')] || this._spec(t), s = o.scale || 1, mn = t.min, mx = t.max;
     const p = { i, type, t, sp, x, y, z, yaw, q: new THREE.Quaternion(0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)), s, lens, on: o.on || null, st: ST.FIXED, lo: 0, hi: mx[1] * s, h: mx[1] * s, bend: 0, heat: 0, burn: 0, fire: 0, loss: 0, hp: 1, v: 0, body: null, rest: 0, by: null,
       x0: mn[0] * s, x1: mx[0] * s, z0: mn[2] * s, z1: mx[2] * s, hw: Math.max(mx[0], -mn[0]) * s, pole: sp.pole ? sp.pole * (sp.tree ? s : 1) : 0, crown: sp.tree ? { y: t.min[1] + (mx[1]) * s * 0.62, r: Math.min(mx[0] - mn[0], mx[2] - mn[2]) * s * 0.42 } : null, mass: sp.mass * (sp.tree ? s * s * s : 1), big: sp.mass > 700 };
+    if (sp.fp) { p.x0 = sp.fp[0] * s; p.x1 = sp.fp[1] * s; p.z0 = sp.fp[2] * s; p.z1 = sp.fp[3] * s; } if (sp.spray) this.fountains.push(p);
     p.rad = p.pole ? p.pole : Math.hypot(Math.max(p.x1, -p.x0), Math.max(p.z1, -p.z0)); p.li = this.list.length; this.list.push(p); this._grid(p); return p;
   }
   // furniture: the model list says what it weighs; heavier things are harder to shift
@@ -110,13 +117,17 @@ export class PropSim {
       p.lo = cutY; this.props.cut(p.i, cutY / p.s, 1e9);
     }
     const k = p.sp.tree ? 0.28 : p.mass > 600 ? 0.4 : p.mass > 150 ? 0.62 : 0.9, b = this.free(p, 0, 0, 0), m = p.mass * k, lift = (p.sp.tree ? 0.1 : 0.22) * sp;
-    b.applyImpulseAtPoint({ x: vx * m, y: (Math.max(vy, -2) * 0.6 + lift) * m, z: vz * m }, { x, y: Math.max(p.y + p.lo + 0.15, y), z }, true); p.pv = b.linvel(); p.grace = 3;
+    b.applyImpulseAtPoint({ x: vx * m, y: (Math.max(vy, -2) * 0.6 + lift) * m, z: vz * m }, { x, y: Math.max(p.y + p.lo + 0.15, y), z }, true);
+    if (p.sp.shed) { const ox = Math.sin(p.yaw), oz = Math.cos(p.yaw); b.setLinvel({ x: ox * 3.5 + vx * 0.08, y: 1.5, z: oz * 3.5 + vz * 0.08 }, true); b.setAngvel({ x: oz * 1.6, y: (Math.random() - 0.5) * 0.6, z: -ox * 1.6 }, true); }      /* it stands against a wall: it can only come down into the street */
+    p.pv = b.linvel(); p.grace = 3;
     if (p.pole && !p.sp.tree) app.audio?.crash?.(x, y, z, Math.min(1.8, 0.6 + sp / 24)); else if (p.sp.tree) app.audio?.debris(x, y, z, 1.4); else app.audio?.crash?.(x, y, z, Math.min(1.4, 0.4 + sp / 26));
-    if (/light|signal|pay|cabinet|shelter|screen|billboard|antenna/.test(p.type)) P.sparks(x, y + 0.3, z, 0, 0.7, 0, 14);
+    if (/light|signal|pay|cabinet|shelter|screen|billboard|antenna|vending/.test(p.type)) P.sparks(x, y + 0.3, z, 0, 0.7, 0, 14);
     if (p.sp.tree) { this._leaves(p, 26); P.dustBurst(p.x, p.y + cutY, p.z, hx, 0.3, hz, 0.3, [0.5, 0.42, 0.3]); } else if (!quiet) P.dustBurst(p.x, p.y + 0.2, p.z, hx * 0.5, 0.2, hz * 0.5, 0.25, [0.5, 0.48, 0.44]);
     if (p.sp.glass) this._glass(p); if (p.sp.goods && !p.spilt) this._spill(p, vx, vy, vz);
     if (p.type === 'fire_hydrant') { this.jets.push({ x: p.x, y: p.y, z: p.z, t: 0, life: 75, acc: 0, size: 1 }); app.audio?.debris(p.x, p.y, p.z, 1); }
     if (p.sp.water) this.jets.push({ x: p.x, y: p.y + 2, z: p.z, t: 0, life: 5, acc: 0, size: 2.2 });
+    if (p.sp.spill && !p.spilt) { p.spilt = true; const big = p.type === 'newsstand', n = p.sp.spill === 'paper' ? (big ? 26 : 12) : 30, F = [[0.85, 0.42, 0.06], [0.7, 0.1, 0.06], [0.25, 0.5, 0.12], [0.85, 0.7, 0.12], [0.36, 0.14, 0.38]], PT = [[0.84, 0.12, 0.2], [0.95, 0.76, 0.16], [0.95, 0.93, 0.88], [0.9, 0.4, 0.56], [0.45, 0.28, 0.7], [0.14, 0.32, 0.1]];
+      for (let i = 0; i < n; i++) { const fr = p.sp.spill === 'fruit', pe = p.sp.spill === 'petals', c = fr ? F[i % 5] : pe ? PT[i % 6] : [0.7, 0.68, 0.6]; P.spawn(3.25, p.x + (Math.random() - 0.5) * (p.x1 - p.x0), p.y + 0.7 + Math.random() * 0.6, p.z + (Math.random() - 0.5) * (p.x1 - p.x0), { vx: vx * 0.3 + (Math.random() - 0.5) * 5, vy: 2 + Math.random() * 3.5, vz: vz * 0.3 + (Math.random() - 0.5) * 5, size: fr ? 0.1 : pe ? 0.12 : 0.26, grow: 0, spin: fr ? 0 : 3, life: fr ? 2.2 + Math.random() : 5 + Math.random() * 5, color: c, alpha: 0.97, drag: fr ? 0.3 : 1.5, gravity: fr ? 9.8 : pe ? 1.4 : 2 }); } }
     if (p.type === 'litter_bin' || p.type === 'news_box') for (let i = 0; i < 9; i++) P.spawn(3.25, x, y + 0.4, z, { vx: vx * 0.25 + (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 3, vz: vz * 0.25 + (Math.random() - 0.5) * 4, size: 0.24, grow: 0, spin: 3, life: 5 + Math.random() * 5, color: [0.7, 0.68, 0.6], alpha: 0.95, drag: 1.5, gravity: 2 });
     if (!quiet) { this._report(p, x, y, z); app.crowd.alarm(x, z, 16 + sp * 0.4, sp > 15 ? 2 : 1); }
     return true;
@@ -190,7 +201,7 @@ export class PropSim {
   resolve(c, r, player) {
     let hit = null; const sp = player.vel.length();
     for (const p of this.near(c.x, c.z, 1.2, this._n || (this._n = [])).slice()) {
-      if (p.st === ST.HELD || p.sp.flat || p.deco || (p.st === ST.DYN && sp < 11)) continue; if (c.y - r > p.y + p.h + 1 && p.st === ST.FIXED) continue;
+      if (p.st === ST.HELD || p.sp.flat || p.deco || (p.st === ST.DYN && sp < 11)) continue; if (c.y - r > p.y + p.h + 1 && p.st === ST.FIXED) continue; if (p.sp.shed && p.st === ST.FIXED && sp <= 10 && c.y + r < p.y + p.sp.shed) continue;      /* under the scaffold's deck: the way is open */
       this.local(p, c.x, c.y, c.z, A); const x0 = p.pole ? -p.pole : p.x0, x1 = p.pole || p.x1, z0 = p.pole ? -p.pole : p.z0, z1 = p.pole || p.z1, y0 = p.lo, y1 = p.hi;
       const reachY = 0.6, qy = Math.max(y0, Math.min(y1, A.y)); if (Math.abs(A.y - qy) > r + reachY) continue;
       const qx = Math.max(x0, Math.min(x1, A.x)), qz = Math.max(z0, Math.min(z1, A.z)), dx = A.x - qx, dz = A.z - qz, d2 = dx * dx + dz * dz, rr = p.pole ? r * 0.75 : r; if (d2 > rr * rr) continue;
@@ -208,7 +219,7 @@ export class PropSim {
   steer(ag, fx, fz) {
     let side = 0;
     for (const p of this.near(ag.x, ag.z, 1.5, this._w || (this._w = []))) {
-      if (p.sp.flat || p.deco || p.st === ST.DYN || p.st === ST.HELD || Math.abs(p.y - ag.y) > 1.5) continue; this.local(p, ag.x, p.y, ag.z, A); const r = p.pole;
+      if (p.sp.flat || p.deco || p.st === ST.DYN || p.st === ST.HELD || (p.sp.shed && p.st === ST.FIXED) || Math.abs(p.y - ag.y) > 1.5) continue; this.local(p, ag.x, p.y, ag.z, A); const r = p.pole;
       const x0 = r ? -r : p.x0, x1 = r || p.x1, z0 = r ? -r : p.z0, z1 = r || p.z1, qx = Math.max(x0, Math.min(x1, A.x)), qz = Math.max(z0, Math.min(z1, A.z)); C.set(qx - A.x, 0, qz - A.z).applyQuaternion(p.q); const d = Math.hypot(C.x, C.z);
       if (d < 1e-3) { ag.x += (ag.b ? Math.sign((ag.b.x0 + ag.b.x1) / 2 - ag.x) : 1) * 0.02; ag.z += (ag.b ? Math.sign((ag.b.z0 + ag.b.z1) / 2 - ag.z) : 1) * 0.02; continue; }
       if (d < 0.34) { ag.x -= C.x / d * (0.34 - d) * 0.6; ag.z -= C.z / d * (0.34 - d) * 0.6; }
@@ -258,6 +269,8 @@ export class PropSim {
       while (p.acc > 0.045) { p.acc -= 0.045; const r = p.crown.r * 0.85; A.set((Math.random() - 0.5) * r * 1.5, p.crown.y + (Math.random() - 0.6) * r, (Math.random() - 0.5) * r * 1.5).applyQuaternion(p.q); app.particles.fire(p.x + A.x, p.y + A.y, p.z + A.z, 0.6 + p.s * 0.9); }
       if (p.fire <= 0) { p.burnt = true; this.props.broken(p.i, 1.1); p.loss = 1.1; this.burning.splice(i, 1); }
     }
+    // fountains play while they stand and he is near enough to see it
+    for (const f of this.fountains) { if (f.st !== ST.FIXED || f.dead || Math.abs(f.x - player.pos.x) + Math.abs(f.z - player.pos.z) > 110) continue; f.acc = Math.min(0.2, (f.acc || 0) + dt); while (f.acc > 0.016) { f.acc -= 0.016; const a = Math.random() * 6.283, s = 0.25 + Math.random() * 0.55; app.particles.spawn(3.625, f.x, f.y + 1.72 * f.s, f.z, { vx: Math.cos(a) * s, vy: 2.6 + Math.random() * 0.9, vz: Math.sin(a) * s, size: 0.05 + Math.random() * 0.05, grow: 0.12, spin: 0, life: 0.62 + Math.random() * 0.1, color: [0.9, 0.95, 1], alpha: 0.5, drag: 0.2, gravity: 9.8 }); } }
     // water from broken hydrants and tanks
     for (let i = this.jets.length - 1; i >= 0; i--) { const j = this.jets[i]; j.t += dt; if (j.t > j.life) { this.jets.splice(i, 1); continue; } if (Math.hypot(j.x - player.pos.x, j.z - player.pos.z) > 260) continue; const f = Math.min(1, (j.life - j.t) / 8); j.acc += dt; while (j.acc > 0.006) { j.acc -= 0.006; const a = Math.random() * 6.283, s = Math.random() * 1.7; app.particles.spawn(3.625, j.x + (Math.random() - 0.5) * 0.15, j.y + 0.2, j.z + (Math.random() - 0.5) * 0.15, { vx: Math.cos(a) * s, vy: (9.5 + Math.random() * 2.5) * f, vz: Math.sin(a) * s, size: (0.13 + Math.random() * 0.16) * j.size, grow: 0.1, spin: 0, life: 1.9 + Math.random() * 0.5, color: [0.9, 0.95, 1], alpha: 0.55, drag: 0.25, gravity: 9.8 }); } }
     void world;

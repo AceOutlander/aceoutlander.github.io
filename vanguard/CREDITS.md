@@ -2,6 +2,8 @@
 
 The city, the vehicles, aircraft and armour, the street, shop and room furniture, the trees, the hero's suit, all names, brands, news outlets,
 adverts and texts were made for this game. Any likeness to a real person, company or platform is a coincidence.
+The street decorations (food carts, news kiosks, flower and market stalls, cafe tables, scooters, drinks machines, fountains, sculptures,
+scaffolding, road works, dumpsters) and every word painted on them were made in code for this game.
 What comes from elsewhere:
 
 ## People and animation: Microsoft Rocketbox Avatar Library (MIT)
