@@ -30,6 +30,15 @@
   "normal": "vanguard_normal.webp",
   "cape": "burn"
  },
+ "thunderhead": {
+  "label": "THUNDERHEAD",
+  "description": "Built for speed. Split cape",
+  "color": "suit_thunderhead_color.webp",
+  "orm": "suit_thunderhead_orm.webp",
+  "normal": "vanguard_normal.webp",
+  "cape": "split",
+  "lines": true
+ },
  "parade": {
   "label": "Parade",
   "description": "White and gold, for the days with a brass band.",

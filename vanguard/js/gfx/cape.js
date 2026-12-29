@@ -11,7 +11,7 @@ export const CUTS = {
   shoulder: { from: 0.3, to: 1.1, hem: 0.6, len: 1.32, color: 0x24402e, lining: 0xc4ae7e, collar: 0x1c3024, trim: 0xb08a48 },          /* green outside, tan inside, as in the back view of the concept */
   full: { from: -0.06, to: 1.06, hem: 1.05, len: 1.38, color: 0xe9e2cf, lining: 0xd8cfb4, trim: 0xc9a04c },
   burn: { from: -0.06, to: 1.06, hem: 1.0, len: 1.36, color: 0x141214, lining: 0x3a1410, collar: 0x141214 },
-  split: { from: -0.04, to: 1.04, hem: 0.95, len: 1.3, color: 0x1b1d21, lining: 0x2a2d33, split: true }
+  split: { from: -0.04, to: 1.04, hem: 0.95, len: 1.3, color: 0x1b1d21, lining: 0x2a2d33, split: true, trim: 0xff7412 }
 };
 
 export class Cape {
@@ -42,7 +42,7 @@ export class Cape {
   _index() { const idx = [], mid = (COLS - 1) / 2; for (let j = 0; j < ROWS - 1; j++) for (let i = 0; i < COLS - 1; i++) { if (this.split && j > 2 && i === Math.floor(mid - 0.5)) continue; const a = j * COLS + i, b = a + 1, c = a + COLS, d = c + 1; idx.push(a, c, b, b, c, d); } return idx; }
 
   frame(dt) {
-    const cut = this.cut, H = this.app.hero, bn = H?.bones; if (!cut || !bn?.clavicle_l || !H.root.visible) { if (this.mesh.visible) this.mesh.visible = this.collar.visible = this.embers.visible = false; return; } if (!this.mesh.visible) { this.mesh.visible = true; this.collar.visible = !!cut.collar; this.embers.visible = this.kind === 'burn'; this.fresh = true; }
+    const cut = this.cut, H = this.app.hero, bn = H?.bones; if (H?.lines) { const want = this.lines ? 0.35 + 4.2 * Math.min(1, this.app.player.speed / 85) : 0; H.lines.value += (want - H.lines.value) * Math.min(1, dt * 4); }          /* THUNDERHEAD: its lines brighten with speed */ if (!cut || !bn?.clavicle_l || !H.root.visible) { if (this.mesh.visible) this.mesh.visible = this.collar.visible = this.embers.visible = false; return; } if (!this.mesh.visible) { this.mesh.visible = true; this.collar.visible = !!cut.collar; this.embers.visible = this.kind === 'burn'; this.fresh = true; }
     const p = this.p, q = this.q, pl = this.app.player; dt = Math.min(dt, 1 / 30);
     // his frame: shoulders, spine, and which way his back points
     bn.upperarm_l.getWorldPosition(A); bn.upperarm_r.getWorldPosition(B); bn.neck.getWorldPosition(C); bn.pelvis.getWorldPosition(T);
