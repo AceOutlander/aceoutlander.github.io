@@ -6,19 +6,19 @@
 <title>Tin Hats privacy policy | HunterAceDev</title>
 <meta name="description" content="What the Tin Hats game keeps, what Google's services in the Android app collect, and how to delete it. Plain English.">
 <link rel="canonical" href="https://hunteracedev.com/tin-hats-privacy/">
-<meta name="theme-color" content="#eef5fb">
-<meta name="color-scheme" content="light">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d6fc8'/%3E%3Cpath d='M9 9h4v6h6V9h4v15h-4v-5.5h-6V24H9z' fill='%23ffffff'/%3E%3Cpath d='M25.5 4L28 6.5 25.5 9 23 6.5z' fill='%23bfe3ff'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#04070b">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236cc0ff'/%3E%3Cpath d='M9 9h4v6h6V9h4v15h-4v-5.5h-6V24H9z' fill='%2304121f'/%3E%3Cpath d='M25.5 4L28 6.5 25.5 9 23 6.5z' fill='%23ffffff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..700&display=swap" rel="stylesheet">
 <style>
-/* The home page's frame (light sky, frosted glass, a faint grid), with one reading column. */
+/* The home page's frame (black, light blue, dark glass, a faint grid), with one reading column. */
 :root{
-  --bg:#eef5fb; --ink:#10243a; --muted:#495c70; --line:rgba(95,145,195,.30); --edge:#c6dcf0;
-  --glass:rgba(255,255,255,.64); --glass-hi:rgba(255,255,255,.9);
-  --accent:#1d6fc8; --accent-ink:#155aa6;
-  --pill:#e3effa; --pill-ink:#1c4a75; --pill-edge:#c8ddf1;
+  --bg:#04070b; --ink:#edf6fe; --muted:#a3b7c9; --line:rgba(108,192,255,.20); --edge:#21405c;
+  --glass:rgba(12,19,28,.78); --glass-hi:rgba(108,192,255,.13);
+  --accent:#6cc0ff; --accent-ink:#9ad5ff;
+  --pill:#0d2032; --pill-ink:#a9daff; --pill-edge:#214360;
   --font:'Outfit',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   box-sizing:border-box;
 }
@@ -27,14 +27,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth}
 body{
   margin:0;min-height:100vh;color:var(--ink);font-family:var(--font);font-size:17px;line-height:1.6;
   background:
-    radial-gradient(900px 520px at 8% -10%,#d4e9fb,rgba(212,233,251,0) 70%),
-    radial-gradient(800px 600px at 100% 10%,#e2ecfb,rgba(226,236,251,0) 70%),
-    linear-gradient(180deg,#f4f9fd,var(--bg) 600px,#e9f1f8);
+    radial-gradient(900px 520px at 8% -10%,#0b2438,rgba(11,36,56,0) 70%),
+    radial-gradient(800px 600px at 100% 10%,#08192b,rgba(8,25,43,0) 70%),
+    linear-gradient(180deg,#060b11,var(--bg) 600px,#020406);
   padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
 }
 body::before{
   content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background-image:linear-gradient(rgba(70,130,195,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(70,130,195,.09) 1px,transparent 1px);
+  background-image:linear-gradient(rgba(108,192,255,.075) 1px,transparent 1px),linear-gradient(90deg,rgba(108,192,255,.075) 1px,transparent 1px);
   background-size:40px 40px;background-position:-1px -1px;
   -webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 0,#000 35%,transparent 80%);mask-image:radial-gradient(ellipse 90% 70% at 50% 0,#000 35%,transparent 80%);
 }
@@ -43,23 +43,23 @@ a{color:var(--accent-ink);text-underline-offset:3px}
 .wrap{max-width:820px;margin:0 auto;padding:0 16px}
 .site-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0 0}
 .mark{display:inline-flex;align-items:center;gap:10px;min-height:48px;font-weight:600;font-size:18px;letter-spacing:-.01em;text-decoration:none;color:var(--ink)}
-.mark svg{width:30px;height:30px;flex:none;filter:drop-shadow(0 2px 6px rgba(29,111,200,.35))}
+.mark svg{width:30px;height:30px;flex:none;filter:drop-shadow(0 2px 6px rgba(108,192,255,.4))}
 .head-pill{display:inline-flex;align-items:center;padding:6px 12px;border-radius:999px;font-size:14px;font-weight:500;color:var(--pill-ink);background:var(--glass);border:1px solid var(--edge)}
 .intro{padding:22px 0 20px}
 .intro h1{margin:0;font-weight:600;font-size:clamp(31px,7vw,46px);line-height:1.08;letter-spacing:-.03em;text-wrap:balance}
 .intro p{margin:12px 0 0;max-width:38em;color:var(--muted)}
 .card{
   margin:0 0 18px;padding:18px 18px 20px;border-radius:22px;background:var(--glass);border:1px solid var(--glass-hi);
-  box-shadow:0 0 0 1px var(--line),0 18px 40px -26px rgba(30,80,140,.45);
+  box-shadow:0 0 0 1px var(--line),0 18px 40px -26px rgba(0,0,0,.9);
   -webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);
 }
 .card h2{margin:0 0 8px;font-weight:650;font-size:23px;line-height:1.2;letter-spacing:-.015em}
 .card h3{margin:16px 0 4px;font-weight:600;font-size:18px}
-.card p{margin:8px 0 0;color:#22374d}
-.card ul{margin:8px 0 0;padding-left:1.2em;color:#22374d}
+.card p{margin:8px 0 0;color:#c6d5e2}
+.card ul{margin:8px 0 0;padding-left:1.2em;color:#c6d5e2}
 .card li{margin:5px 0}
 .card ul.short{display:grid;gap:10px;margin:10px 0 0;padding:0;list-style:none}
-.card ul.short li{margin:0;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.75);border:1px solid var(--pill-edge);font-size:16px;line-height:1.45;color:#22374d}
+.card ul.short li{margin:0;padding:12px 14px;border-radius:14px;background:rgba(108,192,255,.06);border:1px solid var(--pill-edge);font-size:16px;line-height:1.45;color:#c6d5e2}
 .short strong{display:block;font-weight:600;color:var(--ink)}
 .toc{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0;padding:0;list-style:none}
 .toc a{display:inline-flex;align-items:center;min-height:40px;padding:4px 13px;border-radius:999px;font-size:15px;font-weight:500;text-decoration:none;color:var(--pill-ink);background:var(--pill);border:1px solid var(--pill-edge)}
@@ -77,7 +77,7 @@ a{color:var(--accent-ink);text-underline-offset:3px}
 <div class="wrap">
   <header class="site-head">
     <a class="mark" href="/" aria-label="HunterAceDev home">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1d6fc8"/><path d="M9 9h4v6h6V9h4v15h-4v-5.5h-6V24H9z" fill="#fff"/><path d="M25.5 4L28 6.5 25.5 9 23 6.5z" fill="#bfe3ff"/></svg>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6cc0ff"/><path d="M9 9h4v6h6V9h4v15h-4v-5.5h-6V24H9z" fill="#04121f"/><path d="M25.5 4L28 6.5 25.5 9 23 6.5z" fill="#fff"/></svg>
       HunterAceDev
     </a>
     <span class="head-pill">Tin Hats</span>
