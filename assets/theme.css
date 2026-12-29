@@ -1,13 +1,13 @@
 /* The site's look: three colours (data-theme) and three background designs (data-design) on <html>, set by theme.js.
    Blue and the grid are the defaults and live in each page's own styles; this file only holds what differs. */
 html[data-theme="red"]{
-  --rgb:236,52,88; --rgb-glow:226,38,74;
-  --bg:#080405; --ink:#fdf0f2; --muted:#c7a5ab; --soft:#e4cdd1; --line:rgba(236,52,88,.26); --edge:#5a1f2c;
-  --glass:rgba(26,11,15,.78); --glass-hi:rgba(236,52,88,.15); --sheet:rgba(18,7,10,.95); --deep:#120609; --menu:#1a0a0e;
-  --accent:#dc143c; --on-accent:#fff; --accent-ink:#ff9cad; --glow:rgba(226,38,74,.45);
-  --pill:#2e0d15; --pill-ink:#ffb3c0; --pill-edge:#5e2230;
-  --btn-hi:#e0224a; --btn-lo:#b30f32; --btn-rim:#f0607c; --btn-edge:#7a2a3b;
-  --sky-a:#38101a; --sky-b:#2a0a12; --sky-top:#0d0507; --sky-end:#050203;
+  --rgb:204,24,36; --rgb-glow:186,16,28;
+  --bg:#070303; --ink:#fbf0ef; --muted:#c2a5a3; --soft:#e0cdcb; --line:rgba(204,24,36,.28); --edge:#54191c;
+  --glass:rgba(23,9,10,.78); --glass-hi:rgba(204,24,36,.15); --sheet:rgba(16,6,7,.95); --deep:#100506; --menu:#170809;
+  --accent:#b80f1f; --on-accent:#fff; --accent-ink:#f0938d; --glow:rgba(186,16,28,.45);
+  --pill:#290a0c; --pill-ink:#f2aea9; --pill-edge:#561c1f;
+  --btn-hi:#c21626; --btn-lo:#8f0a17; --btn-rim:#d8434c; --btn-edge:#702326;
+  --sky-a:#320c0f; --sky-b:#250709; --sky-top:#0c0404; --sky-end:#040202;
 }
 html[data-theme="orange"]{
   --rgb:255,150,60; --rgb-glow:255,132,36;

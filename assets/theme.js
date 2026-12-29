@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   var THEMES = ['blue', 'red', 'orange'], DESIGNS = ['grid', 'stars', 'diamonds'], KEY = 'site.look';
-  var BAR = { blue: '#04070b', red: '#080405', orange: '#090603' };
-  var ICON = { blue: ['%236cc0ff', '%2304121f'], red: ['%23dc143c', '%23ffffff'], orange: ['%23ff8c2e', '%231f0f02'] };
+  var BAR = { blue: '#04070b', red: '#070303', orange: '#090603' };
+  var ICON = { blue: ['%236cc0ff', '%2304121f'], red: ['%23b80f1f', '%23ffffff'], orange: ['%23ff8c2e', '%231f0f02'] };
   var root = document.documentElement, look = { theme: 'blue', design: 'grid' };
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
