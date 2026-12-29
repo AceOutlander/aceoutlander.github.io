@@ -73,7 +73,7 @@ export class Family {
   step(dt) {
     const app = this.app, s = this.s; for (const q of this._later || []) if ((q.t -= dt) <= 0 && !q.done) { q.done = true; q.fn(); } if (this._later?.length) this._later = this._later.filter(q => !q.done);
     this.shut.step(dt, o => app.audio?.play?.('metal_groan', o.u.x, 2, o.u.z, { gain: 0.25, ref: 7, rate: 1.7 + Math.random() * 0.4 })); if (app.titleMode || app.intro?.on) return;
-    if (!s.on) { if (!this.calm || (this.wait -= dt) > 0) return; s.on = true; this.racketT = 0; this._turfs(); app.log.add({ type: EV.MISSION, witnesses: 0, detail: { kind: 'family', place: '' } }); this.jobs.timer = 150; this.head(NEWS.open, { place: placeName(this.fronts[0].u.x, this.fronts[0].u.z).split(/ near | & /)[0] }, 'bad'); }
+    if (!s.on) { if (!this.calm || (this.wait -= dt) > 0) { this._listen(dt); return; }          /* his ears work before the family war too */ s.on = true; this.racketT = 0; this._turfs(); app.log.add({ type: EV.MISSION, witnesses: 0, detail: { kind: 'family', place: '' } }); this.jobs.timer = 150; this.head(NEWS.open, { place: placeName(this.fronts[0].u.x, this.fronts[0].u.z).split(/ near | & /)[0] }, 'bad'); }
     for (const f of this.fronts) f.step(dt);
     if (this.racket) this._racketStep(dt); if (this.tail) this._tail(dt); if (this.van) this._van(dt); if (this.flight) this._flight(dt); this._listen(dt);
     this.jobs.step(dt); if (this.meet) this._meetStep(dt); const f = this.cur; for (const q of this.fronts) if (q.s.cap === 'free' && !q.d.boss && this.calm && !this.flight && !this.raid && (q.capT = (q.capT ?? 150) - dt) <= 0) this._sighting(q); if (!f) return;
@@ -175,7 +175,7 @@ export class Family {
   // ---------------------------------------------------------------- his ears
   _listen(dt) {
     const app = this.app, on = app.input.down('scan') && !app.powers.held && !app.phone?.isOpen && !app.paused; this.ear += ((on ? 1 : 0) - this.ear) * Math.min(1, dt * (on ? 5 : 8)); const f = this._sources();
-    if (on && !this._on) { this._hush(); if (!f) this.toast('Super hearing', this.cur?.s.st === 'known' ? `Trains, kettles, a thousand conversations. ${this.cur.d.name} is too far away.` : 'Trains, kettles, a thousand conversations. Nothing that needs you.'); } this._on = on; if (on && (this._dk = (this._dk || 0) - dt) <= 0) { this._dk = 0.45; this._hush(); }
+    if (on && !this._on) { this._hush(); if (!f && !app.rewards?.hears()) this.toast('Super hearing', this.cur?.s.st === 'known' ? `Trains, kettles, a thousand conversations. ${this.cur.d.name} is too far away.` : 'Trains, kettles, a thousand conversations. Nothing that needs you.'); } this._on = on; if (on && (this._dk = (this._dk || 0) - dt) <= 0) { this._dk = 0.45; this._hush(); }
     this.src = null; if (!on || !f) return; const p = app.player.pos, cam = app.gfx.camera, a = app.player.aim; let best = null, bd = 0.19;
     for (const [i, h] of f.list.entries()) { const q = h.q; if (!q) continue; const dx = q.x - cam.position.x, dy = q.y - cam.position.y, dz = q.z - cam.position.z, l = Math.hypot(dx, dy, dz) || 1, ang = Math.acos(cl((dx * a.x + dy * a.y + dz * a.z) / l, -1, 1)), far = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z); q.ang = ang; q.far = far; if (far < 60 && ang < bd) { bd = ang; best = { h, i, q, k: 1 - ang / 0.19 }; } }
     if (f.alert > 0) { this.src = { text: 'They have stopped talking. Somebody warned them.', who: 'Silence', k: 0 }; return; }

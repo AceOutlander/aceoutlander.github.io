@@ -102,7 +102,7 @@ export class Hud {
   markers(cam, hide) {
     { const n = performance.now(); this._threats(cam, Math.min(0.1, (n - (this._thrT || n)) / 1000), hide); this._thrT = n; }
     const app = this.app, calls = app.missions.live(), w = app.waypoint, p = app.player.pos, W = innerWidth, H = innerHeight;
-    const rv = app.rival, foe = rv?.on && !['gone', 'scene', 'down'].includes(rv.state) ? (this._foe || (this._foe = { pos: rv.view, get what() { return rv.name; }, get kind() { return ['ally', 'follow', 'leave'].includes(rv.visiting) ? 'visit' : 'foe'; } })) : null, lead = app.conductor?.lead() || app.family?.lead(), at = [foe || calls[0] || lead, foe ? calls[0] || lead : calls[0] ? lead || calls[1] : calls[1], w && !w.mission ? w : null];
+    const rv = app.rival, foe = rv?.on && !['gone', 'scene', 'down'].includes(rv.state) ? (this._foe || (this._foe = { pos: rv.view, get what() { return rv.name; }, get kind() { return ['ally', 'follow', 'leave'].includes(rv.visiting) ? 'visit' : 'foe'; } })) : null, lead = app.conductor?.lead() || app.family?.lead() || app.rewards?.tributes.lead(), at = [foe || calls[0] || lead, foe ? calls[0] || lead : calls[0] ? lead || calls[1] : calls[1], w && !w.mission ? w : null];
     for (let i = 0; i < 3; i++) {
       const el = this.el.ways[i], m = at[i], on = !!m && !hide && !(m.kind === 'plane' && app.powers.held?.kind === 'plane');
       if (el._on !== on) { el._on = on; el.classList.toggle('on', on); }

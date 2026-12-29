@@ -157,7 +157,7 @@ export class Crowd {
     const id = P.spawn(ci, x, y, z, yaw, 0.95 + rng() * 0.09);
     if (id < 0) return null;
     const ag = { id, b, x, y, z, yaw, state, t: rng() * 6, speed: 0, want: 0, dir: 1, lat: 0, to: 0, tx: x, tz: z, act: o.act || 'idle_a', talk: !!o.talk,
-      home: { x, z, yaw, state, act: o.act || 'idle_a' }, calm: 0.4 + rng() * 0.6, brave: rng(), fx: 0, fz: 0, alarm: 0, seen: 0 };
+      home: { x, z, yaw, state, act: o.act || 'idle_a' }, calm: 0.4 + rng() * 0.6, brave: rng(), fx: 0, fz: 0, alarm: 0, seen: 0, char: ci };
     if (state === S.STAND) P.play(id, ag.act, 0, { time: 'random' });
     this.list.push(ag);
     this.byPerson.set(id, ag);
@@ -176,6 +176,7 @@ export class Crowd {
   // Hit hard enough to leave the ground: the person becomes a ragdoll moving at (vx, vy, vz).
   knock(ag, vx, vy, vz, o = {}) {
     const R = this.app.ragdolls;
+    if (!this.mine && ag.state !== S.DOWN && this.app.rewards?.shield(ag)) return false;          /* he stands over them with his guard up */
     if (ag.state === S.DOWN) { if (o.dead !== false) ag.dead = true; ag.lie = Math.max(ag.lie || 0, 3); return R.impulse(ag.id, vx * 0.5, vy * 0.5, vz * 0.5) || !ag.rising; }
     const live = o.dead === false || !!o.alive;          /* not killed by the blow: they are alive in the air, and what they land on decides the rest */
     if (!R.launch(ag.id, vx, vy, vz, o.spin !== undefined ? o.spin : 3, live ? { alive: true, noHang: !o.alive, fell: !!o.fell, clear: !!o.alive && o.by === 'hero' } : null)) return false;

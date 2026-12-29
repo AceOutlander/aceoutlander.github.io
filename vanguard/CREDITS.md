@@ -8,6 +8,8 @@ What comes from elsewhere:
 https://github.com/microsoft/Microsoft-Rocketbox
 Bodies, heads, clothes and movements of the people in the street, and the body and head shape of the hero
 (`Sports_Male_01`, `Sports_Male_04`). Reduced, re-textured and repackaged. Only adult avatars are used.
+The Marchetti family, the police and the Conductor (`medic_f_01`, with a coat made for this game) are people from the same
+library. The murals and the bronze statue of the hero are drawn and cast by the game itself from its own model.
 
 > MIT License. Copyright (c) Microsoft Corporation.
 > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated

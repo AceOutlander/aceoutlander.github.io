@@ -155,14 +155,14 @@ export class Powers {
       if (Math.hypot(vx, vz) > 0.7) for (const ag of crowd.around(c.x + vx * L * 0.5, c.z + vz * L * 0.5, L * 0.5 + 1.5)) { const rx = ag.x - c.x, rz = ag.z - c.z, f = rx * vx + rz * vz; if (f < 0.3 || f > L || Math.abs(rx * vz - rz * vx) > 1.15 || Math.abs(ag.y - c.y - p.vel.y * f / p.speed) > 1.9) continue; crowd.jumpAside(ag, c.x, c.z, vx, vz); }
     }
     if (p.speed > 9 && (Math.hypot(p.vel.x, p.vel.z) > 6 || p.vel.y < -9)) {          /* straight up he takes nobody with him */
-      const c = p.pos, flung = p.stagger > 0, kill = !flung && p.speed > (p.mode === 'ground' ? 40 : 24);          /* thrown by a shell he is not to blame */
+      const c = p.pos, flung = p.stagger > 0, kill0 = !flung && p.speed > (p.mode === 'ground' ? 40 : 24);          /* thrown by a shell he is not to blame */
       const o = p.prev, mx = c.x - o.x, my = c.y - o.y, mz = c.z - o.z, go = Math.min(20, Math.hypot(mx, my, mz)), lean = p.mode === 'ground' ? 0 : Math.min(1, p.speed / 45); AX.set(p.vel.x / p.speed * lean, p.vel.y / p.speed * lean + 1 - lean, p.vel.z / p.speed * lean).normalize().multiplyScalar(0.62);
       for (const ag of crowd.around(c.x - mx / 2, c.z - mz / 2, go / 2 + 1.6).slice()) {
         if (ag.state === 5 || ag === (this.held && this.held.ag)) continue; app.hits.body(ag, BD); let near = 9; const n = Math.max(1, Math.ceil(go / 0.45));
         for (let i = 0; i <= n && near > 0; i++) { const u = i / n - 1; BA.set(c.x + mx * u, c.y + my * u + 0.95, c.z + mz * u); BB.copy(BA).add(AX); BA.sub(AX); near = Math.min(near, segSeg(BA, BB, BD.a, BD.b, SS) - BD.r - 0.27); }
         if (near > 0) continue; app.hits.swing({ kind: 'ran into', hit: ag, what: ag.kind || 'civilian' });
-        const k = Math.min(1, 28 / p.speed);
-        if (crowd.knock(ag, p.vel.x * 0.75 * k + (Math.random() - 0.5) * 4, Math.abs(p.vel.y) * 0.3 + 4 + p.speed * 0.03, p.vel.z * 0.75 * k + (Math.random() - 0.5) * 4, { dead: kill })) {
+        const k = Math.min(1, 28 / p.speed), kill = kill0 && !(ag.kind && ag.kind !== 'police' && p.speed < 60);          /* arriving fast at a crime knocks a criminal out; only a real high-speed hit kills him */
+        if (crowd.knock(ag, p.vel.x * 0.75 * k + (Math.random() - 0.5) * 4, Math.abs(p.vel.y) * 0.3 + 4 + p.speed * 0.03, p.vel.z * 0.75 * k + (Math.random() - 0.5) * 4, { dead: kill, lie: kill ? undefined : 26 })) {
           if (kill) P.blood(ag.x, ag.y + 1.1, ag.z);
           if (!flung) rep.report({ type: EV.CIVILIAN_HURT, x: ag.x, y: ag.y, z: ag.z, killed: kill ? 1 : 0, hurt: kill ? 0 : 1, method: 'ram', target: ag.kind || 'civilian', victim: ag });
           crowd.alarm(ag.x, ag.z, 35, 2);
@@ -307,7 +307,7 @@ export class Powers {
     if (sv && !ag.kind) {
       /* out of the air and back on the ground: the one he threw wants to be anywhere else; anybody else cannot thank him enough */
       if (sv.by === 'hero') { crowd._flee(ag, 1, 0.2); app.hud?.toast('"Get away from me!"', 'You threw them. They will not forget it.'); app.audio?.scream(ag.x, ag.y + 1, ag.z, ag); app.rep.nudge(-1.5, 2.5, 'threw somebody into the air and caught them'); }
-      else { ag.prev = 0; ag.state = 2; ag.t = 7; ag.speed = 0; ag.act = 'cry'; app.people.play(ag.id, app.people.hasClip(ag.id, 'cry') ? 'cry' : app.people.hasClip(ag.id, 'scared') ? 'scared' : 'idle_nervous', 0.3); app.hud?.toast(sv.hard ? '"It hurts... but I am alive."' : ['"Thank you. Oh God, thank you."', '"I thought that was it. Thank you."', '"You caught me. You actually caught me."'][Math.floor(Math.random() * 3)], 'Caught in mid-air and set down safe.', 'good'); app.rep.report({ type: EV.RESCUE, x: ag.x, y: ag.y + 1, z: ag.z, saved: 1, hurt: sv.hard ? 1 : 0, killed: 0, detail: { kind: sv.hung ? 'ledge' : sv.wet ? 'sea' : 'fall', grade: sv.hard ? 'messy' : 'clean' } }); }
+      else { ag.prev = 0; ag.state = 2; ag.t = 7; ag.speed = 0; ag.act = 'cry'; app.people.play(ag.id, app.people.hasClip(ag.id, 'cry') ? 'cry' : app.people.hasClip(ag.id, 'scared') ? 'scared' : 'idle_nervous', 0.3); if (!sv.hard) app.rewards?.saved(ag, { kind: 'catch' }, true); app.hud?.toast(sv.hard ? '"It hurts... but I am alive."' : ['"Thank you. Oh God, thank you."', '"I thought that was it. Thank you."', '"You caught me. You actually caught me."'][Math.floor(Math.random() * 3)], 'Caught in mid-air and set down safe.', 'good'); app.rep.report({ type: EV.RESCUE, x: ag.x, y: ag.y + 1, z: ag.z, saved: 1, hurt: sv.hard ? 1 : 0, killed: 0, detail: { kind: sv.hung ? 'ledge' : sv.wet ? 'sea' : 'fall', grade: sv.hard ? 'messy' : 'clean' } }); }
       return true;
     }
     const mood = app.rep.mood;

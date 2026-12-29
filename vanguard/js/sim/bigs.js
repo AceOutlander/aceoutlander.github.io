@@ -55,7 +55,7 @@ export class Bigs {
     c.done?.(c); this.timer = Math.max(this.timer, 60);
   }
   // somebody he brought to safety: kept by name, so that they can turn up again
-  remember(ag, c, clean = true) { if (!ag) return; this.saved.push({ char: ag.char, kind: c.kind, place: c.place, t: this.app.time, clean }); if (this.saved.length > 60) this.saved.shift(); }
+  remember(ag, c, clean = true) { if (!ag) return; this.saved.push({ char: ag.char, kind: c.kind, place: c.place, t: this.app.time, clean }); if (this.saved.length > 60) this.saved.shift(); this.app.rewards?.saved(ag, c, clean); }
 
   // ---------------------------------------------------------------- in his hands
 
@@ -86,7 +86,7 @@ export class Bigs {
   _bomb(at = null, o = {}) {
     const s = at || this._spot(110, 420); if (!s) return null; const app = this.app, m = this._bombMesh(); m.position.set(s.x, s.y, s.z); m.rotation.y = Math.random() * 6; app.gfx.scene.add(m);
     const c = { x: s.x, z: s.z, y: s.y, m, left: o.time || 62, near: 60, vx: 0, vy: 0, vz: 0, what: 'Bomb on the pavement,', radio: 'Bomb on the pavement, {place}. The squad is twenty minutes out. The timer is not.', tip: ['Bomb squad', `Get it above ${SAFE} metres. It has a shake fuse: the harder you fly, the faster it counts.`], ...o.more };
-    c.panel = () => ({ title: `BOMB ${Math.floor(c.left / 60)}:${String(Math.floor(c.left % 60)).padStart(2, '0')}`, text: c.held || c.air ? `${Math.max(0, Math.round(c.y))} of ${SAFE} m up${c.rate > 1.25 ? ` · shaken, counting ${c.rate.toFixed(1)}× as fast` : ''}` : 'Pick it up and take it to the sky', k: c.held || c.air ? c.y / SAFE : 1 - c.left / 62, hot: c.rate > 1.6 || c.left < 12 });
+    c.panel = () => ({ title: `BOMB ${Math.floor(c.left / 60)}:${String(Math.floor(c.left % 60)).padStart(2, '0')}`, text: c.held || c.air ? (c.y >= SAFE ? `High enough: ${Math.round(c.y)} m. Let go of it (E) and get clear` : `${Math.max(0, Math.round(c.y))} of ${SAFE} m up`) + `${c.rate > 1.25 ? ` · shaken, counting ${c.rate.toFixed(1)}× as fast` : ''}` : 'Pick it up and take it to the sky', k: c.held || c.air ? c.y / SAFE : 1 - c.left / 62, hot: c.rate > 1.6 || c.left < 12 });
     c.grab = (x, y, z) => Math.hypot(x - c.x, y - c.y - 0.6, z - c.z) - 3.2;
     c.hold = { top: 420, pose: 'car', hints: [['ascend', 'Up'], ['boost', 'Faster (it counts faster too)'], ['punch', 'Throw it'], ['grab', 'Let go']], release: () => { const p = app.player; c.air = true; c.vx = p.vel.x; c.vy = p.vel.y; c.vz = p.vel.z; }, throw: aim => { const p = app.player; c.air = true; c.vx = p.vel.x * 0.5 + aim.x * 130; c.vy = p.vel.y * 0.5 + aim.y * 130; c.vz = p.vel.z * 0.5 + aim.z * 130; } };
     c.done = () => { m.removeFromParent(); m.geometry.dispose(); }; return c;
