@@ -100,6 +100,7 @@ export class Powers {
     // a tap knocks somebody out; held back and let go, it is meant to kill
     if (input.pressed('punch')) this.wantPunch = 0.5; else this.wantPunch = (this.wantPunch || 0) - dt;          /* a click while the arm is still coming back is kept, not lost */
     if (this.held || app.guard.on) this.charge = this.wantPunch = 0; else if (this.wantPunch > 0 && this.punchCd <= 0 && !this.charge) { this.charge = 1e-4; this.wantPunch = 0; } else if (this.charge > 0 && input.down('punch')) this.charge = Math.min(1, this.charge + dt / 0.7);
+    this._arc(dt, input);
     if (this.charge > 0 && !input.down('punch')) {
       this.heavy = this.charge > 0.5; this.charge = 0; this.punchCd = this.heavy ? 0.5 : 0.3; this._swing();
     }
@@ -107,7 +108,14 @@ export class Powers {
 
     // ---- grab and throw ----
     if (input.pressed('grab')) {
+      let fl = null;
       if (this.held) this._putDown();
+      else if ((fl = crowd.catchable(p.pos.x, p.pos.y + 1.0, p.pos.z, p.mode === 'air' ? 3.6 : 2.8))) {
+        /* somebody in the air: he has them */
+        const sv = crowd.caught(fl, p.vel); this.held = { kind: 'person', ag: fl, t0: app.time, x: fl.x, y: fl.y, z: fl.z, caught: sv }; app.audio?.whoosh(p.pos.x, p.pos.y + 1, p.pos.z, 0.5);
+        if (sv.hard) { app.hud?.toast('Caught, but too fast', 'You hit them at ' + Math.round(sv.rel * 3.6) + ' km/h. Match their speed first. They are hurt.', 'bad'); rep.report({ type: EV.CIVILIAN_HURT, x: fl.x, y: fl.y, z: fl.z, killed: 0, hurt: 1, minor: true, method: 'catch', target: fl.kind || 'civilian', victim: fl }); }
+        else app.hud?.toast('Caught', sv.by === 'hero' ? 'Unhurt, and terrified of you. Set them down.' : 'Unhurt. They cling to you, shaking. Set them down gently.');
+      }
       else if (app.bigs.reach(p.pos.x, p.pos.y + 1.2, p.pos.z)) this.held = app.bigs.take(app.bigs.reach(p.pos.x, p.pos.y + 1.2, p.pos.z));
       else if (app.airliners.reach(p.pos.x, p.pos.y + 1.2, p.pos.z) < 5) { this.held = { kind: 'plane', t0: app.time }; app.airliners.take(); }
       else {
@@ -136,6 +144,7 @@ export class Powers {
         }
       }
     }
+    else if (this.held && this.held.kind === 'person' && !app.sun?.ready(aim)) { const h = this.held; if (input.pressed('punch') && !h.windT) h.windT = app.time; else if (h.windT && !input.down('punch')) { this.punchCd = 0.4; this._throw(Math.max(0, Math.min(1, (app.time - h.windT - 0.14) / 0.5))); } }
     else if (this.held && (input.pressed('punch') || this.held.want)) { this.punchCd = 0.4; if (this.held.T && app.time - this.held.t0 < this.held.T * 0.85) this.held.want = 1; else this._throw(); }
     /* he has to stand still to get a car off the ground */
     if (this.held?.low && p.mode === 'ground' && app.time - this.held.t0 < this.held.T * 0.8) { p.vel.x *= 0.6; p.vel.z *= 0.6; }
@@ -182,6 +191,23 @@ export class Powers {
       // or a wall, a car, a post just beyond his reach
       if (!s.target) { const o = c, d = s.dir, r = app.solids.raycast(o.x, o.y, o.z, d.x, d.y, d.z, 1.5, this._ray, p.inside), q = {}, car = app.traffic.rayHit(o.x, o.y - 0.45, o.z, d.x, d.y, d.z, 1.5, q), w = {}, pr = app.props.rayHit(o.x, o.y - 0.2, o.z, d.x, d.y, d.z, 1.5, w), t = Math.min(r ? r.t : 9, car ? q.t : 9, pr ? w.t : 9); if (t < 9) s.step = Math.max(0, t - 0.72); }
     }
+  }
+  // somebody hostile in front of the fist, in plain view
+  _enemyAhead(ox, oy, oz, fx, fz, reach) {
+    const app = this.app, hl = Math.hypot(fx, fz) || 1; for (const ag of app.crowd.around(ox, oz, reach + 0.5)) { if (ag.kind !== 'thug' || ag.state === 5 || ag.state === 7 || ag.dead || ag.custody || Math.abs(ag.y - (oy - 1.25)) > 1.6) continue; const dx = ag.x - ox, dz = ag.z - oz, d = Math.hypot(dx, dz); if (d > reach || d < 0.05 || (dx * fx + dz * fz) / d / hl < 0.55) continue; if (app.solids.clear(ox, oy, oz, ag.x, ag.y + 1.2, ag.z)) return ag; }
+    const rv = app.rival; if (rv?.fighting && rv.view) { const dx = rv.view.x - ox, dz = rv.view.z - oz, d = Math.hypot(dx, dz); if (d < reach + 0.6 && (dx * fx + dz * fz) / (d || 1) / hl > 0.5) return rv; } return null;
+  }
+  // the path a car would take: worked out, and drawn while he winds up
+  _arcOut(car, fx, fy, fz, power) { const A = this.arcD || (this.arcD = { pts: Array.from({ length: 16 }, () => v().clone()), n: 0, people: 0 }); return this.app.traffic.flight(car, fx, fy, fz, power, A); }
+  _arc(dt, input) {
+    const app = this.app, p = app.player, on = this.charge > 0.2 && input.down('punch') && !this.held; let car = null, fx = 0, fy = 0, fz = 0;
+    if (on) { const aim = p.aim, ox = p.pos.x, oy = p.pos.y + 1.25, oz = p.pos.z; if (p.mode === 'ground') { fx = -Math.sin(p.yaw); fy = Math.max(-0.2, Math.min(0.5, aim.y)); fz = -Math.cos(p.yaw); const l = Math.hypot(fx, fy, fz); fx /= l; fy /= l; fz /= l; } else { fx = aim.x; fy = aim.y; fz = aim.z; }
+      if (!this._enemyAhead(ox, oy, oz, fx, fz, ARM.reach + 0.7)) { const ray = app.solids.raycast(ox, oy, oz, fx, fy, fz, ARM.reach + 0.8, this._ray, p.inside), far = ray ? ray.t : ARM.reach + 0.8; car = app.traffic.rayHit(ox, oy - 0.45, oz, fx, fy, fz, far, {}) || (!ray && app.traffic.reach(ox + fx * 0.75, oy - 0.5, oz + fz * 0.75, 0.3)) || null; } }
+    let G = this.arcG; if (!car) { if (G && G.visible) G.visible = false; this.arcRed = false; this.arcCar = null; return; }
+    if (!G) { G = this.arcG = new THREE.Group(); const g = new THREE.SphereGeometry(0.2, 10, 8), m = this.arcM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, fog: false }); for (let i = 0; i < 16; i++) { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = 31; G.add(q); } const ring = this.arcRing = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.45, 28).rotateX(-Math.PI / 2), m); ring.frustumCulled = false; ring.renderOrder = 31; G.add(ring); app.gfx.scene.add(G); }
+    const A = this._arcOut(car, fx, fy, fz, app.progress.k.strength * 1.4), red = A.people > 0, full = this.charge > 0.5; G.visible = true; this.arcM.color.setHex(red ? 0xff3a2a : full ? 0xffffff : 0x9aa4b0); this.arcM.opacity = full ? 0.95 : 0.5;
+    for (let i = 0; i < 16; i++) { const q = G.children[i]; q.visible = i < A.n; if (i < A.n) { q.position.copy(A.pts[i]); const s = 0.7 + i * 0.05; q.scale.set(s, s, s); } } const e = A.pts[Math.max(0, A.n - 1)]; this.arcRing.position.set(e.x, app.solids.groundAt(e.x, e.z) + 0.08, e.z); this.arcRing.visible = A.n > 1;
+    if (red && !this.arcRed) app.hud?.toast('People in the way', 'Let go now and the car lands on them. Turn, or tap instead.', 'bad'); this.arcRed = red; this.arcCar = car;
   }
   _aimSwing(s) {
     const app = this.app, p = app.player, aim = p.aim;
@@ -235,17 +261,20 @@ export class Powers {
   // glass, posts, cars, walls and the ground: within arm's length only. Returns what it was.
   _objects(s) {
     const app = this.app, p = app.player, rep = app.rep, F = app.progress.k.strength, fx = s.dir.x, fy = s.dir.y, fz = s.dir.z, heavy = s.heavy, ox = p.pos.x, oy = p.pos.y + 1.25, oz = p.pos.z, reach = ARM.reach;
+    if (this._enemyAhead(ox, oy, oz, fx, fz, reach + 0.7)) return null;          /* somebody who means harm is within reach: the fist is for him, not for the car beside him */
     if (app.shops.shatter(ox + fx * 0.7, oy, oz + fz * 0.7, 0.35, fx * 22, fy * 22 + 2, fz * 22, 'hero')) { app.cam.addShake(0.25); return 'shop window'; }
     const ray = app.solids.raycast(ox, oy, oz, fx, fy, fz, reach, this._ray, p.inside), far = ray ? ray.t : reach;
     const hit = {}, car = app.traffic.rayHit(ox, oy - 0.45, oz, fx, fy, fz, far, hit) || (!ray && app.traffic.reach(ox + fx * 0.75, oy - 0.5, oz + fz * 0.75, 0.3));
     const ph = {}, prop = app.props.rayHit(ox, oy - 0.2, oz, fx, fy, fz, car ? Math.min(far, hit.t || far) : far, ph) || (!car && !ray && app.props.reach(ox + fx * 0.75, oy - 0.4, oz + fz * 0.75, 0.3));
     if (prop) {
-      const v = (prop.mass > 500 ? 26 : 38) * F * (heavy ? 1.4 : 1); if (ph.x === undefined) { ph.x = prop.x; ph.y = oy - 0.3; ph.z = prop.z; }
+      const v = (prop.mass > 500 ? 26 : 38) * F * (heavy ? 1.4 : 0.45);          /* a tap knocks it over; full power sends it down the street */ if (ph.x === undefined) { ph.x = prop.x; ph.y = oy - 0.3; ph.z = prop.z; }
       app.props.strike(prop, ph.x, ph.y, ph.z, fx * v, Math.max(0, fy) * v + 3, fz * v, { by: 'hero' }); app.cam.addShake(0.4); app.audio?.punch(ox, oy, oz, 1); return 'street furniture';
     }
     if (car) {
       if (hit.x === undefined) { hit.x = ox + fx * 0.8; hit.y = oy - 0.5; hit.z = oz + fz * 0.8; }
-      app.traffic.punch(car, hit.x, hit.y, hit.z, fx, fy, fz, F); app.cam.addShake(0.5); app.audio?.punch(ox, oy, oz, 1.2); return 'car';
+      if (!heavy) { app.traffic.dent(car, hit.x, hit.y, hit.z, F); app.cam.addShake(0.25); app.audio?.punch(ox, oy, oz, 0.9); return 'car'; }          /* a tap dents it and it stays where it is */
+      const A0 = this._arcOut(car, fx, fy, fz, F * 1.4); car.warned = A0.people > 0; app.traffic.punch(car, hit.x, hit.y, hit.z, fx, fy, fz, F * 1.4); app.cam.addShake(0.7); app.audio?.punch(ox, oy, oz, 1.5);
+      if (A0.people > 0) { app.slowT = 1.5; app.hud?.toast('It is going to land on people', 'Catch it: fly to it and grab it.', 'bad'); } return 'car';
     }
     if (ray && ray.box && ray.box.ref && ray.box.ref.type === 'building') {
       app.destruction.wallHit(ray.box, ray.x, ray.y, ray.z, ray.nx, 0, ray.nz, { radius: 1.6 * Math.sqrt(F), depth: 0.9 * F, shatter: 5 * F, vel: { x: fx * 30, y: fy * 30, z: fz * 30 } });
@@ -270,11 +299,17 @@ export class Powers {
       app.hero.once(app.hero.first('grab_lift', 'wave'), 0.1, 1.6); return true;
     }
     if (app.solids.boxAt(p.pos.x, app.solids.groundAt(p.pos.x, p.pos.z) + 1, p.pos.z)) { app.hud?.toast('Not here', 'There is only a roof below you. Take them down to the street.'); return false; }
-    this.held = null;
+    this._saved = this.held.caught || null; this.held = null;
     // against a wall there is no room in front of him: beside him then
     if (!app.solids.clear(p.pos.x, p.pos.y + 1, p.pos.z, ag.x, p.pos.y + 1, ag.z)) { ag.x = p.pos.x; ag.z = p.pos.z; }
     ag.y = app.solids.groundAt(ag.x, ag.z);
-    crowd.release(ag); if (ag.custody) return true; ag.fx = p.pos.x; ag.fz = p.pos.z;
+    const sv = this._saved; this._saved = null; crowd.release(ag); if (ag.custody) return true; ag.fx = p.pos.x; ag.fz = p.pos.z;
+    if (sv && !ag.kind) {
+      /* out of the air and back on the ground: the one he threw wants to be anywhere else; anybody else cannot thank him enough */
+      if (sv.by === 'hero') { crowd._flee(ag, 1, 0.2); app.hud?.toast('"Get away from me!"', 'You threw them. They will not forget it.'); app.audio?.scream(ag.x, ag.y + 1, ag.z, ag); app.rep.nudge(-1.5, 2.5, 'threw somebody into the air and caught them'); }
+      else { ag.prev = 0; ag.state = 2; ag.t = 7; ag.speed = 0; ag.act = 'cry'; app.people.play(ag.id, app.people.hasClip(ag.id, 'cry') ? 'cry' : app.people.hasClip(ag.id, 'scared') ? 'scared' : 'idle_nervous', 0.3); app.hud?.toast(sv.hard ? '"It hurts... but I am alive."' : ['"Thank you. Oh God, thank you."', '"I thought that was it. Thank you."', '"You caught me. You actually caught me."'][Math.floor(Math.random() * 3)], 'Caught in mid-air and set down safe.', 'good'); app.rep.report({ type: EV.RESCUE, x: ag.x, y: ag.y + 1, z: ag.z, saved: 1, hurt: sv.hard ? 1 : 0, killed: 0, detail: { kind: sv.hung ? 'ledge' : sv.wet ? 'sea' : 'fall', grade: sv.hard ? 'messy' : 'clean' } }); }
+      return true;
+    }
     const mood = app.rep.mood;
     if (!ag.kind && (mood === 'adored' || mood === 'liked')) { ag.prev = ag.state; ag.state = 2; ag.t = 5; ag.speed = 0; ag.act = 'laugh'; app.people.play(ag.id, 'laugh', 0.35); }
     else crowd._flee(ag, 1, 0.5);
@@ -318,7 +353,7 @@ export class Powers {
     app.traffic.carry(c, h.x + (x - h.x) * e, h.y + (y - h.y) * up + Math.max(0, tip) * 0.9 * (1 - up), h.z + (z - h.z) * e, CQ2);
   }
 
-  _throw() {
+  _throw(pow = 1) {
     const app = this.app, p = app.player, aim = p.aim, h = this.held, F = app.progress.k.strength;
     this.held = null;
     if (h.kind === 'plane') { app.airliners.letGo(); return; }
@@ -340,10 +375,10 @@ export class Powers {
       const ag = h.ag; this.held = h; if (app.sun?.ready(aim)) { this.held = null; return app.sun.throwIt(h); } this.held = null;
       const up = p.mode === 'ground' ? Math.max(aim.y, 0.12) : aim.y;
       app.crowd.release(ag);
-      app.crowd.knock(ag, aim.x * 36 * F + p.vel.x, up * 36 * F + 3 + p.vel.y, aim.z * 36 * F + p.vel.z, { dead: true, spin: 8 });
+      const s = 10 + (36 * F - 10) * pow;          /* a tap is a toss; holding the button puts his arm into it */
+      app.crowd.knock(ag, aim.x * s + p.vel.x, up * s + (pow < 0.3 ? 2 : 3) + p.vel.y, aim.z * s + p.vel.z, { alive: true, by: 'hero', method: 'throw', spin: 2 + 6 * pow });
       app.hero.once(app.hero.first('throw_one_hand', 'wave'), 0.05, 1.6);
-      app.rep.report({ type: EV.CIVILIAN_HURT, x: ag.x, y: ag.y, z: ag.z, killed: 1, method: 'throw', target: ag.kind || 'civilian', victim: ag });
-      app.crowd.alarm(p.pos.x, p.pos.z, 40, 2);
+      app.crowd.alarm(p.pos.x, p.pos.z, pow < 0.3 ? 18 : 40, 2);          /* what it costs him is decided where they come down */
     }
   }
 

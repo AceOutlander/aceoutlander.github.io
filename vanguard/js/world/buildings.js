@@ -321,6 +321,7 @@ export class Buildings {
   damageAt(box, x, y, z, nx, nz, radius, depth, shatterRadius = 0) {
     const ref = box && box.ref;
     if (!ref || ref.type !== 'building') return null;
+    if (box.rim && (x - ref.b.x) * nx + (z - ref.b.z) * nz < 0) return null;          /* the inside of a parapet is not a wall of the house */
     const face = this.faceOf(ref.b, ref.vol, nx, nz);
     if (!face) return null;
     const u = (x - face.a[0]) * face.t[0] + (z - face.a[1]) * face.t[1];

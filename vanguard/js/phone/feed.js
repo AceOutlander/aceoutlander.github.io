@@ -142,7 +142,7 @@ export class Feed {
       id: this.nextId++, t: this.time, author: a, text: o.text, ev, cat: o.cat || '', voice: a.voice, tone: o.tone || 'neutral',
       place: ev?.place || o.place || '', pos: ev?.pos || o.pos || null, image: o.image || null, wantsImage: !!o.wantsImage, mission: o.mission || null,
       nods: 0, echoes: 0, answers: 0, goal: { nods: base, echoes: base * (0.12 + r() * 0.2), answers: base * (0.04 + r() * 0.08) }, tau: 25 + r() * 50,
-      replies: [], fresh: 1,
+      replies: [], fresh: 1, weight: w,
     };
     for (const m of o.text.match(/#\w+/g) || []) this.trend.set(m, (this.trend.get(m) || 0) + 1 + heat);
     const ave = ev && ev.place && w >= 1.4 ? /([A-Z][a-z]+) Ave/.exec(ev.place) : null;

@@ -133,6 +133,7 @@ export class Reputation {
         if (k) { dl = -Math.min(12, 2.5 + 3 * k + h) * cam * crowd; df = Math.min(10, 2 + 2.5 * k + 0.5 * h) * cam * crowd; this.blood = Math.min(40, this.blood + k); }
         else { dl = -Math.min(7, 1.6 + 0.4 * h) * (e.minor ? 1 : cam) * Math.min(crowd, e.minor ? 1 : 2) * again; df = Math.min(5, 0.8 + 0.3 * h) * (e.minor ? 1 : cam) * again; }
         this.anger += k ? 3 : Math.min(2, 0.6 + 0.2 * h);
+        if (['car', 'debris', 'explosion'].includes(e.method) && !e.detail?.deliberate) { dl *= 0.45; df *= 0.45; this.anger -= k ? 1.5 : 0.3; }          /* something he hit flew where he did not mean it to: an accident, and the city knows the difference */
       } break;
       case EV.ATTACK_POLICE: dl = -6 * cam * crowd; df = 6 * cam * crowd; break;
       case EV.ATTACK_MILITARY: dl = -3 * cam; df = 7 * cam * crowd; break;

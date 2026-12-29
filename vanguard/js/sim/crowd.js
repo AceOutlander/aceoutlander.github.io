@@ -177,10 +177,39 @@ export class Crowd {
   knock(ag, vx, vy, vz, o = {}) {
     const R = this.app.ragdolls;
     if (ag.state === S.DOWN) { if (o.dead !== false) ag.dead = true; ag.lie = Math.max(ag.lie || 0, 3); return R.impulse(ag.id, vx * 0.5, vy * 0.5, vz * 0.5) || !ag.rising; }
-    if (!R.launch(ag.id, vx, vy, vz, o.spin !== undefined ? o.spin : 3)) return false;
-    ag.state = S.DOWN; ag.dead = o.dead !== false; ag.speed = 0; ag.lie = o.lie || 3 + this.rng() * 4; ag.rising = false; ag.filming = false;
+    const live = o.dead === false || !!o.alive;          /* not killed by the blow: they are alive in the air, and what they land on decides the rest */
+    if (!R.launch(ag.id, vx, vy, vz, o.spin !== undefined ? o.spin : 3, live ? { alive: true, noHang: !o.alive, fell: !!o.fell, clear: !!o.alive && o.by === 'hero' } : null)) return false;
+    ag.flung = live ? { by: o.by || null, method: o.method || 'throw', lie: o.lie || 0 } : null; ag.landed = null; ag.afloat = false; ag.hang = false;
+    ag.state = S.DOWN; ag.dead = !live; ag.speed = 0; ag.lie = o.lie || 3 + this.rng() * 4; ag.rising = false; ag.filming = false;
     this.app.audio?.punch(ag.x, ag.y + 1, ag.z, 0.9);
     return true;
+  }
+
+  // Whatever stopped them, and how hard (m/s lost): a stumble, a bad hurt, or the end. Water, a tree, a car roof soften it.
+  landed(ag, sev, H = {}) {
+    const app = this.app, P = this.people, x = P.px[ag.id], y = P.py[ag.id], z = P.pz[ag.id], fl = ag.flung || {}, gy = app.solids.groundAt(x, z); ag.flung = null; if (ag.dead) return; let soft = '';
+    const sea = !!H.sea && y < 0.5;
+    if (sea) { sev = Math.max(sev * 0.35, (H.v0 || 0) * 0.45); soft = 'water'; }          /* water gives, but not at any speed */
+    else if (H.tree) { sev *= 0.5; soft = 'tree'; }
+    else if (app.traffic.reach(H.x ?? x, (H.y ?? y) - 0.2, H.z ?? z, 1.5)) { sev *= 0.6; soft = 'car'; }
+    else for (const p of app.props.near(H.x ?? x, H.z ?? z, 3.2, this._pn || (this._pn = []))) if (p.sp && p.sp.tree && (H.y ?? y) > p.y + 1.5) { sev *= 0.5; soft = 'tree'; break; }
+    const out = sev >= 17 ? 'dead' : sev >= 9 ? 'bad' : 'light'; ag.landed = { out, sev, soft, air: H.air || 0, peak: H.peak || 0, dv: H.dv || 0, h: H.h || 0 };
+    app.audio?.punch(x, y, z, Math.min(1.2, 0.35 + sev / 20)); if (!sea) app.particles.dustBurst(x, Math.max(gy, y - 0.6) + 0.05, z, 0, 1, 0, 0.2 + Math.min(0.5, sev / 40), [0.55, 0.53, 0.5], 5);
+    if (out === 'dead') { ag.dead = true; app.particles.blood(x, y, z); }
+    else { ag.lie = sea ? 1e9 : out === 'bad' ? 9 + this.rng() * 6 : (fl.lie || 1.2 + this.rng() * 1.4); ag.bad = out === 'bad'; ag.afloat = sea; }
+    if (fl.by === 'hero') app.rep.report({ type: 'civilian_hurt', x, y, z, killed: out === 'dead' ? 1 : 0, hurt: out === 'dead' ? 0 : 1, minor: out === 'light', method: fl.method, target: ag.kind || 'civilian', victim: ag });
+  }
+  // somebody flying through people takes them down with him, and it costs him half his speed
+  _through(ag) {
+    const R = this.app.ragdolls, v = R.vel(ag.id, this._fv || (this._fv = {})); if (!v || Math.hypot(v.x, v.y, v.z) < 7) return; const y = this.people.py[ag.id];
+    for (const o of this.around(ag.x, ag.z, 0.9)) { if (o === ag || o.state === S.DOWN || o.state === S.HELD || o.dead || o.custody || Math.abs(o.y + 0.9 - y) > 1.1) continue; if (this.knock(o, v.x * 0.45, 2 + Math.abs(v.y) * 0.2, v.z * 0.45, { dead: false, by: ag.flung.by, method: 'throw', spin: 3 })) { R.strike(ag.id, 0.5); break; } }
+  }
+  // somebody in the air, hanging from a ledge or adrift in the sea, within his reach
+  catchable(x, y, z, r) { const R = this.app.ragdolls; let best = null, bd = r; for (const ag of this.list) { if (ag.state !== S.DOWN || ag.dead || ag.rising) continue; const d = Math.hypot(ag.x - x, ag.y + 0.9 - y, ag.z - z); if (d >= bd || !(ag.afloat || R.flying(ag.id))) continue; bd = d; best = ag; } return best; }
+  // He has them. How fast he came at them decides whether it hurt.
+  caught(ag, hv) {
+    const R = this.app.ragdolls, v = R.vel(ag.id, {}), rel = v ? Math.hypot(v.x - hv.x, v.y - hv.y, v.z - hv.z) : Math.hypot(hv.x, hv.y, hv.z), fl = ag.flung || {}; if (!R.end(ag.id)) R.release(ag.id);
+    const sv = { by: fl.by || (ag.landed ? 'hero' : null), rel, hard: rel > 12, hung: !!ag.hang, wet: !!ag.afloat }; ag.flung = null; ag.afloat = false; ag.hang = false; ag.dead = false; ag.lie = 0; ag.rising = false; ag.state = S.STAND; if (sv.hard) ag.hurt = true; this.hold(ag); return sv;
   }
 
   // knocked down but alive: lies there a while, then gets up and makes off (a crook does as his scene says)
@@ -443,7 +472,7 @@ export class Crowd {
     }
     const alarms = this._alarms;
     for (const ag of list) {
-      if (ag.state === S.DOWN) { ag.x = P.px[ag.id]; ag.y = P.py[ag.id] - 0.9; ag.z = P.pz[ag.id]; if (!ag.dead) this._lying(ag, dt); continue; }
+      if (ag.state === S.DOWN) { ag.x = P.px[ag.id]; ag.y = P.py[ag.id] - 0.9; ag.z = P.pz[ag.id]; if (ag.flung && !ag.hang) this._through(ag); if (!ag.dead && !ag.afloat) this._lying(ag, dt); continue; }
       if (ag.state === S.HELD) { P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); continue; }        // in his hand: no running from alarms
       if (ag.dodge && !this._yields(ag)) ag.dodge = null;
       if (ag.state === S.SCRIPT || ag.state === S.ARRESTED) { P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); continue; }      // driven by a scenario (crimes, police)

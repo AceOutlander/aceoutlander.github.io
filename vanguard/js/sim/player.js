@@ -150,8 +150,11 @@ export class Player {
       }
       if (hit && hit.box) {
         const vn = this.vel.x * hit.nx + this.vel.y * hit.ny + this.vel.z * hit.nz;      // negative when moving into it
-        const breakable = hit.box.ref && hit.box.ref.type === 'building' && Math.abs(hit.ny) < 0.5;
-        if (-vn > SMASH_SPEED && breakable) {
+        const breakable = hit.box.ref && hit.box.ref.type === 'building' && Math.abs(hit.ny) < 0.5 && !hit.box.rim;
+        if (hit.box.rim && Math.abs(hit.ny) < 0.5 && vn < -0.3 && hit.box.maxY - this.pos.y < 1.7 && hit.box.maxY - this.pos.y > -0.05) {
+          // a parapet in his way: he is over it in one step up, and carries on
+          if (this.mode === 'ground') { this.mode = 'air'; this.onGround = false; this.takeoffT = 0.25; } this.vel.y = Math.max(this.vel.y, 1.2 + (hit.box.maxY - this.pos.y) * 3.2);
+        } else if (-vn > SMASH_SPEED && breakable) {
           // through the wall: undo the push-out, lose some speed, remember the building so it is ignored until he leaves
           c.x -= hit.nx * hit.depth; c.y -= hit.ny * hit.depth; c.z -= hit.nz * hit.depth;
           this.inside = hit.box;
@@ -173,11 +176,16 @@ export class Player {
     if (this.takeoffT > 0) this.takeoffT -= dt;
     if (this.landTimer > 0) this.landTimer -= dt;
 
+    // coming down on a tiled house roof: the tiles stop him, not the flat box under them
+    if (this.mode === 'air') { const hr = solids.roofAt(this.pos.x, this.pos.z); if (hr !== null && this.pos.y < hr && this.pos.y > hr - 1.3) { this.pos.y = hr; if (this.vel.y < 0) { const v = -this.vel.y; this.vel.y = 0; if (this.takeoffT <= 0) this._land(v, null); } } }
+    // hanging a hand's width over something with nothing to do: he puts his feet down
+    if (this.mode === 'air' && this.takeoffT <= 0 && !this.slam && this.speed < 1.5 && !input.down('ascend') && !this.app.powers?.held) { const lo = solids.raycast(this.pos.x, this.pos.y + 0.4, this.pos.z, 0, -1, 0, 1.0, this._ray2 || (this._ray2 = {})); if (lo && this.pos.y - lo.y < 0.6 && (this.lowT = (this.lowT || 0) + dt) > 0.5) { this.lowT = 0; this.pos.y = lo.ground ? solids.groundAt(this.pos.x, this.pos.z) : lo.y; this._land(1.2, lo.box || null); } else if (!lo) this.lowT = 0; } else this.lowT = 0;
     // standing on a roof or the ground? step off an edge and he simply hovers
     this.altitude = this.pos.y - solids.groundAt(this.pos.x, this.pos.z);
     if (this.mode === 'ground') {
       const below = solids.raycast(this.pos.x, this.pos.y + 0.6, this.pos.z, 0, -1, 0, 1.2, this._ray || (this._ray = {}));
       let roof = this.app.traffic ? this.app.traffic.topAt(this.pos.x, this.pos.z, this.pos.y) : null; const top = this.app.props ? this.app.props.topAt(this.pos.x, this.pos.z, this.pos.y) : null; if (top !== null && (roof === null || top > roof)) roof = top; if (roof === null) roof = this.app.railway.topAt(this.pos.x, this.pos.z, this.pos.y);
+      { const hr = solids.roofAt(this.pos.x, this.pos.z); if (hr !== null && this.pos.y > hr - 0.8 && (roof === null || hr > roof)) roof = hr; }          /* the tiles of a house roof, slope and all */
       if (roof !== null && (!below || below.ground || roof > below.y)) { this.pos.y = roof; this.onGround = true; }
       else if (solids.groundAt(this.pos.x, this.pos.z) - solids.groundY > 0.2 && (!below || below.ground) && this.pos.y - solids.groundAt(this.pos.x, this.pos.z) < 1.1) { const gy = solids.groundAt(this.pos.x, this.pos.z); this.pos.y = damp(this.pos.y, gy, this.pos.y > gy ? 14 : 24, dt); this.onGround = true; }
       else if (!below) { this.mode = 'air'; this.onGround = false; }

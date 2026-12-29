@@ -354,7 +354,7 @@ export class Traffic {
     // people under or in front of it
     if (c.v > 3.5 && c.y < 2.5) for (const ag of app.crowd.around(c.x, c.z, c.rad + 1)) {
       if (ag.state === 5 || ag.state === 7) continue; this.toLocal(c, ag.x, ag.y + 0.9, ag.z, B); if (Math.abs(B.x) > c.hw + 0.35 || B.z < c.z0 - 0.35 || B.z > c.z1 + 0.35 || B.y < -0.6 || B.y > c.h + 0.6) continue;
-      const dead = c.v > 7; if (app.crowd.knock(ag, v.x * 0.85, 2.5 + Math.abs(v.y) * 0.2, v.z * 0.85, { dead, spin: 5 }) && c.by === 'hero') { app.particles.blood(ag.x, ag.y + 1, ag.z); app.rep.report({ type: EV.CIVILIAN_HURT, x: ag.x, y: ag.y, z: ag.z, killed: dead ? 1 : 0, hurt: dead ? 0 : 1, method: 'car', target: ag.kind || 'civilian', victim: ag }); }
+      const dead = c.v > 7; if (app.crowd.knock(ag, v.x * 0.85, 2.5 + Math.abs(v.y) * 0.2, v.z * 0.85, { dead, spin: 5 }) && c.by === 'hero') { app.particles.blood(ag.x, ag.y + 1, ag.z); app.rep.report({ type: EV.CIVILIAN_HURT, x: ag.x, y: ag.y, z: ag.z, killed: dead ? 1 : 0, hurt: dead ? 0 : 1, method: 'car', target: ag.kind || 'civilian', victim: ag, detail: { deliberate: !!c.warned } }); }
     }
     // the cars it runs into come loose too
     if (c.v > 1.5) for (const o of this.near) { if (o === c || o.mode === M.DYN || o.mode === M.HELD || Math.abs(o.x - c.x) > c.rad + o.rad || Math.abs(o.z - c.z) > c.rad + o.rad || c.y > o.h + 1 || (o.unit && o.mode === M.SCRIPT && (c.v * c.mass < 24 * o.mass || (c.by !== 'hero' && c.v < 8)))) continue; if (this._touch(c, o, 0.12 + c.v * dt * 1.6)) { if (!o.by) o.by = c.by; this.free(o); o.grace = 0; } }
@@ -392,6 +392,23 @@ export class Traffic {
     if (c.occ && c.mode === M.DRIVE && !c.bail) c.bail = 0.25; if (c.burnT > 1.2) c.burnT = 1.2;
   }
 
+  // A measured punch: the panel caves in, the car rocks on its springs and stays where it is.
+  dent(c, x, y, z, power = 1) {
+    this.damage(c, x, y, z, 8 * power); if (c.mode === M.DYN && c.body) { c.body.applyImpulse({ x: 0, y: 0.5 * c.mass, z: 0 }, true); } c.rock = 0.35;
+    this.app.rep.report({ type: EV.PROPERTY, x, y, z, method: 'punch', minor: true, detail: { what: 'car', dent: true } }); this.app.crowd.alarm(x, z, 12, 1);
+  }
+  // where a car would go if he hit it with everything, and whether anybody is in its way: points of the path, the last one where it comes down
+  flight(c, fx, fy, fz, power, out) {
+    const k = (c.big ? 7 : 17) * power, S = this.app.solids, C = this.app.crowd, r = this._fr || (this._fr = {}); let x = c.x, y = c.y + c.h * 0.42, z = c.z, vx = fx * k, vy = Math.max(0, fy) * k + 3.6, vz = fz * k, n = 0, hit = false; out.people = 0; const dt = 0.1;
+    for (let i = 0; i < 40 && n < out.pts.length; i++) {
+      const nx = x + vx * dt, ny = y + vy * dt, nz = z + vz * dt, d = Math.hypot(nx - x, ny - y, nz - z), g = S.groundAt(nx, nz) + c.h * 0.4;
+      if (d > 0.01 && S.raycast(x, y, z, (nx - x) / d, (ny - y) / d, (nz - z) / d, d, r) && !r.ground) hit = true;
+      x = nx; y = Math.max(g, ny); z = nz; vy -= 9.81 * dt; if (y <= g + 0.01) { vx *= 0.8; vz *= 0.8; vy = 0; if (Math.hypot(vx, vz) < 3) hit = true; }
+      if (i > 1) for (const ag of C.around(x, z, c.hw + 1.6)) if (ag.kind !== 'thug' && ag.state !== 5 && !ag.dead && Math.abs(ag.y + 0.9 - y) < 2.6) { out.people++; break; }
+      out.pts[n++].set(x, y, z); if (hit) break;
+    }
+    out.n = n; return out;
+  }
   punch(c, x, y, z, fx, fy, fz, power = 1) {
     const b = this.free(c), k = (c.big ? 7 : 17) * power; c.by = 'hero'; this.damage(c, x, y, z, 17 * power, 'hero');
     b.applyImpulseAtPoint({ x: fx * k * c.mass, y: (Math.max(0, fy) * k + 3.6) * c.mass, z: fz * k * c.mass }, { x: x * 0.35 + c.x * 0.65, y: c.y + c.h * 0.42, z: z * 0.35 + c.z * 0.65 }, true); c.pv = b.linvel(); c.grace = 2;

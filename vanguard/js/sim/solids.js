@@ -17,6 +17,19 @@ export class Solids {
     this.pads = [];                 // raised ground: sidewalk blocks { x0, z0, x1, z1, h }
   }
 
+  // A tiled house roof over its box (world/houses.js draws it): eaves at y, the ridge `rise` above them along one axis, hipped or not.
+  addRoof(h) {
+    const b = h.b, o = 0.55, W = (h.axis ? b.d : b.w) / 2, D = (h.axis ? b.w : b.d) / 2, r = { b, x: b.x, z: b.z, axis: h.axis ? 1 : 0, W, D, o, X: W + (h.hip ? o : o * 0.8), y: b.base + b.height - b.parapet, rise: h.rise, rr: h.hip ? W - D * 0.75 : 1e9 }, R = Math.max(W, D) + 1, g = this.roofGrid || (this.roofGrid = new Map());
+    for (let i = Math.floor((b.x - R) / 64); i <= Math.floor((b.x + R) / 64); i++) for (let j = Math.floor((b.z - R) / 64); j <= Math.floor((b.z + R) / 64); j++) { const k = i * 4096 + j; let c = g.get(k); if (!c) g.set(k, c = []); c.push(r); } return r;
+  }
+  // height of the tiles at a place, or null where no house roof is
+  roofAt(x, z) {
+    const l = this.roofGrid && this.roofGrid.get(Math.floor(x / 64) * 4096 + Math.floor(z / 64)); if (!l) return null;
+    for (let i = 0; i < l.length; i++) { const r = l[i]; if (r.b.down || r.b.collapsed) continue; const dx = Math.abs(x - r.x), dz = Math.abs(z - r.z), al = r.axis ? dz : dx, ac = r.axis ? dx : dz; if (al > r.X || ac > r.D + r.o) continue;
+      let y = r.y + r.rise * (1 - ac / r.D); if (al > r.rr) y = Math.min(y, r.y - r.o * r.rise / r.D + (r.rise + r.o * r.rise / r.D) * (r.X - al) / (r.X - r.rr)); return y + 0.16; }
+    return null;
+  }
+
   // fn: height by place instead of one height (the park)
   addPad(x0, z0, x1, z1, h, fn = null) {
     const p = { x0, z0, x1, z1, h, fn }; this.pads.push(p); const g = this.padGrid || (this.padGrid = new Map());
@@ -193,9 +206,13 @@ export class Solids {
 export function solidsFromBuildings(buildings, solids = new Solids()) {
   for (const b of buildings.list) {
     for (const vol of b.volumes) {
-      const ref = { type: 'building', b, vol }, put = (...a) => { const box = solids.add(...a); (b.boxes || (b.boxes = [])).push(box); };
+      // The roof one stands on is the roof one sees: the top volume's deck lies inside its parapet (world/buildings.js draws it at
+      // y1 - parapet + 0.25), so the box ends there and the parapet is four thin boxes of its own round the edge.
+      const ref = { type: 'building', b, vol }, sunk = vol.last && !b.spec?.roof, top = b.base + vol.y1, deck = sunk ? top - b.parapet + 0.25 : top;
+      const put = (x0, y0, z0, x1, y1, z1, r) => { const roof = sunk && y1 >= top - 1e-4, box = solids.add(x0, y0, z0, x1, roof ? deck : y1, z1, r); (b.boxes || (b.boxes = [])).push(box); if (roof) (b.roofBoxes || (b.roofBoxes = [])).push(box); return box; };
       if (vol.y0 === 0 && b.units && b.units.some(u => u.open)) carveGround(b, vol, put, ref);
       else put(b.x - vol.w / 2, b.base + vol.y0, b.z - vol.d / 2, b.x + vol.w / 2, b.base + vol.y1, b.z + vol.d / 2, ref);
+      if (sunk && top - deck > 0.05) { const t = 0.3, hw = vol.w / 2, hd = vol.d / 2; for (const [ax, az, bx, bz] of [[-hw, hd - t, hw, hd], [-hw, -hd, hw, -hd + t], [-hw, -hd + t, -hw + t, hd - t], [hw - t, -hd + t, hw, hd - t]]) { const box = solids.add(b.x + ax, deck, b.z + az, b.x + bx, top, b.z + bz, ref); box.rim = true; b.boxes.push(box); (b.rim || (b.rim = [])).push(box); } }
     }
   }
   return solids;

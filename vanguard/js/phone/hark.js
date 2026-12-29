@@ -27,11 +27,11 @@ export class Hark {
   open(tab) { if (tab) { this.tab = tab; this.detail = null; this.sheet = null; } if (this.tab === 'feed' && (this.sc.feed || 0) < 40) this.feed.unread = 0; this.dirty = true; }
 
   _arrived(p) {
-    this.dirty = true;
+    this.dirty = true; const ph = this.app.phone, loud = !ph || ph.notify === 'all' || (ph.notify === 'important' && ph.important(p));
     // keep the reader's place: a post that lands above what he is reading pushes the list down, it does not jump
     if ((this.sc.feed || 0) > 40 || this.key !== 'feed') { if (this._fits(p)) { const h = this._height(p) + 14; this.sc.feed = (this.sc.feed || 0) + h; this.scT.feed = (this.scT.feed || 0) + h; } }
     else this.slide = this._fits(p) ? this._height(p) + 14 : 0;
-    if (this.key !== 'feed') this.banner = { p, t: 3.2 };
+    if (this.key !== 'feed' && loud) this.banner = { p, t: 3.2 };
   }
 
   _fits(p) { return !this.filter || p.text.includes(this.filter) || p.placeTag === this.filter; }
@@ -255,7 +255,15 @@ export class Hark {
     } else {
       this.logo(22, 70, 60);
       this.font(38, 800); g.fillStyle = C.text; g.fillText('HARK', 92, 114);
-      this.font(22, 400); g.fillStyle = C.dim; g.textAlign = 'right'; g.fillText('Harrow Bay', SW - 28, 110); g.textAlign = 'left';
+      // the bell: tap it to go round All, Important only, Muted
+      const mode = app.phone ? app.phone.notify : 'important', bx = SW - 62, by = 100, muted = mode === 'muted';
+      g.strokeStyle = muted ? C.dim : C.text; g.fillStyle = muted ? C.dim : C.text; g.lineWidth = 3.5; g.lineJoin = 'round'; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(bx - 17, by + 10); g.lineTo(bx + 17, by + 10); g.lineTo(bx + 12, by + 3); g.lineTo(bx + 12, by - 8); g.arc(bx, by - 8, 12, 0, Math.PI, true); g.lineTo(bx - 12, by + 3); g.closePath(); g.stroke(); if (mode === 'all') g.fill();
+      g.beginPath(); g.arc(bx, by + 15, 4, 0, Math.PI); g.fill(); g.beginPath(); g.moveTo(bx, by - 20); g.lineTo(bx, by - 24); g.stroke();
+      if (muted) { g.strokeStyle = C.bad || '#e5484d'; g.lineWidth = 4; g.beginPath(); g.moveTo(bx - 20, by - 22); g.lineTo(bx + 20, by + 20); g.stroke(); }
+      else if (mode === 'important') { g.fillStyle = C.accent; g.beginPath(); g.arc(bx + 14, by - 16, 7, 0, Math.PI * 2); g.fill(); }
+      g.lineCap = 'butt'; this.font(20, 600); g.fillStyle = muted ? C.dim : C.text; g.textAlign = 'right'; g.fillText(mode === 'all' ? 'All' : mode === 'important' ? 'Important only' : 'Muted', bx - 30, 108); g.textAlign = 'left';
+      this.hit(SW - 270, 60, 270, 84, () => app.phone?.cycleNotify());
     }
     g.fillStyle = C.line; g.fillRect(0, TOP - 1, SW, 1);
     // banner for a post that arrived while he was elsewhere in the app

@@ -222,6 +222,19 @@ export class Hero {
     for (const [s, k] of [['l', -1], ['r', 1]]) { const [u, f, h] = A[s] || (A[s] = ['upperarm_', 'forearm_', 'hand_'].map(n => this.root.getObjectByName(n + s))); if (!u || !f || !h) return; this._aimBone(u, f, HD.set(fx + rx * k * 0.32, -0.12, fz + rz * k * 0.32).normalize(), w); this._aimBone(f, h, HD.set(fx - rx * k * 0.1, 0.22, fz - rz * k * 0.1).normalize(), w); }
   }
 
+  // Hanging in the air he is at ease, not at attention: one knee a little bent, feet loose, arms off the body, and the whole of him
+  // drifting and turning a little as if on water.
+  _hover(dt, p) {
+    const on = p.mode === 'air' && p.speed < 9 && !this.oneShot && !this.app.photo?.on && !this.app.phone?.isOpen && !this.app.powers?.held && !this.app.saga?.scene; this.hov = (this.hov || 0) + ((on ? 1 : 0) - (this.hov || 0)) * (1 - Math.exp(-dt * 4)); const w = this.hov; if (w < 0.02) return;
+    const t = this.hovT = (this.hovT || 0) + dt, B = this.bones, yaw = this.root.rotation.y, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), s1 = Math.sin(t * 1.1), s2 = Math.sin(t * 0.73 + 1.3), s3 = Math.sin(t * 0.47 + 0.4);
+    this.root.position.y += (0.035 * s1 + 0.02 * s3) * w; this.root.position.x += rx * 0.03 * s2 * w; this.root.position.z += rz * 0.03 * s2 * w; this.pivot.rotation.z += 0.025 * s2 * w; this.pivot.rotation.x += 0.03 * s3 * w; this.root.updateMatrixWorld(true);
+    const aim = (a, b, f, r, d, k) => { if (B[a] && B[b]) this._aimBone(B[a], B[b], HD.set(fx * f + rx * r, d, fz * f + rz * r).normalize(), k * w); };
+    aim('thigh_l', 'calf_l', 0.5 + 0.05 * s1, -0.1, -1, 0.9); aim('calf_l', 'foot_l', -0.62, -0.04, -1, 0.9); aim('foot_l', 'toe_l', 0.25, 0, -1, 0.8);
+    aim('thigh_r', 'calf_r', 0.05 - 0.03 * s2, 0.07, -1, 0.9); aim('calf_r', 'foot_r', -0.12, 0.03, -1, 0.9); aim('foot_r', 'toe_r', 0.3, 0, -1, 0.8);
+    aim('upperarm_l', 'forearm_l', 0.04 + 0.03 * s3, -0.3 - 0.03 * s1, -1, 0.85); aim('forearm_l', 'hand_l', 0.3, -0.12, -1, 0.85);
+    aim('upperarm_r', 'forearm_r', 0.04 - 0.03 * s3, 0.3 + 0.03 * s1, -1, 0.85); aim('forearm_r', 'hand_r', 0.3, 0.12, -1, 0.85);
+  }
+
   // Down on his haunches to get under something heavy, then up with it from the legs.
   _squat(u) {
     if (!this._squatPose) {
@@ -295,6 +308,7 @@ export class Hero {
     }
     this._face(dt);
     this.mixer.update(dt);
+    this._hover(dt, p);
     this._grip(dt);
     this._hold(dt); this._guard(); this._strike(dt);
     this.root.updateMatrixWorld(true);

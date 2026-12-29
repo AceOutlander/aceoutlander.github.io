@@ -128,6 +128,7 @@ class App {
     this.input = new Input(el('view'));
     this.solids = solidsFromBuildings(this.buildings);
     this.shops.addSolids(this.solids);
+    for (const h of this.city.houses || []) this.solids.addRoof(h);
     this.penthouse = new Penthouse(this);          // picks its tower and puts down what one can bump into; the rest in build()
     for (const b of this.city.blocks) if (!b.common) this.solids.addPad(b.x0, b.z0, b.x1, b.z1, 0.15); else for (const [x0, z0, x1, z1] of [[b.x0, b.z0, b.x1, b.z0 + SIDEWALK], [b.x0, b.z1 - SIDEWALK, b.x1, b.z1], [b.x0, b.z0, b.x0 + SIDEWALK, b.z1], [b.x1 - SIDEWALK, b.z0, b.x1, b.z1]]) this.solids.addPad(x0, z0, x1, z1, 0.15);
     { const r = this.land.promRect; this.solids.addPad(r.x0, r.z0, r.x1, r.z1, r.h); }
@@ -160,6 +161,8 @@ class App {
     this.ragdolls = new Ragdolls(this, this.people, this.physics, gfx.presetName === 'low' ? 8 : 14);
     this.ragdolls.onRest = id => { const ag = this.crowd.byPerson.get(id); if (ag && ag.dead && !ag.burned) this.decals.add(DECAL.BLOOD, this.people.px[id] + (Math.random() - 0.5) * 0.3, this.people.pz[id] + (Math.random() - 0.5) * 0.3, 0.55 + Math.random() * 0.35, 0.9); };
     this.ragdolls.shops = this.shops;
+    this.ragdolls.onImpact = (id, sev, H) => { const ag = this.crowd.byPerson.get(id); if (ag) this.crowd.landed(ag, sev, H); };
+    this.ragdolls.onHang = (id, g) => { const ag = this.crowd.byPerson.get(id); if (!ag) return; ag.hang = !!g; if (g) { this.audio?.scream(ag.x, ag.y + 1, ag.z, ag); if (Math.hypot(ag.x - this.player.pos.x, ag.z - this.player.pos.z) < 160) this.hud?.toast('Hanging from a ledge', 'Somebody caught the edge of a roof. Fly to them slowly and grab them.'); } else this.audio?.scream(ag.x, ag.y + 1, ag.z, ag); };
     this.ragdolls.onEvict = id => { const ag = this.crowd.byPerson.get(id); if (ag) this.crowd.remove(ag); };
     this.traffic = new Traffic(this, this.vehicles, makeRng(params.seed + 19));
     this.traffic.populate();
@@ -188,6 +191,7 @@ class App {
     this.player.on('land', e => {
       this.hero.once(e.impact > 25 ? 'land_impact' : 'land_soft'); this.cam.addShake(Math.min(1.2, e.impact / 80));
       if (e.impact > 6) this.audio.impact(e.x, e.y, e.z, Math.min(2.5, e.impact / 45));
+      if (e.impact > 1 && e.impact <= 25) { const wet = this.weather?.wet > 0.3; this.particles.dustBurst(e.x, e.y + 0.05, e.z, 0, 1, 0, 0.22 + Math.min(0.5, e.impact / 40), wet ? [0.75, 0.8, 0.86] : [0.55, 0.53, 0.5], wet ? 9 : 5); }          /* a small puff, or a splash on a wet roof */
       if (e.impact > 25) this.destruction.groundHit(e.x, e.y, e.z, Math.min(2.2, e.impact / 70));
       if (e.slam) this.powers.shockwave(e.x, e.y, e.z, this.progress.k.shock);
     });
@@ -240,6 +244,18 @@ class App {
     camera.lookAt(10, 20, -100);
   }
 
+  // A soft dark patch on whatever is below him, wider and fainter the higher he is: how far up he is, at a glance.
+  _heightShadow() {
+    const p = this.player.view, S = this.solids; let q = this.hShadow;
+    if (!q) { const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(0.45, 'rgba(0,0,0,.75)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+      q = this.hShadow = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false })); q.renderOrder = 30; q.frustumCulled = false; q.name = 'heightShadow'; this.gfx.scene.add(q); }
+    if (this.titleMode || p.y > 400 || this.penthouse?.inside(p.x, p.y + 0.5, p.z) || this.shops?.roomAt?.(p.x, p.y + 0.5, p.z)) { q.visible = false; return; } const r = this._hs || (this._hs = {});
+    let y = S.groundAt(p.x, p.z); const hit = S.raycast(p.x, p.y + 0.6, p.z, 0, -1, 0, 90, r); if (hit && !hit.ground && hit.y > y) y = hit.y; const ry = S.roofAt(p.x, p.z); if (ry !== null && ry > y && ry < p.y + 0.6) y = ry;
+    for (const t of [this.traffic?.topAt(p.x, p.z, p.y + 0.3), this.props?.topAt(p.x, p.z, p.y + 0.3)]) if (t !== null && t !== undefined && t > y && t < p.y + 0.6) y = t;
+    const h = Math.max(0, p.y - y); if (h > 80) { q.visible = false; return; } const k = Math.min(1, h / 40), w = 0.42 + h * 0.05;
+    q.visible = true; q.position.set(p.x, y + 0.04, p.z); q.scale.set(w, 1, w * 0.82); q.rotation.y = this.player.yaw; q.material.opacity = (0.6 - 0.38 * k) * (1 - 0.3 * (this.env?.nightU?.value || 0));
+  }
+
   step(dt) {
     this.time += dt;
     this.frame++; this.airliners.keep();
@@ -249,6 +265,7 @@ class App {
     if (this.input.pressed('speak')) this.lines.speak();
     if (this.input.pressed('later')) this.daytime.later();
     if (this.input.pressed('weather')) this.weather.toggle();
+    if (this.input.pressed('mute')) this.phone.mute();
     if (this.input.pressed('phone')) this.phone.toggle();
     if (this.input.pressed('map')) this.phone.toggle(this.phone.isOpen && this.phone.ui.tab === 'map' ? null : 'map');
     if (!this._ts && this.audio?.around) { this._ts = true; this.audio.around.sources.push((W, cp) => this.troubles.sounds(W, cp)); }
@@ -273,13 +290,14 @@ class App {
     this._last = now;
     this.input.poll();
     if (!this.frozen && !this.paused) {
-      this._acc += dtMs / 1000;
+      if (this.slowT > 0) this.slowT -= dtMs / 1000;          /* a moment stretched: something he hit is about to land on somebody */
+      this._acc += dtMs / 1000 * (this.slowT > 0 ? 0.3 : 1);
       let n = 0;
       while (this._acc >= 1 / 60 && n < 4) { this.step(1 / 60); this._acc -= 1 / 60; n++; this.input.clearEdges(); }
       if (n === 4) this._acc = 0;
     }
     this.player.interpolate(this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60));
-    let fdt = this.frozen || this.paused ? 0 : dtMs / 1000;
+    let fdt = this.frozen || this.paused ? 0 : dtMs / 1000 * (this.slowT > 0 ? 0.3 : 1);
     if (this.frozen && this._pending) {          // debug frame stepping
       for (let i = 0; i < this._pending; i++) this.step(1 / 60);
       fdt = this._pending / 60; this._pending = 0;
@@ -312,7 +330,7 @@ class App {
     this.hero.root.visible = this.cameraHeld || onPhone || this.gfx.camera.position.distanceToSquared(this.powers.eyeMid) > 0.55;
     this.people.update(fdt, this.gfx.camera, this.gfx.renderer); this.handhelds.frame();
     this.collapse.frame(); this.vehicles.update(this.gfx.camera);
-    this.shops.update(fdt, this.gfx.camera); this.penthouse.frame(fdt); this.home.frame();
+    this.shops.update(fdt, this.gfx.camera); this.penthouse.frame(fdt); this.home.frame(); this._heightShadow();
     this.propGfx.update(fdt, this.gfx.camera);
     this.particles.update(fdt, this.gfx.camera);
     this.buildings.flushDamage(this.gfx.renderer);

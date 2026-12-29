@@ -6,7 +6,7 @@ import { POWERS } from '../sim/progress.js';
 const CONTROLS = [
   ['Move', 'move'], ['Look', 'look'], ['Take off / up', 'ascend'], ['Down / land', 'descend'], ['Boost / super speed', 'boost'], ['Punch', 'punch'], ['Block (hold; X works too)', 'block'],
   ['Heat vision', 'heat'], ['Stare (eyes glow)', 'stare'], ['Grab / put down', 'grab'], ['Throw (while holding)', 'punch'], ['Shockwave landing (in the air)', 'slam'], ['Arrest', 'arrest'],
-  ['Speak', 'speak'], ['Phone', 'phone'], ['Map', 'map'], ['Skip to later in the day', 'later'], ['Rain on / off', 'weather'], ['Photo mode', 'photo'], ['Pause', 'pause'],
+  ['Speak', 'speak'], ['Phone', 'phone'], ['Map', 'map'], ['Skip to later in the day', 'later'], ['Rain on / off', 'weather'], ['Mute the phone', 'mute'], ['Photo mode', 'photo'], ['Pause', 'pause'],
 ];
 
 const SKIES = { changes: 'Changes', clear: 'Clear', rain: 'Rain' };
@@ -81,6 +81,7 @@ export class Menu {
         <p class="m-note" id="m-qnote">Changing quality reloads the game.</p>
         <div class="m-row m-focus" data-key="daytime"><span>Time of day</span><div class="m-seg">${Object.keys(HOURS).map(k => `<button data-hour="${k}" class="${k === s.daytime ? 'on' : ''}">${HOURS[k][0]}</button>`).join('')}</div></div>
         <div class="m-row m-focus" data-key="weather"><span>Weather</span><div class="m-seg">${Object.keys(SKIES).map(k => `<button data-weather="${k}" class="${k === s.weather ? 'on' : ''}">${SKIES[k]}</button>`).join('')}</div></div>
+        <div class="m-row m-focus" data-key="notify"><span>Phone notifications</span><div class="m-seg">${[['all', 'All'], ['important', 'Important only'], ['muted', 'Muted']].map(([k, l]) => `<button data-notify="${k}" class="${k === (s.phoneNotify || 'important') ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         ${toggle('dynRes', 'Dynamic resolution')}
         ${slider('master', 'Master volume', 0, 1, 0.05)}${slider('sfx', 'Effects', 0, 1, 0.05)}${slider('ambience', 'Ambience', 0, 1, 0.05)}${slider('music', 'Music', 0, 1, 0.05)}
         ${slider('sensitivity', 'Look sensitivity', 0.3, 2.5, 0.05)}${toggle('invertY', 'Invert vertical look')}${toggle('hints', 'Control hints')}
@@ -96,6 +97,7 @@ export class Menu {
       else if (t.dataset.toggle) this.set(t.dataset.toggle, !settings[t.dataset.toggle]);
       else if (t.dataset.quality) this.quality(t.dataset.quality);
       else if (t.dataset.hour) this.hours(t.dataset.hour);
+      else if (t.dataset.notify) this.app.phone?.setNotify(t.dataset.notify, true);
       else if (t.dataset.weather) this.skies(t.dataset.weather);
     };
     R.oninput = e => { const row = e.target.closest('[data-key]'); if (row && e.target.type === 'range') this.set(row.dataset.key, parseFloat(e.target.value), true); };
@@ -113,6 +115,7 @@ export class Menu {
     const k = el.dataset.key;
     if (k === 'quality') { const keys = Object.keys(PRESETS), i = keys.indexOf(this.app.gfx.presetName); const n = keys[i + d]; if (n) this.quality(n); return; }
     if (k === 'weather') { const keys = Object.keys(SKIES), n = keys[keys.indexOf(settings.weather) + d]; if (n) this.skies(n); return; }
+    if (k === 'notify') { const keys = ['all', 'important', 'muted'], n = keys[keys.indexOf(settings.phoneNotify || 'important') + d]; if (n) this.app.phone?.setNotify(n, true); return; }
     if (k === 'daytime') { const keys = Object.keys(HOURS), n = keys[keys.indexOf(settings.daytime) + d]; if (n) this.hours(n); return; }
     if (typeof settings[k] === 'boolean') { this.set(k, d > 0); return; }
     const inp = el.querySelector('input'); const v = Math.min(+inp.max, Math.max(+inp.min, settings[k] + d * +inp.step)); this.set(k, +v.toFixed(2));
@@ -126,6 +129,7 @@ export class Menu {
   }
 
   skies(name) { settings.weather = name; saveSettings(); this.app.weather.set(name); this.root.querySelectorAll('[data-weather]').forEach(b => b.classList.toggle('on', b.dataset.weather === name)); }
+  notifyChanged(mode) { this.root?.querySelectorAll('[data-notify]').forEach(b => b.classList.toggle('on', b.dataset.notify === mode)); }
   hours(name) { settings.daytime = name; saveSettings(); this.apply(); this.root.querySelectorAll('[data-hour]').forEach(b => b.classList.toggle('on', b.dataset.hour === name)); }
 
   quality(name) {

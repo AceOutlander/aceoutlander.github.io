@@ -81,9 +81,10 @@ export class Hud {
   }
 
   // the phone buzzed in his pocket: how many posts are waiting, and who from
-  phoneChip(n, p, quiet) {
+  phoneChip(n, p, quiet, silent) {
     const c = this.el.phone;
     if (!n) { c.classList.remove('on'); return; }
+    if (silent && !c.classList.contains('on')) return;          /* an unimportant post only counts up a chip that is already showing */
     c.innerHTML = `<b>HARK</b><span>${n} new ${n === 1 ? 'post' : 'posts'}${p ? ' · ' + p.author.name : ''}</span><kbd>${this.app.input.label('phone')}</kbd>`;
     c.classList.add('on'); if (!quiet) { c.classList.remove('buzz'); void c.offsetWidth; c.classList.add('buzz'); }
   }
@@ -181,7 +182,7 @@ export class Hud {
     else if (app.airliners?.reach(p.pos.x, p.pos.y + 1.2, p.pos.z) < 14) hints = [['grab', 'Take hold of the airliner']];
     else if (pw.held?.kind === 'big') hints = pw.held.big.hints || [['grab', 'Let go']];
     else if (app.bigs?.reach(p.pos.x, p.pos.y + 1.2, p.pos.z)) hints = [['grab', 'Take hold of it']];
-    else if (pw.held) hints = [['grab', 'Put down'], ['punch', 'Throw'], ['ascend', 'Take them up']];
+    else if (pw.held) hints = [['grab', 'Put down'], ['punch', pw.held.kind === 'person' ? 'Tap: toss · Hold: throw' : 'Throw'], ['ascend', 'Take them up']];
     else if (p.slam) hints = [];
     else if (app.rival?.fighting && app.rival.state !== 'arrive') hints = [['punch', 'Punch'], ['heat', 'Heat vision'], ['block', app.guard.broken ? 'Guard broken' : 'Block', app.guard.tell && !app.guard.broken], ['boost', 'Boost'], p.mode === 'air' ? ['slam', 'Shockwave landing'] : ['ascend', 'Fly']];
     else if (p.mode === 'air') hints = [['boost', 'Boost'], ['slam', 'Shockwave landing'], ['heat', 'Heat vision'], ['stare', 'Stare'], ['descend', 'Down']];

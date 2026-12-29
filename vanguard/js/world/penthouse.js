@@ -19,6 +19,7 @@ export class Penthouse {
   // Before the physics start: choose the tower, make it safe, put down everything one can bump into.
   constructor(app) {
     this.app = app; const b = this.building = Penthouse.choose(app.buildings.list), v = b.volumes[b.volumes.length - 1]; b.immune = true;              // see sim/collapse.js
+    for (const q of b.roofBoxes || []) q.maxY = b.base + v.y1; for (const q of b.rim || []) q.off = true;          /* his own roof is a floor laid over the parapet */
     this.x = b.x; this.y = b.base + v.y1 + 0.14; this.z = b.z; this.yaw = -PI / 2; this.cs = Math.cos(this.yaw); this.sn = Math.sin(this.yaw); this.RX = v.d / 2; this.RZ = v.w / 2;      // half the roof, in the house's frame
     this.L = levels(); this.night = -1; this.occ = []; this.lamps = []; this.trees = []; this.panes = []; this.props = [];
     this.shell = new SetMesh(31); this.fit = new SetMesh(77); this._deck(); this._house(); this._terrace(); this._suits(); this._trophies(); this._media(); this._living(); this._kitchen(); this._bed(); this._console(); this._reading();

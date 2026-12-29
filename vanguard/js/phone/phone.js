@@ -5,6 +5,9 @@ import { texture, uv, uniform, vec3, float } from 'three/tsl';
 import { Hark, SW, SH } from './hark.js';
 import { Feed } from './feed.js';
 import { EV } from '../core/events.js';
+import { settings, saveSettings } from '../core/settings.js';
+
+export const NOTIFY = { all: 'All', important: 'Important only', muted: 'Muted' };
 
 // from assets/hero/manifest.json: where a phone sits in each hand (bone space)
 const GRIP = {
@@ -82,9 +85,18 @@ export class Phone {
     this.group.position.add(new THREE.Vector3(0, 0, this.lift ?? 0.019).applyQuaternion(this.group.quaternion));
   }
 
+  // What is worth interrupting him for: a call for help, the news desks and the city's officials, and anything big.
+  important(p) { return !!(p.mission || p.tone === 'call' || p.author.voice === 'N' || p.author.voice === 'O' || (p.weight || 0) >= 3); }
+  get notify() { return NOTIFY[settings.phoneNotify] ? settings.phoneNotify : 'important'; }
+  setNotify(mode, quiet) { if (!NOTIFY[mode]) return; if (mode !== 'muted') this._lastNotify = mode; settings.phoneNotify = mode; saveSettings(); this.ui.dirty = true; if (mode === 'muted') this.app.hud?.phoneChip?.(0); if (!quiet) this.app.hud?.toast('Phone: ' + NOTIFY[mode], mode === 'muted' ? 'No buzzing, no pop-ups. Posts still arrive: open the phone to read them.' : mode === 'important' ? 'Only calls for help, the news and big moments interrupt you.' : 'Every new post buzzes.'); this.app.menu?.notifyChanged?.(mode); }
+  cycleNotify() { const k = Object.keys(NOTIFY); this.setNotify(k[(k.indexOf(this.notify) + 1) % k.length]); }
+  mute() { this.setNotify(this.notify === 'muted' ? (this._lastNotify || 'important') : 'muted'); }
+
   _notify(p) {
-    if (this.isOpen) { if (p.author.me) return; if (this.ui.key !== 'feed') this.app.audio?.ui('notify'); return; }
+    const mode = this.notify, loud = mode === 'all' || (mode === 'important' && this.important(p));
+    if (this.isOpen) { if (p.author.me) return; if (this.ui.key !== 'feed' && loud) this.app.audio?.ui('notify'); return; }
     this.pending++;
+    if (!loud) { if (mode !== 'muted') this.app.hud?.phoneChip?.(this.pending, null, true, true); return; }          /* it is there when he looks; it does not ask him to */
     if (this.buzzT <= 0) { this.buzzT = 4; this.app.audio?.ui('buzz'); this.app.input?.rumble(0.25, 160); this.app.hud?.phoneChip?.(this.pending, p); }
     else this.app.hud?.phoneChip?.(this.pending, p, true);
   }

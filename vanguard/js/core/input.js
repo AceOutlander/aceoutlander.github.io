@@ -7,10 +7,10 @@ const KEYMAP = {
   // Fly down is never Ctrl: with W held that is the browser's own "close tab".
   Space: 'ascend', KeyC: 'descend', ShiftLeft: 'boost', ShiftRight: 'boost',
   KeyE: 'grab', KeyF: 'slam', KeyQ: 'stare', KeyR: 'arrest', KeyV: 'speak', KeyB: 'block', KeyX: 'block',
-  KeyP: 'phone', KeyM: 'map', KeyG: 'photo', KeyT: 'later', KeyY: 'weather', Escape: 'pause', Tab: 'scan',
+  KeyP: 'phone', KeyM: 'map', KeyG: 'photo', KeyT: 'later', KeyY: 'weather', KeyN: 'mute', Escape: 'pause', Tab: 'scan',
   Digit1: 'opt1', Digit2: 'opt2', Digit3: 'opt3', Digit4: 'opt4', Enter: 'confirm', Backspace: 'cancel',
 };
-const BUTTONS = ['ascend', 'descend', 'boost', 'punch', 'heat', 'grab', 'slam', 'stare', 'arrest', 'speak', 'block', 'phone', 'map', 'later', 'weather', 'photo', 'pause', 'scan',
+const BUTTONS = ['ascend', 'descend', 'boost', 'punch', 'heat', 'grab', 'slam', 'stare', 'arrest', 'speak', 'block', 'phone', 'map', 'later', 'weather', 'mute', 'photo', 'pause', 'scan',
   'opt1', 'opt2', 'opt3', 'opt4', 'confirm', 'cancel', 'up', 'down', 'leftTap', 'rightTap'];
 // standard gamepad layout
 const PADMAP = { 0: 'ascend', 1: 'descend', 2: 'punch', 3: 'grab', 4: 'stare', 5: 'slam', 6: 'heat', 7: 'boost', 8: 'map', 9: 'pause', 10: 'boost', 11: 'arrest',
