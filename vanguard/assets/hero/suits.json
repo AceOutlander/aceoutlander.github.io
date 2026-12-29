@@ -22,6 +22,14 @@
   "normal": "vanguard_normal.webp",
   "cape": "full"
  },
+ "monarch": {
+  "label": "MONARCH",
+  "description": "High Fear. Burning cape",
+  "color": "suit_monarch_color.webp",
+  "orm": "suit_monarch_orm.webp",
+  "normal": "vanguard_normal.webp",
+  "cape": "burn"
+ },
  "parade": {
   "label": "Parade",
   "description": "White and gold, for the days with a brass band.",

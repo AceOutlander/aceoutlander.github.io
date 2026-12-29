@@ -2,7 +2,7 @@
 // against. One sheet with a different cut for each suit: over one shoulder (SOVEREIGN), full (SAINT, MONARCH), split in
 // two tails (THUNDERHEAD), or none (BARE STEEL).
 import * as THREE from 'three/webgpu';
-import { uniform, uv, sin, mix, float, faceDirection, step as tstep } from 'three/tsl';
+import { uniform, uv, sin, mix, float, vec3, time, smoothstep, faceDirection, step as tstep } from 'three/tsl';
 
 const V = () => new THREE.Vector3(), A = V(), B = V(), C = V(), U = V(), R = V(), F = V(), T = V();
 const COLS = 7, ROWS = 13;
@@ -26,17 +26,23 @@ export class Cape {
     const weave = float(0.93).add(sin(uv().x.mul(520)).mul(sin(uv().y.mul(980))).mul(0.07)), hemShade = mix(float(0.86), float(1), tstep(0.012, uv().y)), edge = mix(float(0.86), float(1), tstep(0.02, uv().x).mul(tstep(uv().x, 0.98)));          /* a weave, and a darker stitched hem and edges */
     this.cTrim = uniform(new THREE.Color(0xb08a48)); this.trim = uniform(0); const band = float(1).sub(tstep(0.022, uv().x).mul(tstep(uv().x, 0.978)).mul(tstep(0.011, uv().y))).mul(this.trim);          /* a thin even band along the edges and the hem, on the suits that have one */
     this.mat.colorNode = mix(mix(this.cIn, this.cOut, tstep(0, faceDirection)).mul(weave).mul(hemShade).mul(edge), this.cTrim, band);
+    // MONARCH: the hem is eaten ragged and glows, and embers drift off it; all of it brighter for a while after heat vision
+    this.burn = uniform(0); this.heat = uniform(0); const ux = uv().x, flick = sin(ux.mul(37).add(time.mul(6))).mul(sin(ux.mul(91).sub(time.mul(9.3)).add(uv().y.mul(40)))).mul(0.5).add(0.5), rag = sin(ux.mul(53)).mul(0.5).add(0.5).mul(sin(ux.mul(17).add(1.3)).mul(0.5).add(0.5)).mul(0.075).mul(this.burn);
+    this.mat.emissiveNode = vec3(1, 0.3, 0.05).mul(smoothstep(float(0.075), float(0.0), uv().y.sub(rag))).mul(flick.mul(0.6).add(0.4)).mul(this.burn).mul(this.heat.mul(3).add(1.1));
+    this.mat.opacityNode = tstep(rag, uv().y.add(0.0001)); this.mat.alphaTest = 0.5;
+    const NE = this.NE = 30, eg = new THREE.PlaneGeometry(0.024, 0.024); this.eCol = uniform(new THREE.Color(1, 0.38, 0.08)); const em = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); em.colorNode = this.eCol.mul(this.heat.mul(2.5).add(1.6));
+    this.embers = new THREE.InstancedMesh(eg, em, NE); this.embers.frustumCulled = false; this.embers.visible = false; this.embers.name = 'embers'; app.gfx.scene.add(this.embers); this.eP = new Float32Array(NE * 7); this.eNext = 0; this.eM = new THREE.Matrix4();
     const NC = 11, cg = this.cgeo = new THREE.BufferGeometry(), ci = []; this.NC = NC; for (let i = 0; i < NC - 1; i++) ci.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
     cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NC * 6), 3)); cg.setIndex(ci);
     this.cmat = new THREE.MeshStandardMaterial({ color: 0x1c3024, roughness: 0.7, side: THREE.DoubleSide }); this.collar = new THREE.Mesh(cg, this.cmat); this.collar.frustumCulled = false; this.collar.castShadow = true; this.collar.visible = false; app.gfx.scene.add(this.collar);
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.visible = false; this.mesh.name = 'cape'; app.gfx.scene.add(this.mesh);
   }
   /** which cut he wears: a key of CUTS, or '' for none */
-  set(kind) { this.kind = CUTS[kind] ? kind : ''; this.cut = CUTS[this.kind] || null; this.mesh.visible = !!this.cut; this.fresh = true; this.collar.visible = !!this.cut?.collar; if (this.cut) { this.cOut.value.setHex(this.cut.color); this.cIn.value.setHex(this.cut.lining); this.trim.value = this.cut.trim ? 1 : 0; if (this.cut.trim) this.cTrim.value.setHex(this.cut.trim); if (this.cut.collar) this.cmat.color.setHex(this.cut.collar); this.split = !!this.cut.split; this.mesh.geometry.setIndex(this._index()); } }
+  set(kind) { this.kind = CUTS[kind] ? kind : ''; this.cut = CUTS[this.kind] || null; this.mesh.visible = !!this.cut; this.fresh = true; this.collar.visible = !!this.cut?.collar; this.embers.visible = this.kind === 'burn'; this.eP.fill(0); if (this.cut) { this.cOut.value.setHex(this.cut.color); this.cIn.value.setHex(this.cut.lining); this.burn.value = this.kind === 'burn' ? 1 : 0; this.trim.value = this.cut.trim ? 1 : 0; if (this.cut.trim) this.cTrim.value.setHex(this.cut.trim); if (this.cut.collar) this.cmat.color.setHex(this.cut.collar); this.split = !!this.cut.split; this.mesh.geometry.setIndex(this._index()); } }
   _index() { const idx = [], mid = (COLS - 1) / 2; for (let j = 0; j < ROWS - 1; j++) for (let i = 0; i < COLS - 1; i++) { if (this.split && j > 2 && i === Math.floor(mid - 0.5)) continue; const a = j * COLS + i, b = a + 1, c = a + COLS, d = c + 1; idx.push(a, c, b, b, c, d); } return idx; }
 
   frame(dt) {
-    const cut = this.cut, H = this.app.hero, bn = H?.bones; if (!cut || !bn?.clavicle_l || !H.root.visible) { if (this.mesh.visible) this.mesh.visible = this.collar.visible = false; return; } if (!this.mesh.visible) { this.mesh.visible = true; this.collar.visible = !!cut.collar; this.fresh = true; }
+    const cut = this.cut, H = this.app.hero, bn = H?.bones; if (!cut || !bn?.clavicle_l || !H.root.visible) { if (this.mesh.visible) this.mesh.visible = this.collar.visible = this.embers.visible = false; return; } if (!this.mesh.visible) { this.mesh.visible = true; this.collar.visible = !!cut.collar; this.embers.visible = this.kind === 'burn'; this.fresh = true; }
     const p = this.p, q = this.q, pl = this.app.player; dt = Math.min(dt, 1 / 30);
     // his frame: shoulders, spine, and which way his back points
     bn.upperarm_l.getWorldPosition(A); bn.upperarm_r.getWorldPosition(B); bn.neck.getWorldPosition(C); bn.pelvis.getWorldPosition(T);
@@ -67,6 +73,11 @@ export class Cape {
       }
     }
     if (cut.collar) { const a = this.cgeo.attributes.position.array, N = this.NC; for (let i = 0; i < N; i++) { const an = (i / (N - 1) - 0.5) * 4.3, s = Math.sin(an), c = Math.cos(an), o = i * 6, hi = 0.105 - 0.035 * (1 - c) * 0.5; a[o] = C.x + R.x * s * 0.078 + F.x * (c * 0.07 + 0.012) + U.x * 0.012; a[o + 1] = C.y + R.y * s * 0.078 + F.y * (c * 0.07 + 0.012) + U.y * 0.012; a[o + 2] = C.z + R.z * s * 0.078 + F.z * (c * 0.07 + 0.012) + U.z * 0.012; a[o + 3] = C.x + R.x * s * 0.1 + F.x * (c * 0.092 + 0.02) + U.x * hi; a[o + 4] = C.y + R.y * s * 0.1 + F.y * (c * 0.092 + 0.02) + U.y * hi; a[o + 5] = C.z + R.z * s * 0.1 + F.z * (c * 0.092 + 0.02) + U.z * hi; } this.cgeo.attributes.position.needsUpdate = true; this.cgeo.computeVertexNormals(); }
+    this.heat.value = this.app.powers?.firing ? Math.min(1, this.heat.value + dt * 2.5) : Math.max(0, this.heat.value - dt / 7);
+    if (this.kind === 'burn') { const e = this.eP, N = this.NE, M = this.eM; this.eNext -= dt * (7 + 34 * this.heat.value);
+      for (let k = 0; k < N; k++) { const o = k * 7; if (e[o + 6] <= 0 && this.eNext < 0) { this.eNext += 1; const s = ((ROWS - 1) * COLS + Math.floor(Math.random() * COLS)) * 3; e[o] = p[s]; e[o + 1] = p[s + 1] + 0.04; e[o + 2] = p[s + 2]; e[o + 3] = (Math.random() - 0.5) * 0.5 + F.x * 0.25; e[o + 4] = 0.35 + Math.random() * 0.8; e[o + 5] = (Math.random() - 0.5) * 0.5 + F.z * 0.25; e[o + 6] = 0.7 + Math.random() * 0.9; }
+        if (e[o + 6] > 0) { e[o + 6] -= dt; e[o] += e[o + 3] * dt + Math.sin(t * 5 + k) * 0.25 * dt; e[o + 1] += e[o + 4] * dt; e[o + 2] += e[o + 5] * dt + Math.cos(t * 4.3 + k * 2) * 0.25 * dt; const sc = Math.max(0, Math.min(1, e[o + 6] * 1.6)) * (0.6 + 0.4 * Math.sin(t * 20 + k)); M.makeRotationY(k + t * 2); M.scale(A.set(sc, sc, sc)); M.setPosition(e[o], e[o + 1], e[o + 2]); } else { M.makeScale(0, 0, 0); }
+        this.embers.setMatrixAt(k, M); } this.embers.instanceMatrix.needsUpdate = true; }
     const P = this.geo.attributes.position; P.array.set(p); P.needsUpdate = true; this.geo.computeVertexNormals();
   }
 }
