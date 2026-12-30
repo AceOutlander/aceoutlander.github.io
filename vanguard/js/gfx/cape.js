@@ -66,7 +66,7 @@ export class Cape {
     this.kmat = new THREE.MeshStandardMaterial({ color: 0xc9a04c, roughness: 0.32, metalness: 0.9 }); const kg = new THREE.SphereGeometry(1, 14, 10);
     this.clasps = [0, 1].map(() => { const m = new THREE.Mesh(kg, this.kmat); m.scale.set(0.023, 0.023, 0.009); m.frustumCulled = false; m.castShadow = true; m.visible = false; m.name = 'cape clasp'; app.gfx.scene.add(m); return m; });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.visible = false; this.mesh.name = 'cape'; app.gfx.scene.add(this.mesh);
-    this.caps = new Float32Array(BODY.length * 7); this.hPrev = 1 / 90; this.wind = V(); this.back = V();
+    this.caps = new Float32Array(BODY.length * 7); this.hPrev = 1 / 90; this.wind = V(); this.back = V(); this.bx = this.bz = 0; this.by = 1e9; this.fix = 0;
   }
 
   /** which cut he wears: a key of CUTS, or '' for none */
@@ -119,6 +119,7 @@ export class Cape {
     this.anch = anch; this.seamLen = len;
     // the body, in the frames of its bones
     this.body = []; for (const [name, a, b, r] of BODY) { const bi = sk.bones.findIndex(x => x.name === name); if (bi < 0) continue; this.body.push({ bone: sk.bones[bi], a: new THREE.Vector3(...a).applyMatrix4(bind).applyMatrix4(sk.boneInverses[bi]), b: new THREE.Vector3(...b).applyMatrix4(bind).applyMatrix4(sk.boneInverses[bi]), r }); }
+    this._skinPick(mesh, P, SI, SW, sk, bind);
     // the cloth: sewn on at the length of the seam, at once half as wide again (gathered), and widening to the hem
     const seg = this.seg = cut.len / (NR - 1), wAt = this.wAt = j => (len * (1 + 0.55 * Math.min(1, j / 3)) + (cut.hem - 1.55 * len) * (j / (NR - 1))) / (NC - 1);
     const la = [], lb = [], lr = [], ls = [], lc = [], add = (a, b, rest, s, c) => { la.push(a * 3); lb.push(b * 3); lr.push(rest); ls.push(s); lc.push(c); }, id = (i, j) => j * NC + i;
@@ -133,6 +134,44 @@ export class Cape {
     return true;
   }
 
+  /* The capsules keep the cloth out of him roughly. What decides in the end is his real surface: a point of skin every two or three
+     centimetres (shoulder armour and all), carried by the same bones as the drawn suit, with the direction it faces. */
+  _skinPick(mesh, P, SI, SW, sk, bind) {
+    const N = mesh.geometry.attributes.normal, out = /head|neck|hand|finger|thumb|index|middle|ring|pinky|foot|toe|ball/i, seen = new Set(), pick = [], used = new Map(), v = V(), n = V(), nm = new THREE.Matrix3().getNormalMatrix(bind);
+    for (let i = 0; i < P.count; i++) {
+      let b = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = SW.getComponent(i, k); if (w > bw) { bw = w; b = SI.getComponent(i, k); } } if (out.test(sk.bones[b].name)) continue;
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i), c = y > 1.12 ? 0.021 : 0.034, key = Math.round(x / c) + ',' + Math.round(y / c) + ',' + Math.round(z / c); if (seen.has(key)) continue; seen.add(key); pick.push(i);
+    }
+    const m = this.sN = pick.length, sv = this.sv = new Float32Array(m * 6), sb = this.sb = new Uint8Array(m * 4), sw = this.sw = new Float32Array(m * 4); this.sBones = [];
+    for (let q = 0; q < m; q++) {
+      const i = pick[q]; v.fromBufferAttribute(P, i).applyMatrix4(bind); n.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); sv.set([v.x, v.y, v.z, n.x, n.y, n.z], q * 6); let sum = 0; for (let k = 0; k < 4; k++) sum += SW.getComponent(i, k);
+      for (let k = 0; k < 4; k++) { const b = SI.getComponent(i, k), w = SW.getComponent(i, k) / sum; if (!used.has(b)) { if (w <= 0) continue; used.set(b, this.sBones.length); this.sBones.push([sk.bones[b], sk.boneInverses[b]]); } sb[q * 4 + k] = used.get(b); sw[q * 4 + k] = w; }
+    }
+    this.sm = new Float32Array(this.sBones.length * 12); this.sp = new Float32Array(m * 6); this.sNext = new Int32Array(m); this.sHead = new Int32Array(1 << 15); this.sM = new THREE.Matrix4();
+  }
+  _skin() {
+    const m = this.sN, sm = this.sm, sv = this.sv, sb = this.sb, sw = this.sw, sp = this.sp, M = this.sM, nx = this.sNext, hd = this.sHead;
+    for (let b = 0; b < this.sBones.length; b++) { const e = M.multiplyMatrices(this.sBones[b][0].matrixWorld, this.sBones[b][1]).elements, o = b * 12; for (let r = 0; r < 3; r++) { sm[o + r * 4] = e[r]; sm[o + r * 4 + 1] = e[r + 4]; sm[o + r * 4 + 2] = e[r + 8]; sm[o + r * 4 + 3] = e[r + 12]; } }
+    let x0 = 1e9, y0 = 1e9, z0 = 1e9; const w9 = this._w9 || (this._w9 = new Float32Array(12)), Q = 1 / 0.05;
+    for (let q = 0; q < m; q++) {
+      w9.fill(0); for (let k = 0; k < 4; k++) { const w = sw[q * 4 + k]; if (w <= 0) continue; const o = sb[q * 4 + k] * 12; for (let r = 0; r < 12; r++) w9[r] += sm[o + r] * w; }
+      const i = q * 6, x = sv[i], y = sv[i + 1], z = sv[i + 2], a = sv[i + 3], b = sv[i + 4], c = sv[i + 5]; const X = sp[i] = w9[0] * x + w9[1] * y + w9[2] * z + w9[3], Y = sp[i + 1] = w9[4] * x + w9[5] * y + w9[6] * z + w9[7], Z = sp[i + 2] = w9[8] * x + w9[9] * y + w9[10] * z + w9[11];
+      const A0 = w9[0] * a + w9[1] * b + w9[2] * c, B0 = w9[4] * a + w9[5] * b + w9[6] * c, C0 = w9[8] * a + w9[9] * b + w9[10] * c, l = 1 / (Math.sqrt(A0 * A0 + B0 * B0 + C0 * C0) || 1); sp[i + 3] = A0 * l; sp[i + 4] = B0 * l; sp[i + 5] = C0 * l; if (X < x0) x0 = X; if (Y < y0) y0 = Y; if (Z < z0) z0 = Z;
+    }
+    this.sx = x0 - 0.1; this.sy = y0 - 0.1; this.sz = z0 - 0.1; hd.fill(-1); for (let q = 0; q < m; q++) { const i = q * 6, k = ((sp[i] - this.sx) * Q | 0) & 31 | (((sp[i + 1] - this.sy) * Q | 0) & 31) << 5 | (((sp[i + 2] - this.sz) * Q | 0) & 31) << 10; nx[q] = hd[k]; hd[k] = q; }
+  }
+  /* lift points of cloth that are under his skin, or closer to it than `off`, back out along the way the skin faces */
+  _lift(p, a, b, off, touch) {
+    const sp = this.sp, nx = this.sNext, hd = this.sHead, Q = 1 / 0.05, R2 = 0.05 * 0.05, X = this.sx, Y = this.sy, Z = this.sz;
+    for (let o = a * 3; o < b * 3; o += 3) {
+      const x = p[o], y = p[o + 1], z = p[o + 2], cx = (x - X) * Q, cy = (y - Y) * Q, cz = (z - Z) * Q; if (cx < 0 || cy < 0 || cz < 0 || cx > 60 || cy > 60 || cz > 60) continue; const fx = cx | 0, fy = cy | 0, fz = cz | 0; let sum = 0, nX = 0, nY = 0, nZ = 0, hh = 0;
+      for (let k = fz - 1; k < fz + 2; k++) for (let j = fy - 1; j < fy + 2; j++) for (let i = fx - 1; i < fx + 2; i++) for (let q = hd[i & 31 | (j & 31) << 5 | (k & 31) << 10]; q >= 0; q = nx[q]) {
+        const e = q * 6, dx = x - sp[e], dy = y - sp[e + 1], dz = z - sp[e + 2], d2 = dx * dx + dy * dy + dz * dz; if (d2 > R2) continue; let w = 1 - d2 / R2; w = w * w / (d2 + 1e-5); sum += w; nX += sp[e + 3] * w; nY += sp[e + 4] * w; nZ += sp[e + 5] * w; hh += (dx * sp[e + 3] + dy * sp[e + 4] + dz * sp[e + 5]) * w;
+      }
+      if (sum === 0) continue; const h = hh / sum; if (h >= off) continue; const l = Math.sqrt(nX * nX + nY * nY + nZ * nZ); if (l < sum * 0.3) continue; const c = (off - h) / l; p[o] = x + nX * c; p[o + 1] = y + nY * c; p[o + 2] = z + nZ * c; if (touch) touch[o / 3] = 1;
+    }
+  }
+
   /* this frame's seam and body, from the pose as it will be drawn */
   _pose() {
     const NC = this.NC, pin = this.pin, pn = this.pn;
@@ -143,18 +182,24 @@ export class Cape {
       pin[o] = x + pn[o] * 0.007; pin[o + 1] = y + pn[o + 1] * 0.007; pin[o + 2] = z + pn[o + 2] * 0.007;          /* the cloth lies on the suit: its middle is 7 mm off the surface */
     }
     const cp = this.caps; let k = 0; for (const c of this.body) { A.copy(c.a).applyMatrix4(c.bone.matrixWorld); B.copy(c.b).applyMatrix4(c.bone.matrixWorld); cp[k] = A.x; cp[k + 1] = A.y; cp[k + 2] = A.z; cp[k + 3] = B.x - A.x; cp[k + 4] = B.y - A.y; cp[k + 5] = B.z - A.z; cp[k + 6] = c.r; k += 7; }
+    this._skin();
   }
 
   /* hang it afresh: straight down from the seam, a little off his back, already in folds */
-  _hang() {
-    const NC = this.NC, NR = this.NR, p = this.p, q = this.q, pin = this.pin, pn = this.pn, seg = this.seg, mid = (NC - 1) / 2;
+  _hang(p = this.p, q = this.q) {
+    const NC = this.NC, NR = this.NR, pin = this.pin, pn = this.pn, seg = this.seg, mid = (NC - 1) / 2;
     A.set(pin[(NC - 1) * 3] - pin[0], 0, pin[(NC - 1) * 3 + 2] - pin[2]).normalize();          /* across his back, level */
+    /* over a shoulder it starts outside the arm, so that it comes to lie on the sleeve and never under it */
+    const cp = this.caps, cx = cp[0] + cp[3] / 2, cz = cp[2] + cp[5] / 2; B.set(cp[3], 0, cp[5]).normalize(); const side = this.side0 || (this.side0 = new Float32Array(NC)); for (let i = 0; i < NC; i++) { const l = ((pin[i * 3] - cx) * B.x + (pin[i * 3 + 2] - cz) * B.z) / 0.17, k = Math.max(0, Math.min(1, (Math.abs(l) - 0.45) / 0.5)); side[i] = Math.sign(l) * k * k * (3 - 2 * k); }
     for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) {
-      const o = (j * NC + i) * 3, a = i * 3, hx = pn[a], hz = pn[a + 2], hl = Math.hypot(hx, hz) || 1, out = 0.012 + 0.0035 * j + (j ? Math.sin(i * Math.PI / 2) * 0.012 * Math.min(1, j / 5) : 0), wide = (i - mid) * Math.max(0, this.wAt(j) * 0.5 - this.wAt(0)) * Math.min(1, j / 6) * 0.5;
-      p[o] = q[o] = pin[a] + (j ? hx / hl * out + A.x * wide : 0); p[o + 1] = q[o + 1] = pin[a + 1] - seg * j * 0.985; p[o + 2] = q[o + 2] = pin[a + 2] + (j ? hz / hl * out + A.z * wide : 0);
+      const o = (j * NC + i) * 3, a = i * 3, hx = pn[a], hz = pn[a + 2], hl = Math.hypot(hx, hz) || 1, out = 0.012 + 0.0035 * j + (j ? Math.sin(i * Math.PI / 2) * 0.012 * Math.min(1, j / 5) : 0), sd = side[i] * 0.24 * Math.min(1, j / 4), keep = 1 - 0.8 * Math.abs(side[i]), wide = (i - mid) * Math.max(0, this.wAt(j) * 0.5 - this.wAt(0)) * Math.min(1, j / 6) * 0.5;
+      p[o] = q[o] = pin[a] + (j ? hx / hl * out * keep + A.x * wide + B.x * sd : 0); p[o + 1] = q[o + 1] = pin[a + 1] - seg * j * 0.985; p[o + 2] = q[o + 2] = pin[a + 2] + (j ? hz / hl * out * keep + A.z * wide + B.z * sd : 0);
     }
-    this.pin0.set(pin); this.nr.fill(0); this.touch.fill(0);
+    if (p !== this.p) return; this.pin0.set(pin); this.nr.fill(0); this.touch.fill(0);
   }
+  /* how much of it hangs in front of his chest, where a cape has no business (0 to 1) */
+  _astray(back, pl = 0) { const NC = this.NC, NR = this.NR, p = this.p, cp = this.caps, x = cp[0] + cp[3] / 2, z = cp[2] + cp[5] / 2; let n = 0, m = 0, a = 0, b = 0; const bl = 1 / (Math.hypot(cp[3], cp[5]) || 1), bx = cp[3] * bl, bz = cp[5] * bl;
+    for (let j = 6; j < NR; j += 2) for (let i = 1; i < NC - 1; i++) { const o = (j * NC + i) * 3, s = this.side0?.[i] || 0; if (Math.abs(s) > 0.6) { b++; if (((p[o] - x) * bx + (p[o + 2] - z) * bz) * Math.sign(s) < 0.2) a++;          /* what hangs over a shoulder belongs outside the arm */ continue; } m++; if ((p[o] - x) * back.x + (p[o + 2] - z) * back.z < -0.06) n++; } return Math.max(m ? n / m : 0, b && pl < 9 ? a / b * 0.6 : 0); }
 
   frame(dt) {
     const cut = this.cut, H = this.app.hero, pl = this.app.player;
@@ -180,6 +225,10 @@ export class Cape {
     W.set(Math.sin(t * 0.53) * gust - pl.vel.x, hov * (0.8 + 0.6 * Math.sin(t * 1.3)) - pl.vel.y, Math.sin(t * 0.41 + 0.6) * gust - pl.vel.z);
     const back = this.back.set(this.pn[Math.floor(NC / 2) * 3], 0, this.pn[Math.floor(NC / 2) * 3 + 2]).normalize(); W.addScaledVector(back, hov * (4.5 + 2 * Math.sin(t * 0.9 + 1) * Math.sin(t * 0.37)));
     const feet = (pl.view || pl.pos).y; let gy = this.app.solids.groundAt(C.x, C.z); if (gy > feet + 0.25) gy = pl.mode === 'ground' ? feet : -1e9;          /* a car or a roof edge beside him is not the floor under his cape */ gy += 0.02;
+    /* a long fall throws it over his head: above the shoulders it is drawn to the back, and if it still comes down in front of him it is brought round */
+    this.bx = back.x; this.bz = back.z; this.by = C.y + 0.02;
+    if (this.fix > 0) { this.fix -= dt; const tg = this.tg || (this.tg = new Float32Array(n * 3)); this._hang(tg, tg); const k = 1 - Math.exp(-dt * 13); for (let o = NC * 3; o < n * 3; o++) { const d = (tg[o] - p[o]) * k; p[o] += d; q[o] += d; } }
+    else if (sp < 30) { this.stray = this._astray(back, sp) > 0.3 ? (this.stray || 0) + dt : 0; if (this.stray > 0.12) { this.stray = 0; this.fix = 0.4; } } else this.stray = 0;
     for (let s = 0; s < steps; s++) this._step(h, (s + 1) / steps, t + s * h, sp, gy);
     pin0.set(pin);
     this.heat.value = this.app.powers?.firing ? Math.min(1, this.heat.value + dt * 2.5) : Math.max(0, this.heat.value - dt / 7);
@@ -198,7 +247,7 @@ export class Cape {
         // the air pushes on the face of the cloth, hardly at all along it
         const nx = nr[o], ny = nr[o + 1], nz = nr[o + 2], rx = wx - vx * ih * rate, ry = wy - vy * ih * rate, rz = wz - vz * ih * rate, an = (rx * nx + ry * ny + rz * nz) * wn;
         let push = 0.12 * an * Math.abs(an) + 0.25 * an; if (push > 40) push = 40; else if (push < -40) push = -40; push += Math.sin(t * om + i * 0.55 + j * 0.42) * flut * down;
-        const along = 0.25 * wt, ax = nx * push + rx * along, ay = -9.8 + ny * push + ry * along, az = nz * push + rz * along;
+        const along = 0.25 * wt, up = y > this.by ? Math.min(1, (y - this.by) * 6) * 34 : 0, ax = nx * push + rx * along + this.bx * up, ay = -9.8 + ny * push + ry * along, az = nz * push + rz * along + this.bz * up;
         p[o] = x + vx * damp + ax * hh; p[o + 1] = y + vy * damp + ay * hh; p[o + 2] = z + vz * damp + az * hh; q[o] = x; q[o + 1] = y; q[o + 2] = z;
       }
     }
@@ -216,7 +265,7 @@ export class Cape {
       }
       // no thread is longer than it is: nothing is further from its place on the seam than the cloth between them
       for (let j = 1; j < NR; j++) { const max = seg * j * 1.015; for (let i = 0; i < NC; i++) { const o = (j * NC + i) * 3, a = i * 3, dx = p[o] - p[a], dy = p[o + 1] - p[a + 1], dz = p[o + 2] - p[a + 2], d2 = dx * dx + dy * dy + dz * dz; if (d2 > max * max) { const c = max / Math.sqrt(d2); p[o] = p[a] + dx * c; p[o + 1] = p[a + 1] + dy * c; p[o + 2] = p[a + 2] + dz * c; } } }
-      if (!(it & 1)) continue;
+      if (!(it & 1) || this.fix > 0.12) continue;
       // his body and the ground
       for (let j = 1; j < NR; j++) {
         const ease = j < 4 ? 0.012 * (1 - j / 4) : 0;          /* right under the seam the cloth is already on him */
@@ -234,6 +283,7 @@ export class Cape {
           if (hit) { p[o] = x; p[o + 1] = y; p[o + 2] = z; touch[j * NC + i] = 1; }
         }
       }
+      if (it === 3 || it === 1) for (let j = 1; j < NR; j++) this._lift(p, j * NC, j * NC + NC, 0.006 + Math.min(4, j) * 0.002, touch);          /* and off his real surface */
     }
     // cloth that has all but stopped, stops: no shivering at rest
     for (let o = NC * 3; o < n * 3; o += 3) { const dx = p[o] - q[o], dy = p[o + 1] - q[o + 1], dz = p[o + 2] - q[o + 2]; if (dx * dx + dy * dy + dz * dz < 4e-9) { p[o] = q[o]; p[o + 1] = q[o + 1]; p[o + 2] = q[o + 2]; } }
@@ -275,6 +325,7 @@ export class Cape {
         for (let k = 0; k < 3; k++) { fp[o2 + k] = (-m[a + k] + 9 * m[s + k] + 9 * m[b + k] - m[d + k]) / 16; fnr[o2 + k] = (-m[a + 3 + k] + 9 * m[s + 3 + k] + 9 * m[b + 3 + k] - m[d + 3 + k]) / 16; }
       }
     }
+    this._lift(fp, FC, FC * FR, 0.0055, null);          /* what is drawn between the points of the cloth stays off him too */
     this.geo.attributes.position.needsUpdate = true; this.geo.attributes.normal.needsUpdate = true;
     // the seam: a roll lying on the suit along the pinned edge
     const pin = this.pin, pn = this.pn, RS = this.RS, sp = this.sgeo.attributes.position.array, sn = this.sgeo.attributes.normal.array, r = this.seamR;
