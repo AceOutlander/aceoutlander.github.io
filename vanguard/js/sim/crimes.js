@@ -138,6 +138,7 @@ export class Crimes {
           }
           // it dawns on him that this is pointless
           if (th.t > 4 + ag.brave * 6 && d > 3 && app.powers.stareAt !== ag && !c.easy && !th.inside && rng() < 0.7) this._bolts(c, th);
+          else if (th.role === 'raider' && !app.siege?.beaten() && (d > 45 || th.t > 9)) { th.mode = 'post'; th.see = d > 45 ? 0 : -3; th.t = 0; P.play(ag.id, th.set ? 'aim_rifle' : 'run', 0.2, {}); }          /* these have not come to give up: back to the walls */
           else if (th.t > 4 + ag.brave * 6 || d > 45) { th.mode = 'surrender'; th.t = 0; th.armed = false; P.play(ag.id, 'hands_up', 0.2); }
         } else if (th.mode === 'surrender') {
           ag.yaw = turnTo(ag.yaw, Math.atan2(dx, dz), dt * 5); if (th.funny && th.funny !== 'hands_up' && th.t > 4) { th.funny = ''; P.play(ag.id, 'hands_up', 0.5); }

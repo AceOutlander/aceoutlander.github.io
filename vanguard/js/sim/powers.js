@@ -52,12 +52,13 @@ export class Powers {
       const car = app.traffic.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t, this._ray3 || (this._ray3 = {})); if (car) t = this._ray3.t;
       { const g = app.shops.crossing(o.x, o.y, o.z, o.x + aim.x * t, o.y + aim.y * t, o.z + aim.z * t); if (g) { this._paneT = (this._paneT || 0) + dt; if (this._paneT > 0.12) { this._paneT = 0; app.shops.breakPane(g.u, g.k, aim.x * 6, 0, aim.z * 6, 'hero'); } } }
       const prop = app.props.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t, this._ray4 || (this._ray4 = {})); if (prop) t = this._ray4.t;
-      const rv = app.rival?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (rv) t = rv; const cd = app.conductor?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (cd) t = cd; const gm = app.stadium?.foe?.ray(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (gm) t = gm;
+      const rv = app.rival?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (rv) t = rv; const cd = app.conductor?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (cd) t = cd; const gm = app.stadium?.foe?.ray(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (gm) t = gm; const sg = app.siege?.on ? app.siege.ray(o.x, o.y, o.z, aim.x, aim.y, aim.z, t) : 0; if (sg) t = sg;
       this.hit.set(o.x + aim.x * t, o.y + aim.y * t, o.z + aim.z * t);
       const h = this.hit; app.cameras?.beam(o, aim, t);
       this._acc += dt;
       if (h.distanceToSquared(this.burnAt) > 1.2) { this.burnAt.copy(h); this.burnT = 0; } else this.burnT += hot;
-      if (gm) app.stadium.foe.burned(hot, h);
+      if (sg) app.siege.burned(hot, h);
+      else if (gm) app.stadium.foe.burned(hot, h);
       else if (cd) app.conductor.burned(hot, h);
       else if (rv) app.rival.burned(hot, h);
       else if (prop) {
@@ -227,7 +228,7 @@ export class Powers {
       const path = [s.prev]; if (s.t0 < 0.06 && s.t > 0.06) path.push(sh.clone().addScaledVector(s.dir, 0.72)); path.push(at); if (!s.rec.path.length) s.rec.path.push(s.prev); s.rec.path.push(...path.slice(1));
       const hit = this._touch(path, sh); if (hit) { s.done = true; s.rec.hit = hit; s.rec.what = hit.kind || 'civilian'; this._land(hit, s); }
       else if (app.rival?.on && !s.rv) { s.rv = true; const o = app.player.pos; if (app.rival.punched(o.x, o.y + 1.25, o.z, s.dir.x, s.dir.y, s.dir.z)) { s.done = true; s.rec.what = 'Halcyon'; } }
-      if (!s.done && !s.cd) { const o = app.player.pos; s.cd = true; if (app.stadium?.foe?.punched(o.x, o.y + 1.25, o.z) || app.conductor?.punched(o.x, o.y + 1.25, o.z, s.dir.x, s.dir.y, s.dir.z)) { s.done = true; s.rec.what = 'machine'; } }
+      if (!s.done && !s.cd) { const o = app.player.pos; s.cd = true; if (app.stadium?.foe?.punched(o.x, o.y + 1.25, o.z) || app.siege?.punched(o.x, o.y + 1.25, o.z, s.dir.x, s.dir.y, s.dir.z) || app.conductor?.punched(o.x, o.y + 1.25, o.z, s.dir.x, s.dir.y, s.dir.z)) { s.done = true; s.rec.what = 'machine'; } }
       if (!s.done && !s.objects && s.t > 0.07) { s.objects = true; const what = this._objects(s); if (what) { s.done = true; s.rec.what = what; } }
     }
     if (s.done && !s.perk) { s.perk = true; app.perks?.struck(at, s); }
@@ -266,7 +267,7 @@ export class Powers {
     const app = this.app, p = app.player, rep = app.rep, F = app.progress.k.strength, fx = s.dir.x, fy = s.dir.y, fz = s.dir.z, heavy = s.heavy, ox = p.pos.x, oy = p.pos.y + 1.25, oz = p.pos.z, reach = ARM.reach;
     if (this._enemyAhead(ox, oy, oz, fx, fz, reach + 0.7)) return null;          /* somebody who means harm is within reach: the fist is for him, not for the car beside him */
     if (app.shops.shatter(ox + fx * 0.7, oy, oz + fz * 0.7, 0.35, fx * 22, fy * 22 + 2, fz * 22, 'hero')) { app.cam.addShake(0.25); return 'shop window'; }
-    const ray = app.solids.raycast(ox, oy, oz, fx, fy, fz, reach, this._ray, p.inside), far = ray ? ray.t : reach; if (ray?.box?.ref?.type === 'bunker') { app.silo?.strike(ray.box.ref, heavy ? 1 : 0.35); app.particles.sparks(ray.x, ray.y, ray.z, ray.nx, 0.2, ray.nz, 8); app.audio?.punch(ox, oy, oz, 1); app.cam.addShake(0.3); return 'wall'; }
+    const ray = app.solids.raycast(ox, oy, oz, fx, fy, fz, reach, this._ray, p.inside), far = ray ? ray.t : reach; if (ray?.box?.ref?.type === 'siege') { app.siege.strike(heavy); return 'machine'; } if (ray?.box?.ref?.type === 'bunker') { app.silo?.strike(ray.box.ref, heavy ? 1 : 0.35); app.particles.sparks(ray.x, ray.y, ray.z, ray.nx, 0.2, ray.nz, 8); app.audio?.punch(ox, oy, oz, 1); app.cam.addShake(0.3); return 'wall'; }
     const hit = {}, car = app.traffic.rayHit(ox, oy - 0.45, oz, fx, fy, fz, far, hit) || (!ray && app.traffic.reach(ox + fx * 0.75, oy - 0.5, oz + fz * 0.75, 0.3));
     const ph = {}, prop = app.props.rayHit(ox, oy - 0.2, oz, fx, fy, fz, car ? Math.min(far, hit.t || far) : far, ph) || (!car && !ray && app.props.reach(ox + fx * 0.75, oy - 0.4, oz + fz * 0.75, 0.3));
     if (prop) {

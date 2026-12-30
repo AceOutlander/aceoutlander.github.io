@@ -17,7 +17,7 @@ export const ROOMS = { way: [-5, 5, 38, 101, 6.2], hall: [-14, 14, 14, 36, 8.4],
 export class SiloSite {
   constructor(app) {
     this.app = app; const g = this.g = new THREE.Group(); g.name = 'silo site'; g.position.set(SITE.x, OY, SITE.z); this.in = new THREE.Group(); this.in.name = 'under the farm'; g.add(this.in); this.solid = []; this.alarmU = uniform(0); this.powerU = uniform(1); this.lamps = []; this.doors = {}; this.lids = []; this.missiles = []; this.far = 3200;
-    this.mat = kitMaterial(app.env); this._inMat(); this._solids(); this._outside(); this._inside(); this._doors(); this._screens(); app.gfx.scene.add(g); g.updateMatrixWorld(true);
+    this.mat = kitMaterial(app.env); this._inMat(); this._solids(); this._outside(); this._inside(); this._doors(); this._screens(); app.gfx.scene.add(g); g.updateMatrixWorld(true); app.physics?.put?.(this.solid);
   }
   // ---------------------------------------------------------------- where things are
   at(x, y, z) { return { x: SITE.x + x, y: OY + y, z: SITE.z + z }; }

@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import {
   texture, uv, float, vec2, vec3, vec4, positionWorld, cameraPosition, normalize, reflect, dot, max, min, mix, pow, abs, length,
-  smoothstep, clamp, uniform, sin, fract, step, normalWorld, exp, attribute, time,
+  smoothstep, clamp, uniform, positionLocal, sin, fract, step, normalWorld, exp, attribute, time,
 } from 'three/tsl';
 import { untile, untileNormal } from '../gfx/textures.js';
 import { CURB_H } from './ground.js';
@@ -142,6 +142,7 @@ export class Land {
     mat.emissiveNode = sunIrradiance.mul(sand).mul(caustic).mul(0.16);
     mat.roughnessNode = float(0.94);
     mat.metalnessNode = float(0);
+    /* from far off the bed of the sea would show through the water (the depth of a pixel is metres there): it sinks with distance */ mat.positionNode = positionLocal.sub(vec3(0, smoothstep(-0.6, -2.5, positionLocal.y).mul(length(positionLocal.sub(cameraPosition)).sub(500).max(0)).mul(0.03), 0));
     const mesh = this.terrain = new THREE.Mesh(g, mat); this._holes(g, X, Z, mat, scene);
     mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = 'terrain';
     scene.add(mesh);

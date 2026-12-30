@@ -52,7 +52,7 @@ export class Fortress {
   // hero or tyrant: only the colours change
   paint(look) { if (look === this.look || !this.mats) return; this.look = look; const L = LOOK[look]; for (const k in L) { if (k === 'warm') this._w().value.setHex(L.warm).multiplyScalar(look === 'tyrant' ? 5 : 1); else if (k === 'glow' || k === 'fire') this.mats[k].emissive.setHex(L[k]); else { this.mats[k].color.setHex(L[k]); this._u(k).value.setHex(L[k]); } } for (const m of this.g.children) if (m.name === 'fort_flag') m.material = this._flag(); }
   has(x, y, z) { const a = this.at; return !!a && this.tier > 0 && Math.abs(x - a.x) < HALF + 3 && Math.abs(z - a.z) < HALF + 3 && y > a.y - 1.5 && y < a.y + this.top + 12; }
-  clear() { for (const b of this.solid) b.off = true; this.solid = []; for (const m of [...this.g.children]) { this.g.remove(m); m.geometry.dispose(); } this.g.visible = false; this.tier = 0; this.stations = []; this.posts = []; this.suits = []; }
+  clear() { for (const b of this.solid) b.off = true; this.app.physics?.put?.(this.solid); this.solid = []; for (const m of [...this.g.children]) { this.g.remove(m); m.geometry.dispose(); } this.g.visible = false; this.tier = 0; this.stations = []; this.posts = []; this.suits = []; }
 
   // Put tier `tier` at `at` = { x, y, z } (y is the courtyard floor); base: 'rock' stands on the ground or sea, 'float' hangs in the air.
   build(tier, at, base = 'rock') {
@@ -183,7 +183,7 @@ export class Fortress {
       }
       const m = new THREE.Mesh(G, k === 'flag' ? this._flag() : this.mats[k]); m.name = 'fort_' + k; m.castShadow = k !== 'glow' && k !== 'fire' && k !== 'glass'; m.receiveShadow = k !== 'glow' && k !== 'fire'; m.frustumCulled = true; if (k === 'glass') m.renderOrder = 3; this.g.add(m);
     }
-    this.g.position.set(at.x, at.y, at.z); this.g.visible = true; this.spawn = { x: at.x, y: at.y + 0.2, z: at.z + H - 12, yaw: 0 };
+    this.app.physics?.put?.(this.solid); this.g.position.set(at.x, at.y, at.z); this.g.visible = true; this.spawn = { x: at.x, y: at.y + 0.2, z: at.z + H - 12, yaw: 0 };
   }
   // his colours on cloth: a field, a border, the ring and the blade
   _flag() {

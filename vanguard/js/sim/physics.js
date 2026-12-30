@@ -40,6 +40,7 @@ export class Physics {
     this.solids = solids; this.tiles = new Map(); const key = (x, z) => Math.floor(x / TILE) * 65536 + Math.floor(z / TILE);
     const tile = (x, z) => { const k = key(x, z); let t = this.tiles.get(k); if (!t) { const i = Math.floor(x / TILE), j = Math.floor(z / TILE); this.tiles.set(k, t = { i, j, x: (i + 0.5) * TILE, z: (j + 0.5) * TILE, boxes: [], on: false, reach: TILE * 0.7, land: null, own: [], uneven: uneven((i + 0.5) * TILE, (j + 0.5) * TILE, TILE / 2) }); } return t; };
     this._tile = tile; const put = q => { const x = (q.minX + q.maxX) / 2, z = (q.minZ + q.maxZ) / 2, t = tile(x, z); t.boxes.push(q); q.tile = t; t.reach = Math.max(t.reach, TILE * 0.35 + Math.hypot(q.maxX - q.minX, q.maxZ - q.minZ) / 2); };
+    /* something built later on: the same for its boxes */ this.put = L => { for (const q of L) { if (!q.tile) put(q); this.refresh(q); } };
     for (const b of solids.boxes) put(b); for (const p of solids.pads) if (!p.fn) put({ minX: p.x0, minY: -1, minZ: p.z0, maxX: p.x1, maxY: p.h, maxZ: p.z1, off: false }); this.live = new Set(); this.focus = [];
   }
 

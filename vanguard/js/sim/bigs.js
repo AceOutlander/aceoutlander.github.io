@@ -67,7 +67,7 @@ export class Bigs {
   // ---------------------------------------------------------------- the panel at the top
 
   _show() {
-    const h = this.app.powers.held?.kind === 'big' ? this.app.powers.held.c : null, p = this.app.player.pos, c = h || this.live.filter(q => q.panel && q.seenHero).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], v = (h && !h.blind && h.panel?.(h)) || this.app.silo?.panel() || this.app.stadium?.panel() || this.app.conductor?.panel() || (c && !c.blind && c.panel(c)) || this.app.family?.panel?.() || null; let b = this.bar;
+    const h = this.app.powers.held?.kind === 'big' ? this.app.powers.held.c : null, p = this.app.player.pos, c = h || this.live.filter(q => q.panel && q.seenHero).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], v = (h && !h.blind && h.panel?.(h)) || this.app.silo?.panel() || this.app.siege?.panel() || this.app.stadium?.panel() || this.app.conductor?.panel() || (c && !c.blind && c.panel(c)) || this.app.family?.panel?.() || null; let b = this.bar;
     if (!v) { b?.classList.remove('on'); return; } if (!b) { b = this.bar = Object.assign(document.createElement('div'), { className: 'hud-ask bar big' }); this.app.hud.root.append(b); }
     const key = v.title + '|' + v.text + '|' + Math.round(v.k * 100) + (v.hot ? '!' : ''); if (key !== this._key) { this._key = key; b.innerHTML = `<div class="q"><b>${v.title}</b>${v.text}</div><i${v.hot ? ' class="hot"' : ''}>${v.zone ? `<s style="left:${v.zone[0] * 100}%;width:${(v.zone[1] - v.zone[0]) * 100}%"></s>` : ''}<u style="${v.dot ? `margin-left:${cl(v.k) * 97}%;width:3%` : `width:${cl(v.k) * 100}%`}"></u></i>`; } b.classList.add('on');
   }

@@ -24,7 +24,7 @@ export const ROLES = [
   { id: 'pilot', name: 'Pilot', col: '#6fa8dc', does: k => `Flies you anywhere in the city, once every ${k > 0.8 ? 'minute' : 'two minutes'}`, spot: 'hangar' },
   { id: 'engineer', name: 'Engineer', col: '#ff9a4a', does: k => `Suit work costs ${Math.round(20 * k)} % less, the Fortress ${Math.round(10 * k)} % less, and your guard comes back ${Math.round(40 * k)} % faster`, spot: 'lab' },
   { id: 'medic', name: 'Medic', col: '#58c27a', does: k => `A team follows you and helps an injured person near you every ${Math.round(24 / k)} seconds`, spot: 'medbay' },
-  { id: 'security', name: 'Security', col: '#7f8a99', does: k => `Every criminal you hand over alive pays ${usd(700 * k)}`, spot: 'gate' },
+  { id: 'security', name: 'Security', col: '#7f8a99', does: k => `Every criminal you hand over alive pays ${usd(700 * k)}, and the Fortress is better defended`, spot: 'gate' },
   { id: 'housekeeper', name: 'Housekeeper', col: '#c9a45c', does: k => `A night at home rests you for ${Math.round(10 + 6 * k)} minutes instead of 10, and there is breakfast`, spot: 'arena' },
 ];
 export const role = id => ROLES.find(r => r.id === id);
