@@ -143,7 +143,7 @@ export class MachineFight {
   }
   // a foot comes down
   _stamp(f, k) {
-    const app = this.app, p = app.player, d = Math.hypot(p.pos.x - f.x, p.pos.z - f.z); app.particles.dustBurst(f.x, f.y + 0.4, f.z, 0, 0.8, 0, 2.4 * k); app.audio?.boom?.(f.x, f.y, f.z); app.cam.addShake(cl(0.9 * k - d / 120)); app.fx.ring(f.x, f.y + 0.3, f.z, 22 * k); app.props.blast(f.x, f.y, f.z, 7 * k, 1.1, {}); app.traffic.shock(f.x, f.y, f.z, 10 * k, 1);
+    const app = this.app, p = app.player, d = Math.hypot(p.pos.x - f.x, p.pos.z - f.z); app.particles.dustBurst(f.x, f.y + 0.4, f.z, 0, 0.8, 0, 2.4 * k); app.audio?.boom?.(f.x, f.y, f.z); app.cam.addShake(cl(0.9 * k - d / 120)); app.fx.ring(f.x, f.y + 0.3, f.z, 22 * k); app.props.blast(f.x, f.y, f.z, 7 * k, 1.1, {}); app.traffic.shock(f.x, f.y, f.z, 10 * k, 1, 'event');
     for (const ag of app.crowd.around(f.x, f.z, 6).slice()) { const x = ag.x - f.x, z = ag.z - f.z, l = Math.hypot(x, z) || 1; if (app.crowd.knock(ag, x / l * 9, 5, z / l * 9, { dead: l < 2.6, spin: 3 }) && l < 2.6) this.lost++; }
     if (d < 17 * k && p.pos.y - f.y < 7) { const l = d || 1; return this._blow((p.pos.x - f.x) / l, 0.5, (p.pos.z - f.z) / l, 44 * k, 0.7 * k, 16 * k, 'dive'); } return '';
   }

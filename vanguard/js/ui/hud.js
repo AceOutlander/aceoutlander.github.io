@@ -73,6 +73,7 @@ export class Hud {
   }
 
   toast(title, text, cls = '') {
+    { const k = title + '|' + text, n = performance.now(); if (this._lastToast === k && n - this._lastToastT < 5000) return; this._lastToast = k; this._lastToastT = n; }          /* the same line again straight away is shown once */
     const t = document.createElement('div');
     t.className = 'toast ' + cls;
     if (cls === 'radio') this.app.audio?.ui('radio');

@@ -71,13 +71,15 @@ export class Home {
   }
   dark(f, s = 750) { if (this.asleep) return; this.asleep = 1; this.veil.style.opacity = 1; setTimeout(() => { f(); setTimeout(() => { this.veil.style.opacity = 0; this.asleep = 0; }, s); }, 620); }
   rest(sure = false) {
-    const app = this.app, D = app.daytime; if (app.escalation.level > 0) { app.hud.toast('Home', 'Not while they are out there looking for you.'); return; }
+    /* Only soldiers or worse keep him awake. Police who cover for him, or who are merely looking, are gone by morning: no penalty. */
+    const app = this.app, D = app.daytime, E = app.escalation; if (E.level >= 3 && !E.cover) { const s = E.eta; app.hud.toast('Home', `${E.who}${E.why ? ': ' + E.why : ''}. No sleep until they stop. Clear in about ${s > 90 ? Math.round(s / 60) + ' minutes' : Math.max(5, Math.round(s / 5) * 5) + ' seconds'}${E.hidden ? ', sooner while you stay hidden here' : ''}.`); return; }
+    const cleared = !E.level ? '' : E.cover ? ' The police tidied up for you while you slept.' : ' By morning they had stopped looking for you.';
     const why = pressing(app); if (why && !sure) { app.saga.ask({ who: 'Home', text: `You could sleep. But ${why}.`, css: '#9bd2ff', t: 20, def: 0, a: [['Stay up', 'Go and deal with it'], ['Sleep anyway', 'Somebody else handles it. Nothing is held against you']], pick: i => { if (i === 1) this.rest(true); } }); return; }
-    this.dark(() => { hush(app); const L = [8.2, 12.5, 17.6, 19.5, 22.5], i = L.findIndex(h => h > D.hour + 1.5), n = i < 0 ? 0 : i; const hrs = ((L[n] - D.hour) % 24 + 24) % 24 || 24; for (const q of app.phone?.feed?.posts || []) if (Number.isFinite(q.t)) q.t -= hrs * 3600;          /* what was posted before he slept is hours old now */ if (i < 0) D.day++; D.set(L[n]); D.mode = 'cycle'; D.rush = 0; app.progress.save(); app.hud.toast('Home', `You sleep until ${PARTS[n]}. It is ${D.clock()}.`); });
+    this.dark(() => { hush(app); if (cleared) E.standDown(); const L = [8.2, 12.5, 17.6, 19.5, 22.5], i = L.findIndex(h => h > D.hour + 1.5), n = i < 0 ? 0 : i; const hrs = ((L[n] - D.hour) % 24 + 24) % 24 || 24; for (const q of app.phone?.feed?.posts || []) if (Number.isFinite(q.t)) q.t -= hrs * 3600;          /* what was posted before he slept is hours old now */ if (i < 0) D.day++; D.set(L[n]); D.mode = 'cycle'; D.rush = 0; app.progress.save(); app.hud.toast('Home', `You sleep until ${PARTS[n]}. It is ${D.clock()}.${cleared}`); });
   }
   // from the pause menu
   goto() {
-    const app = this.app, s = this.pos; if (app.powers.held || app.escalation.level > 0) { app.hud.toast('Home', app.powers.held ? 'Put down what you are holding first.' : 'You would lead them straight to your door.'); return; }
+    const app = this.app, s = this.pos; if (app.powers.held || app.escalation.level >= 3 && !app.escalation.cover) { app.hud.toast('Home', app.powers.held ? 'Put down what you are holding first.' : 'You would lead them straight to your door.'); return; }
     this.dark(() => { app.player.teleport(s.x, s.y + 0.02, s.z); app.player.mode = 'ground'; app.player.yaw = app.cam.yaw = s.yaw; app.cam.pitch = 0; }, 350);
   }
 

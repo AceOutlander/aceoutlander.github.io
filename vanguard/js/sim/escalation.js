@@ -50,16 +50,34 @@ export class Escalation {
       case EV.CRIME_STOPPED: add = ev.lethal ? 3 : 0; break;
       case EV.LEAK: add = ev.killed ? 8 : 2; break;
     }
-    if (ev.duel) add *= 0.25; if (add) { this.threat = Math.min(340, this.threat + add); this.quiet = 0; this.last = { x: ev.x, z: ev.z }; }
+    if (ev.duel) add *= 0.25; if (add) { this.threat = Math.min(340, this.threat + add); this.quiet = 0; this.last = { x: ev.pos?.x ?? ev.x, z: ev.pos?.z ?? ev.z }; if (add >= 3 || !this.why) this.why = (ev.why || String(ev.type).replace(/_/g, ' ')) + (ev.place ? ' on ' + ev.place : ''); }
+  }
+  // who is after him, in words
+  get who() { return this.cover ? 'Police are covering for you' : ['Nobody is', 'Police are looking for you', 'Police are searching for you', 'The army is searching for you', 'The army is hunting you', 'The air force is hunting you', 'Everything they have is hunting you'][this.level]; }
+  // out of sight: at home, or a long way from where it happened and from anybody they sent
+  get hidden() { const a = this.app, p = a.player.pos, h = a.home?.pos, L = this.last; if (h && Math.hypot(p.x - h.x, p.z - h.z) < 30 && Math.abs(p.y - h.y) < 12) return 'home'; if (L && Math.hypot(p.x - L.x, p.z - L.z) > 500 && !this.units.some(u => Math.hypot(u.ag.x - p.x, u.ag.z - p.z) < 150)) return 'far'; return ''; }
+  get rate() { return (this.level >= 3 ? 0.8 : 1.6) * (this.hidden ? 3.5 : 1); }
+  // seconds until nobody is looking any more, if nothing else happens
+  get eta() { if (!this.level) return 0; const wait = Math.max(0, (this.hidden ? 8 : 25) - this.quiet); return Math.ceil(wait + Math.max(0, this.threat - LEVELS[1] * 0.6) / this.rate); }
+  get falling() { return this.level > 0 && this.quiet > (this.hidden ? 8 : 25); }
+  // the small sign on the main screen: level, reason, and whether it is going down. It looks different when they are on his side
+  _sign() {
+    const el = this.el || (this.el = (() => { const d = document.createElement('div'); d.className = 'hud-wanted'; this.app.hud.root.append(d); return d; })());
+    const on = this.level > 0 && this.app.playing && !this.app.titleMode, key = on ? [this.level, this.cover, this.falling, this.hidden, Math.round(this.eta / 5), this.why].join('|') : ''; if (key === this._key) return; this._key = key; el.classList.toggle('on', on); if (!on) return;
+    el.classList.toggle('cover', this.cover); const eta = this.eta, t = eta > 90 ? 'about ' + Math.round(eta / 60) + ' min' : 'about ' + Math.max(5, Math.round(eta / 5) * 5) + ' s';
+    el.innerHTML = `<b>${this.cover ? 'COVERED' : 'WANTED'}<i>${'●'.repeat(this.level)}${'○'.repeat(Math.max(0, 6 - this.level))}</i></b><span>${this.who}${this.why ? ': ' + this.why : ''}.</span><em>${this.falling ? '▼ Clearing, ' + t + (this.hidden === 'home' ? ' (hidden at home)' : this.hidden ? ' (they have lost you)' : '') : this.cover ? 'They will tidy up and leave. Clear in ' + t : '■ Still looking. Stay out of sight: clear in ' + t}</em>`;
+  }
+  _unused() {
   }
 
   // everybody goes home
-  standDown() { this.threat = 0; this.level = 0; this.quiet = 99; this.cover = false; this.app.rep.heat = 0; this.app.crimes.extraArmed.length = 0; for (const u of this.units) if (u.mode !== 'leave' && u.ag.state === S.SCRIPT) { u.mode = 'leave'; u.ag.state = S.WALK; this.app.crowd._gait(u.ag); u.ag.despawnAt = this.app.time + 20; } }
+  standDown() { this.why = ''; this.threat = 0; this.level = 0; this.quiet = 99; this.cover = false; this.app.rep.heat = 0; this.app.crimes.extraArmed.length = 0; for (const u of this.units) if (u.mode !== 'leave' && u.ag.state === S.SCRIPT) { u.mode = 'leave'; u.ag.state = S.WALK; this.app.crowd._gait(u.ag); u.ag.despawnAt = this.app.time + 20; } }
 
   step(dt) {
     const app = this.app, rep = app.rep, crowd = app.crowd, P = app.people, rng = crowd.rng, hero = app.player, hp = hero.pos;
     this.quiet += dt;
-    if (this.quiet > 25) this.threat = Math.max(0, this.threat - dt * (this.level >= 3 ? 0.8 : 1.6));
+    if (this.quiet > (this.hidden ? 8 : 25)) this.threat = Math.max(0, this.threat - dt * this.rate);          /* out of sight at home, or far away: they lose him sooner */
+    if (!this.level && this.threat <= 0) this.why = ''; this._sign();
     // level from threat; the police will not move against a man the city adores
     let want = 0; for (let i = 1; i < LEVELS.length; i++) if (this.threat >= LEVELS[i]) want = i;
     if (rep.fear > 72 && rep.love < 35 && want < 2 && !(rep.streak > 1 && rep.calmT > 45)) { this.threat = Math.max(this.threat, LEVELS[2]); want = 2; }        // by now they open fire on sight

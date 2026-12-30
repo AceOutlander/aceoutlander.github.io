@@ -131,7 +131,7 @@ export class Railway {
     if (this.t > 220 && Math.hypot(p.x - this.X, p.z - this.end) > 180 || this.t > 500) { this.mode = 'none'; this.t = 60; for (const c of this.cars) c.rest = c.hit = false; }
   }
   _crash(c, g) {
-    const app = this.app; c.hit = true; this.landed++; app.particles.dustBurst(c.x, g + 0.5, c.z, 0, 1, 0, 3); app.particles.glassBurst(c.x, g + 2, c.z, 0, 0.6, 0, 2); app.audio?.crash?.(c.x, g + 1, c.z, 2); app.audio?.collapse && this.landed === 1 && app.audio.explosion?.(c.x, g + 1, c.z, 1.2); app.fx.ring(c.x, g + 0.3, c.z, 18); app.cam.addShake(cl(1.2 - Math.hypot(app.player.pos.x - c.x, app.player.pos.z - c.z) / 160)); app.traffic.shock(c.x, g, c.z, 14, 1.3); app.props.blast(c.x, g, c.z, 12, 1, {}); app.crowd.alarm(c.x, c.z, 90, 2);
+    const app = this.app; c.hit = true; this.landed++; app.particles.dustBurst(c.x, g + 0.5, c.z, 0, 1, 0, 3); app.particles.glassBurst(c.x, g + 2, c.z, 0, 0.6, 0, 2); app.audio?.crash?.(c.x, g + 1, c.z, 2); app.audio?.collapse && this.landed === 1 && app.audio.explosion?.(c.x, g + 1, c.z, 1.2); app.fx.ring(c.x, g + 0.3, c.z, 18); app.cam.addShake(cl(1.2 - Math.hypot(app.player.pos.x - c.x, app.player.pos.z - c.z) / 160)); app.traffic.shock(c.x, g, c.z, 14, 1.3, 'event'); app.props.blast(c.x, g, c.z, 12, 1, {}); app.crowd.alarm(c.x, c.z, 90, 2);
     for (const ag of app.crowd.around(c.x, c.z, 7).slice()) { const dx = ag.x - c.x, dz = ag.z - c.z, d = Math.hypot(dx, dz) || 1; if (app.crowd.knock(ag, dx / d * 8, 4, dz / d * 8, { dead: d < 5, spin: 3 }) && d < 5) this.dead++; }
   }
 }
