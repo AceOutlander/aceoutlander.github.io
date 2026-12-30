@@ -13,7 +13,7 @@ export class Guard {
     const app = this.app, p = app.player, R = app.rival, duel = !!R?.fighting;
     if (this.broken && (this.broken = Math.max(0, this.broken - dt)) === 0) this.power = Math.max(this.power, 40);          /* back up, good for one more */ this.drop = Math.max(0, this.drop - dt); this.jolt = Math.max(0, this.jolt - dt * 4.5);
     if (this.on && (input.pressed('punch') || input.pressed('grab'))) this.drop = 0.45;          /* a blow out of the block: the arms come down for it */
-    const want = input.down('block') || input.usingPad && duel && input.down('stare');
+    const want = input.down('block');
     const on = want && !this.drop && !this.broken && !app.powers.held && !p.slam && !app.phone?.isOpen && !app.saga?.scene && !(R?.on && R.outT > 0) && !(duel && ['haul', 'seize'].includes(R.state));
     if (on && !this.on) { this.t = 0; this.fresh = this.idle > REST; app.audio?.whoosh(p.pos.x, p.pos.y + 1.2, p.pos.z, 0.3); }
     this.on = on;

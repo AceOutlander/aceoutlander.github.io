@@ -110,7 +110,7 @@ export class Decor {
     const rows = S.slice(0, 60).map((q, i) => `<li class="${!h?.from && h && q.id === h.id ? 'on' : ''}">${q.name}</li>`).join('') + (h && !h.from ? '' : '');
     const cur = h ? `<b>${it.name}</b><span>${it.cols[h.c][0]}${it.wall ? ' · hangs on a wall' : ''}${h.from ? ' · moving' : ''}</span>` : `<b>Empty hands</b><span>Look at a piece to move it</span>`;
     this.el.innerHTML = `<h3>DECORATE · ${this.place?.label || ''}</h3><div class="cur">${cur}</div>
-      <p>${h ? `<k>${L.label('punch')}</k> place &nbsp; <k>Q</k><k>E</k>/<k>wheel</k> turn &nbsp; <k>C</k> colour<br><k>B</k> ${h.from ? 'into storage' : 'put back'} &nbsp; <k>Tab</k> next piece &nbsp; <k>Shift</k> no snapping` : `<k>${L.label('punch')}</k> pick up &nbsp; <k>C</k> colour &nbsp; <k>B</k> into storage<br><k>Tab</k> take from storage`}<br><k>Z</k> undo &nbsp; <k>F</k> finish</p>
+      <p>${h ? `<k>${L.label('punch')}</k> place &nbsp; <k>${L.label('stare')}</k><k>${L.label('grab')}</k>/<k>wheel</k> turn &nbsp; <k>${L.label('descend')}</k> colour<br><k>${L.label('block')}</k> ${h.from ? 'into storage' : 'put back'} &nbsp; <k>${L.label('scan')}</k> next piece &nbsp; <k>${L.label('boost')}</k> no snapping` : `<k>${L.label('punch')}</k> pick up &nbsp; <k>${L.label('descend')}</k> colour &nbsp; <k>${L.label('block')}</k> into storage<br><k>${L.label('scan')}</k> take from storage`}<br><k>Z</k> undo &nbsp; <k>${L.label('slam')}</k> finish</p>
       <h4>In storage (${S.length + (h && !h.from ? 1 : 0)}) · placed here (${n})</h4><ul>${h && !h.from ? `<li class="on">${it.name}</li>` : ''}${rows || (h && !h.from ? '' : '<li class="none">Nothing. Buy more in Calder on your phone.</li>')}</ul>`;
   }
 }

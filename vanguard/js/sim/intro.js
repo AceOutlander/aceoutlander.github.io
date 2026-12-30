@@ -15,7 +15,7 @@ export class Intro {
 
   _say(extra = '') {
     const L = a => `<kbd>${this.app.input.label(a)}</kbd>`, i = this.i;
-    const text = [`Press ${L('ascend')} to leave the ground.`, `Look where you want to go, ${this.app.input.usingPad ? 'push ' + L('move') + ' forward and hold' : 'hold <kbd>W</kbd> and'} ${L('boost')} to boost. Fly to the copper marker. ${L('descend')} takes you down.`,
+    const text = [`Press ${L('ascend')} to leave the ground.`, `Look where you want to go, ${this.app.input.usingPad ? 'push ' + L('move') + ' forward and hold' : 'hold ' + L('fwd') + ' and'} ${L('boost')} to boost. Fly to the copper marker. ${L('descend')} takes you down.`,
       `Someone is being held up at the red marker. Land by the gunman. A tap on ${L('punch')} knocks him out, ${L('arrest')} arrests him, ${L('stare')} scares him. Holding ${L('punch')} back first kills.`, `Everyone had a phone out. Press ${L('phone')} to read what the city makes of it.`][i];
     this.el.innerHTML = `<small>${i + 1} of ${STEPS.length} · ${STEPS[i]}</small>${text}${extra}`; this.el.classList.add('on'); this._label = this.app.input.usingPad;
   }

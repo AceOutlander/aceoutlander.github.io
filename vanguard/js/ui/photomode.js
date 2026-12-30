@@ -14,7 +14,7 @@ export class PhotoMode {
   constructor(app) {
     this.app = app; this.on = false; this.pos = V(); this.dir = V(); this.right = V(); this.up = V(); this.foc = V(); this.q = new THREE.Quaternion(); this.look = this.fr = this.lens = this.pose = 0; this.count = 0; this.last = null; this.dry = params.nolock;
     const r = this.root = document.createElement('div'); r.id = 'photo'; r.innerHTML = '<canvas></canvas><div class="fr"></div><div class="fl"></div><div class="pn"></div><div class="dn"></div>'; document.body.appendChild(r); this.cv = r.children[0]; this.frEl = r.children[1]; this.flash = r.children[2]; this.panel = r.children[3]; this.done = r.children[4];
-    addEventListener('keydown', e => { if (!this.on || e.repeat) return; if (e.code === 'KeyG' || e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.close(); } else if (e.code === 'KeyH') { this.bare = !this.bare; this._paint(); } }, true);
+    addEventListener('keydown', e => { if (!this.on || e.repeat) return; if (this.app.input.km.get(e.code)?.includes('photo') || e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.close(); } else if (e.code === 'KeyH') { this.bare = !this.bare; this._paint(); } }, true);
     addEventListener('wheel', e => { if (this.on) { this.fovT = Math.max(9, Math.min(100, this.fovT * (1 + Math.sign(e.deltaY) * 0.07))); this._moved(); } }, { passive: true });
   }
   open() {
@@ -28,8 +28,8 @@ export class PhotoMode {
   _moved() { this.still = 0; this.n = 0; this.cv.style.opacity = 0; }
   _pose() { const p = POSES[this.pose]; this.app.hero.posing = p[1] ? { clip: p[1], prone: !!p[2] } : null; this._moved(); this.settle = 0.6; }
   _paint() {
-    const L = a => `<kbd>${a}</kbd>`, pad = this.app.input.usingPad, row = (k, t, v) => `<div>${L(k)}<span>${t}</span><b>${v}</b></div>`;
-    this.panel.innerHTML = `<h3>Photo</h3>${row(pad ? '▶' : 1, 'Look', LOOKS[this.look][0])}${row(pad ? '◀' : 2, 'Frame', FRAMES[this.fr])}${row(pad ? 'R3' : 3, 'Pose', POSES[this.pose][0])}${row(pad ? 'Y' : 4, 'Lens blur', LENS[this.lens][0])}<p>${pad ? 'A / B up and down · D-pad zoom · LB RB tilt · RT faster<br>X take the picture · Start leave' : 'WASD Space C move · Shift faster · Wheel zoom · Q E tilt<br>H hide this · Left click takes it · G leave'}</p>`;
+    const L = a => `<kbd>${a}</kbd>`, K = a => this.app.input.label(a), pad = this.app.input.usingPad, row = (k, t, v) => `<div>${L(k)}<span>${t}</span><b>${v}</b></div>`;
+    this.panel.innerHTML = `<h3>Photo</h3>${row(pad ? '▶' : 1, 'Look', LOOKS[this.look][0])}${row(pad ? '◀' : 2, 'Frame', FRAMES[this.fr])}${row(pad ? 'R3' : 3, 'Pose', POSES[this.pose][0])}${row(pad ? 'Y' : 4, 'Lens blur', LENS[this.lens][0])}<p>${pad ? 'A / B up and down · D-pad zoom · LB RB tilt · RT faster<br>X take the picture · Start leave' : `${K('move')} ${K('ascend')} ${K('descend')} move · ${K('boost')} faster · Wheel zoom · ${K('stare')} ${K('grab')} tilt<br>H hide this · ${K('punch')} takes it · ${K('photo')} leave`}</p>`;
     this.panel.style.display = this.bare ? 'none' : ''; const f = LOOKS[this.look][1]; this.cv.style.filter = f; this.app.gfx.renderer.domElement.style.filter = f === 'none' ? '' : f; this._guides();
   }
   _crop(W, H) { const a = [0, 2.39, 1, 0.8, 16 / 9][this.fr] || W / H, w = Math.min(W, H * a), h = Math.min(H, W / a); return [(W - w) / 2, (H - h) / 2, w, h]; }
@@ -38,7 +38,7 @@ export class PhotoMode {
   frame(dt) {
     if (!this.on) return; const app = this.app, I = app.input, cam = app.gfx.camera; if (!this.busy) {
       const m = I.move, lx = I.look.x, ly = I.look.y, z = this.fov / 62; if (lx || ly) { this.yaw -= lx * z; this.pitch = Math.max(-1.55, Math.min(1.55, this.pitch - ly * z)); this._moved(); }
-      const up = (I.down('ascend') ? 1 : 0) - (I.down('descend') ? 1 : 0), tilt = (I.down('stare') ? 1 : 0) - ((I.usingPad ? I.down('slam') : I.down('grab')) ? 1 : 0), zp = I.usingPad ? (I.down('down') ? 1 : 0) - (I.down('up') ? 1 : 0) : 0, v = (I.down('boost') ? 26 : 5) * dt;
+      const up = (I.down('ascend') ? 1 : 0) - (I.down('descend') ? 1 : 0), tilt = ((I.usingPad ? I.down('block') : I.down('stare')) ? 1 : 0) - ((I.usingPad ? I.down('slam') : I.down('grab')) ? 1 : 0), zp = I.usingPad ? (I.down('down') ? 1 : 0) - (I.down('up') ? 1 : 0) : 0, v = (I.down('boost') ? 26 : 5) * dt;
       if (tilt) { this.roll += tilt * dt * 0.6; this._moved(); } if (zp) { this.fovT = Math.max(9, Math.min(100, this.fovT * (1 + zp * dt))); this._moved(); } if (Math.abs(this.fovT - this.fov) > 0.02) { this.fov += (this.fovT - this.fov) * Math.min(1, dt * 10); this._moved(); }
       if (m.x || m.y || up) { const cp = Math.cos(this.pitch); const dx = -Math.sin(this.yaw) * cp, dy = Math.sin(this.pitch), dz = -Math.cos(this.yaw) * cp; this._go((dx * m.y + Math.cos(this.yaw) * m.x) * v, (dy * m.y + up) * v, (dz * m.y - Math.sin(this.yaw) * m.x) * v); this._moved(); }
       const next = (k, list) => { this[k] = (this[k] + 1) % list.length; app.audio.ui('tap'); this._paint(); };

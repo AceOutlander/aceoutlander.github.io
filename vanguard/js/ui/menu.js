@@ -1,15 +1,11 @@
 // Title screen, pause menu, settings and the controls list. Works with mouse, keyboard and gamepad.
 import { PRESETS, VERSION, params } from '../core/config.js';
 import { settings, saveSettings } from '../core/settings.js';
+import { GROUPS, NAME, PAD_NAME, keysOf, padOf, bind, bindPad, reset, users, padUsers, clashes, refuse, codeName, changed } from '../core/keys.js';
 import { POWERS } from '../sim/progress.js';
 import { perkOf } from '../sim/perks.js';
 import { MANUAL } from '../sim/slots.js';
 
-const CONTROLS = [
-  ['Move', 'move'], ['Look', 'look'], ['Take off / up', 'ascend'], ['Down / land', 'descend'], ['Boost / super speed', 'boost'], ['Punch', 'punch'], ['Block (hold; X works too)', 'block'],
-  ['Heat vision', 'heat'], ['Stare (eyes glow)', 'stare'], ['Grab / put down', 'grab'], ['Throw (while holding)', 'punch'], ['Landing in the air: tap = soft, hold = shockwave', 'slam'], ['Arrest', 'arrest'],
-  ['Speak', 'speak'], ['Phone', 'phone'], ['Map', 'map'], ['Skip to later in the day', 'later'], ['Rain on / off', 'weather'], ['Mute the phone', 'mute'], ['Helmet on / off', 'helmet'], ['Photo mode', 'photo'], ['Pause', 'pause'],
-];
 
 const perkHtml = (k, n) => { const d = perkOf(k, n); return d ? `<span class="m-perks">${d.up.map(u => `<em><b>${u[0]}</b> ${u[1]}</em>`).join('')}<em class="bad"><b>${d.down[0]}</b> ${d.down[1]}</em><em class="see">${d.see}</em></span>` : ''; };
 const upHtml = (app, btn) => { const P = app.perks, k = app.wardrobe.want, c = P.price(k), m = app.phone.os.s.money; return btn('upsuit', c ? `Upgrade ${app.wardrobe.list[k].label}<i class="m-badge">$${c.toLocaleString('en-US')}</i>` : `${app.wardrobe.list[k].label} is fully upgraded`, c ? `Level ${P.level(k)} of 3. Both strengths a third better. ${m >= c ? 'You have' : 'Not enough: you have'} $${Math.floor(m).toLocaleString('en-US')}` : 'Level 3 of 3'); };
@@ -24,6 +20,11 @@ export class Menu {
   constructor(app, root) {
     this.app = app; this.root = root; this.screen = null; this.focus = 0; this._padPrev = {}; this._repeat = 0;
     this.apply(); const ui = () => document.documentElement.style.setProperty('--ui', Math.max(1, Math.min(2, innerHeight / 1080)).toFixed(3)); ui(); addEventListener('resize', ui);
+    // while it waits for a new key, that key belongs to nobody else
+    const eat = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+    addEventListener('keydown', e => { if (!this.hear || this.screen !== 'controls') return; eat(e); if (!e.repeat) this._heard(e.code); }, true);
+    addEventListener('mousedown', e => { if (!this.hear || this.screen !== 'controls') return; eat(e); if (!e.button) this.muteClick = performance.now(); this._heard('Mouse' + e.button); }, true);
+    for (const n of ['click', 'contextmenu', 'auxclick', 'mouseup']) addEventListener(n, e => { if (this.muteClick && performance.now() - this.muteClick < 600) { eat(e); if (n === 'click') this.muteClick = 0; } }, true);
     addEventListener('keydown', e => {
       if (this.screen === 'photo') return;
       if (e.code === 'Escape') { e.preventDefault(); if (SUB.includes(this.screen)) this.back(); else if (this.screen === 'pause') this.resume(); else if (!this.screen) this.pause(); return; }
@@ -101,15 +102,14 @@ export class Menu {
         ${toggle('dynRes', 'Dynamic resolution')}
         ${slider('master', 'Master volume', 0, 1, 0.05)}${slider('sfx', 'Effects', 0, 1, 0.05)}${slider('ambience', 'Ambience', 0, 1, 0.05)}${slider('music', 'Music', 0, 1, 0.05)}
         ${slider('sensitivity', 'Look sensitivity', 0.3, 2.5, 0.05)}${toggle('invertY', 'Invert vertical look')}${toggle('hints', 'Control hints')}
-        <div class="m-list">${btn('back', 'Back')}</div></div>`;
+        <div class="m-list">${btn('controls', 'Keys and buttons', 'Change what every key does')}${btn('back', 'Back')}</div></div>`;
     } else if (name === 'controls') {
-      const kb = app.input.usingPad; app.input.usingPad = false; const k = CONTROLS.map(c => app.input.label(c[1])); app.input.usingPad = true; const g = CONTROLS.map(c => app.input.label(c[1])); app.input.usingPad = kb;
-      R.innerHTML = `<div class="m-panel wide"><h2>Controls</h2><table class="m-ctl"><tr><th></th><th>Keyboard and mouse</th><th>Gamepad</th></tr>
-        ${CONTROLS.map((c, i) => `<tr><td>${c[0]}</td><td>${k[i]}</td><td>${g[i]}</td></tr>`).join('')}</table><div class="m-list">${btn('back', 'Back')}</div></div>`;
+      R.innerHTML = '<div class="m-panel wide m-keys"></div>'; this.hear = this.ask = null; this.saidNo = ''; this.slotI = this.slotI || 0; this._keys();
     }
     R.onclick = e => {
       const t = e.target.closest('button'); if (!t) return;
-      if (t.dataset.act) this.act(t.dataset.act);
+      if (t.dataset.bind) { const [a, i] = t.dataset.bind.split(':'); this._listen(a, +i); }
+      else if (t.dataset.act) this.act(t.dataset.act);
       else if (t.dataset.toggle) this.set(t.dataset.toggle, !settings[t.dataset.toggle]);
       else if (t.dataset.quality) this.quality(t.dataset.quality);
       else if (t.dataset.hour) this.hours(t.dataset.hour);
@@ -122,14 +122,31 @@ export class Menu {
     void pad;
   }
 
+  // ---------------------------------------------------------------- keys and buttons
+  _keys() {
+    const box = this.root.querySelector('.m-keys'); if (!box) return; const y = box.scrollTop, bad = clashes(), H = this.hear, btn = (id, l, s = '') => `<button class="m-btn" data-act="${id}">${l}${s ? `<small>${s}</small>` : ''}</button>`, both = c => c !== null && c !== undefined && c !== '' && bad.some(b => b[2] === c);
+    const cell = (a, i) => { const c = i === 2 ? padOf(a) : keysOf(a)[i] || '', on = H && H.a === a && H.i === i, t = on ? (i === 2 ? 'Press a button…' : 'Press a key…') : i === 2 ? (c === null ? '' : PAD_NAME[c]) : codeName(c); return `<td><button class="m-key${on ? ' hear' : ''}${both(c) ? ' clash' : ''}${t ? '' : ' none'}" data-bind="${a}:${i}">${esc(t) || '–'}</button></td>`; }, list = L => L.map(a => `<b>${NAME[a]}</b>`).join(' and ');
+    const q = this.ask, top = q ? `<div class="m-ask"><p><b>${esc(q.name)}</b> is already used for ${list(q.who)}. Use it for <b>${NAME[q.a]}</b>?</p><div class="m-bar">${btn('kswap', 'Swap the two')}${btn('kboth', 'Use it for both')}${btn('kno', 'Leave it as it was')}</div></div>` : H ? `<p class="m-note m-hot">New ${H.i === 2 ? 'button' : 'key'} for <b>${NAME[H.a]}</b>. Esc: leave it as it is. Delete: take it away.</p>` : this.saidNo ? `<p class="m-note m-hot">${esc(this.saidNo)}</p>` : bad.length ? `<p class="m-note m-hot">${bad.map(b => `<b>${esc(b[0])}</b> does two things: ${list(b[1])}.`).join('<br>')}</p>` : '<p class="m-note">Choose a key to change it. Esc always pauses the game. Moving and looking with a gamepad stay on the sticks.</p>';
+    box.innerHTML = `<h2>Keys and buttons</h2>${top}<table class="m-ctl"><tr><th></th><th>Key</th><th>Second key</th><th>Gamepad</th></tr>${GROUPS.map(g => `<tr><th colspan="4">${g[0]}</th></tr>` + g[1].map(([a, n]) => `<tr class="m-focus" data-key="bind" data-a="${a}"><td>${n}</td>${cell(a, 0)}${cell(a, 1)}${cell(a, 2)}</tr>`).join('')).join('')}</table><div class="m-list">${changed() ? btn('kreset', 'Back to the standard keys', 'Everything on this page') : ''}${btn('back', 'Back')}</div>`; box.scrollTop = y; if (q) this.focus = 0; this.paint();
+  }
+  _listen(a, i) { this.ask = null; this.saidNo = ''; this.hear = { a, i }; this.slotI = i; const L = this.items(), n = L.findIndex(e => e.dataset.a === a); if (n >= 0) this.focus = n; this.app.audio.ui('tap'); this._pads = null; this._keys(); }
+  _heard(code) {
+    const H = this.hear; if (!H) return; const pad = typeof code === 'number'; if (code === 'Escape') { this.hear = null; this._keys(); return; } if (code === 'Delete') { this.hear = null; H.i === 2 ? bindPad(H.a, null) : bind(H.a, H.i, null); this._bound(); return; } if (!pad && H.i === 2) return; if (pad && H.i !== 2) return;
+    const no = pad ? (code === 9 ? 'Start always pauses the game.' : code > 15 ? 'That button belongs to the gamepad itself.' : '') : refuse(code); if (no) { this.hear = null; this.saidNo = no; this._keys(); return; } const who = (pad ? padUsers(code) : users(code)).filter(a => a !== H.a); this.hear = null; if (who.length) { this.ask = { ...H, code, who, name: pad ? PAD_NAME[code] : codeName(code), pad }; this._row = this.focus; this._keys(); this.root.querySelector('.m-keys').scrollTop = 0; return; } pad ? bindPad(H.a, code) : bind(H.a, H.i, code); this._bound();
+  }
+  _bound() { this.app.input.rebind(); this.app.hud._hintKey = null; this.app.audio.ui('notify'); this._keys(); }
+  _answer(how) {
+    const q = this.ask; if (!q) return; this.ask = null; const old = q.pad ? padOf(q.a) : keysOf(q.a)[q.i] || null; if (how === 'swap') for (const a of q.who) { if (q.pad) bindPad(a, old); else bind(a, keysOf(a).indexOf(q.code), old); } if (how !== 'no') q.pad ? bindPad(q.a, q.code) : bind(q.a, q.i, q.code); this.focus = this._row || 0; this._bound();
+  }
+
   items() { return [...this.root.querySelectorAll('.m-btn, .m-focus')]; }
-  paint() { this.items().forEach((el, i) => el.classList.toggle('focus', i === this.focus)); }
-  move(d, cols = 0) { const n = this.items().length; if (!n) return; if (cols && this.screen === 'saves') { const L = this.items(), a = L[this.focus].getBoundingClientRect(); let b = null, bd = 1e9; L.forEach((el, i) => { const r = el.getBoundingClientRect(), dy = (r.top - a.top) * d; if (dy > 20) { const q = dy + Math.abs(r.left - a.left) * 0.6; if (q < bd) { bd = q; b = i; } } }); if (b !== null) { this.focus = b; this.paint(); L[b].scrollIntoView({ block: 'nearest' }); this.app.audio.ui('tap'); return; } if (d > 0) return; d = -this.focus; } this.focus = (this.focus + d + n) % n; this.paint(); this.app.audio.ui('tap'); }
-  activate() { const el = this.items()[this.focus]; if (!el) return; if (el.classList.contains('m-btn')) this.act(el.dataset.act); else { const k = el.dataset.key; if (typeof settings[k] === 'boolean') this.set(k, !settings[k]); } }
+  paint() { this.items().forEach((el, i) => { el.classList.toggle('focus', i === this.focus); if (el.dataset.a) el.querySelectorAll('.m-key').forEach((b, n) => b.classList.toggle('at', i === this.focus && n === (this.slotI || 0))); if (i === this.focus && this.screen === 'controls' && this.byKey) el.scrollIntoView({ block: 'nearest' }); }); }
+  move(d, cols = 0) { const n = this.items().length; if (!n) return; if (cols && this.screen === 'saves') { const L = this.items(), a = L[this.focus].getBoundingClientRect(); let b = null, bd = 1e9; L.forEach((el, i) => { const r = el.getBoundingClientRect(), dy = (r.top - a.top) * d; if (dy > 20) { const q = dy + Math.abs(r.left - a.left) * 0.6; if (q < bd) { bd = q; b = i; } } }); if (b !== null) { this.focus = b; this.paint(); L[b].scrollIntoView({ block: 'nearest' }); this.app.audio.ui('tap'); return; } if (d > 0) return; d = -this.focus; } this.focus = (this.focus + d + n) % n; this.byKey = true; this.paint(); this.byKey = false; this.app.audio.ui('tap'); }
+  activate() { const el = this.items()[this.focus]; if (!el) return; if (el.dataset.a) { this._listen(el.dataset.a, this.slotI || 0); return; } if (el.classList.contains('m-btn')) this.act(el.dataset.act); else { const k = el.dataset.key; if (typeof settings[k] === 'boolean') this.set(k, !settings[k]); } }
   adjust(d) {
     if (this.screen === 'saves') { this.move(d); return; }
     const el = this.items()[this.focus]; if (!el || !el.dataset.key) return;
-    const k = el.dataset.key;
+    const k = el.dataset.key; if (k === 'bind') { this.slotI = Math.max(0, Math.min(2, (this.slotI || 0) + d)); this.paint(); this.app.audio.ui('tap'); return; }
     if (k === 'quality') { const keys = Object.keys(PRESETS), i = keys.indexOf(this.app.gfx.presetName); const n = keys[i + d]; if (n) this.quality(n); return; }
     if (k === 'weather') { const keys = Object.keys(SKIES), n = keys[keys.indexOf(settings.weather) + d]; if (n) this.skies(n); return; }
     if (k === 'notify') { const keys = ['all', 'important', 'muted'], n = keys[keys.indexOf(settings.phoneNotify || 'important') + d]; if (n) this.app.phone?.setNotify(n, true); return; }
@@ -164,7 +181,8 @@ export class Menu {
     if (id === 'upsuit') { const i = this.focus; if (this.app.perks.buy(this.app.wardrobe.want)) this.app.audio?.ui?.('notify'); else this.app.audio?.ui?.('tap'); this.show('suits'); this.focus = i; this.paint(); return; }
     if (id === 'suits' || id === 'training' || id === 'record') { this.show(id); return; }
     if (id === 'saves') { this.show('saves'); return; }
-    if (id === 'none') return;
+    if (id === 'none') return; if (id === 'kswap' || id === 'kboth' || id === 'kno') { this._answer(id.slice(1)); return; }
+    if (id === 'kreset') { if (this._sure('kreset', 'Back to the standard keys?', 'What you have changed here is gone. Press again.')) { reset(); this._bound(); } return; }
     if (id.startsWith('slot:')) { this.slot = id.slice(5); this.show('slot'); return; }
     if (id.startsWith('saveto:')) { this._slots(S => S.save(id.slice(7)), 'Saving…', 'Saved.'); return; }
     if (id === 'sover') { if (this._sure('sover', 'Overwrite it?', 'The old save will be gone. Press again.')) this._slots(S => S.save(this.slot), 'Saving…', 'Saved.'); return; }
@@ -203,6 +221,7 @@ export class Menu {
   update(dt) {
     const gp = (navigator.getGamepads?.() || []).find(g => g && g.connected); if (!gp) return;
     const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), was = this._padPrev, hit = i => { const p = b(i), r = p && !was[i]; was[i] = p; return r; };
+    if (this.hear) { const now = gp.buttons.map(q => q.pressed || q.value > 0.5), P = this._pads; this._pads = now; if (P) { const i = now.findIndex((v, n) => v && !P[n]); if (i >= 0) { if (this.hear.i === 2) this._heard(i); else if (i === 1) this._heard('Escape'); } } for (let i = 0; i < 16; i++) was[i] = b(i); return; }
     if (this.screen === 'photo') { if (hit(9)) this.app.photo.close(); return; }
     if (hit(9)) { if (!this.screen) this.pause(); else if (this.screen === 'pause') this.resume(); return; }
     if (!this.screen) { was[0] = b(0); was[1] = b(1); return; }

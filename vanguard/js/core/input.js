@@ -1,21 +1,11 @@
 // Input: keyboard + mouse and gamepad, mapped to the same set of actions.
 // Axes are read every step; buttons have `down` (held), `pressed` (went down this step) and `released`.
 import { params } from './config.js';
+import { maps, label } from './keys.js';
 
-const KEYMAP = {
-  KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  // Fly down is never Ctrl: with W held that is the browser's own "close tab".
-  Space: 'ascend', KeyC: 'descend', ShiftLeft: 'boost', ShiftRight: 'boost',
-  KeyE: 'grab', KeyF: 'slam', KeyQ: 'stare', KeyR: 'arrest', KeyV: 'speak', KeyB: 'block', KeyX: 'block',
-  KeyP: 'phone', KeyM: 'map', KeyG: 'photo', KeyT: 'later', KeyY: 'weather', KeyN: 'mute', KeyH: 'helmet', Escape: 'pause', Tab: 'scan',
-  Digit1: 'opt1', Digit2: 'opt2', Digit3: 'opt3', Digit4: 'opt4', Enter: 'confirm', Backspace: 'cancel',
-};
+// Which key does what lives in keys.js: he can change every one of them in the settings.
 const BUTTONS = ['ascend', 'descend', 'boost', 'punch', 'heat', 'grab', 'slam', 'stare', 'arrest', 'speak', 'block', 'phone', 'map', 'later', 'weather', 'mute', 'helmet', 'photo', 'pause', 'scan',
   'opt1', 'opt2', 'opt3', 'opt4', 'confirm', 'cancel', 'up', 'down', 'leftTap', 'rightTap'];
-// standard gamepad layout
-const PADMAP = { 0: 'ascend', 1: 'descend', 2: 'punch', 3: 'grab', 4: 'stare', 5: 'slam', 6: 'heat', 7: 'boost', 8: 'map', 9: 'pause', 10: 'boost', 11: 'arrest',
-  12: 'phone', 13: 'scan', 14: 'leftTap', 15: 'rightTap' };
-
 export class Input {
   constructor(canvas) {
     this.canvas = canvas;
@@ -37,19 +27,22 @@ export class Input {
     this.phoneMode = false;                   // the phone is out: the mouse moves his thumb, not the camera
     this.ptr = { dx: 0, dy: 0, wheel: 0, down: false, back: false, stick: 0 };
     this.wantsLock = !params.nolock;
-    this._bind();
+    this.rebind(); this._bind();
   }
+
+  // read the key table again, after he has changed something
+  rebind() { const m = maps(); this.km = m.key; this.pm = m.pad; this.keys?.clear(); this.mouseButtons?.clear(); }
 
   _bind() {
     this.taps = new Set(); this.clicks = new Set();          // pressed since the last frame, even if already let go again
     // A habit from other games: Ctrl held while moving. The browser closes the tab on Ctrl+W and a page cannot stop
     // that, but it can make the browser ask first. Only while Ctrl is down, so a normal reload or close is not nagged.
     let ctrl = false;
-    addEventListener('keydown', e => { ctrl = e.ctrlKey; if (e.ctrlKey && KEYMAP[e.code] && this.enabled) e.preventDefault(); }, true);
+    addEventListener('keydown', e => { ctrl = e.ctrlKey; if (e.ctrlKey && this.km.has(e.code) && this.enabled) e.preventDefault(); }, true);
     addEventListener('keyup', e => { ctrl = e.ctrlKey; }, true);
     addEventListener('beforeunload', e => { if (ctrl) { ctrl = false; e.preventDefault(); e.returnValue = ''; } });
     addEventListener('keydown', e => {
-      if (KEYMAP[e.code]) { this.keys.add(e.code); if (!e.repeat) this.taps.add(e.code); this.usingPad = false; if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); }
+      if (this.km.has(e.code)) { this.keys.add(e.code); if (!e.repeat) this.taps.add(e.code); this.usingPad = false; if (/^(Tab|Space|Arrow|Page|Home|End|Quote|Slash|Backspace)/.test(e.code) && this.enabled || e.code === 'Tab') e.preventDefault(); }
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('blur', () => { this.keys.clear(); this.mouseButtons.clear(); });
@@ -80,15 +73,12 @@ export class Input {
     for (const b of BUTTONS) s[b] = false;
     let mx = 0, my = 0, lx = 0, ly = 0;
     if (this.enabled) {
+      const go = a => { if (a === 'fwd') my += 1; else if (a === 'back') my -= 1; else if (a === 'left') mx -= 1; else if (a === 'right') mx += 1; else s[a] = true; };
       for (const code of this.taps.size ? new Set([...this.keys, ...this.taps]) : this.keys) {
-        const a = KEYMAP[code];
-        if (a === 'fwd') my += 1; else if (a === 'back') my -= 1; else if (a === 'left') mx -= 1; else if (a === 'right') mx += 1;
-        else if (a) s[a] = true;
+        for (const a of this.km.get(code) || []) go(a);
       }
       const mb = b => this.mouseButtons.has(b) || this.clicks.has(b);
-      if (mb(0)) s.punch = true;
-      if (mb(2)) s.heat = true;
-      if (mb(1)) s.stare = true;
+      for (let b = 0; b < 3; b++) if (mb(b)) for (const a of this.km.get('Mouse' + b) || []) go(a);
       lx += this.lookDX * 0.0022 * this.sensitivity;
       ly += this.lookDY * 0.0022 * this.sensitivity * (this.invertY ? -1 : 1);
     }
@@ -122,7 +112,7 @@ export class Input {
         ly += ry * Math.abs(ry) * 0.04 * this.sensitivity * (this.invertY ? -1 : 1);
       }
       p.buttons.forEach((b, i) => {
-        if (b.pressed || b.value > 0.4) { any = true; const a = PADMAP[i]; if (a && this.enabled && !(this.phoneMode && a !== 'phone' && a !== 'pause' && a !== 'map')) s[a] = true; if (i === 12 && this.enabled) s.up = true; }
+        if (b.pressed || b.value > 0.4) { any = true; for (const a of this.pm.get(i) || []) if (this.enabled && !(this.phoneMode && a !== 'phone' && a !== 'pause' && a !== 'map')) { if (a === 'fwd') my += 1; else if (a === 'back') my -= 1; else if (a === 'left') mx -= 1; else if (a === 'right') mx += 1; else s[a] = true; } }
       });
       if (any) this.usingPad = true;
       this.pad = p;
@@ -153,10 +143,6 @@ export class Input {
 
   // Name of the control for an action, for on-screen hints.
   label(a) {
-    const kb = { move: 'WASD', look: 'Mouse', ascend: 'Space', descend: 'C', boost: 'Shift', punch: 'Left click', heat: 'Right click', grab: 'E', slam: 'F',
-      stare: 'Q', arrest: 'R', speak: 'V', block: 'B', phone: 'P', map: 'M', pause: 'Esc', scan: 'Tab', wheel: 'Wheel', later: 'T', weather: 'Y', photo: 'G', opt1: '1', opt2: '2', opt3: '3' };
-    const pad = { move: 'L stick', look: 'R stick', ascend: 'A', descend: 'B', boost: 'RT', punch: 'X', heat: 'LT', grab: 'Y', slam: 'RB',
-      stare: 'LB', arrest: 'R3', speak: 'L3', block: 'LB', phone: 'D-pad up', map: 'Back', pause: 'Start', scan: 'D-pad down', later: 'Settings', weather: 'Settings', photo: 'Pause menu', leftTap: 'D-pad left', rightTap: 'D-pad right' };
-    return (this.usingPad ? pad : kb)[a] || a;
+    return label(a, this.usingPad);
   }
 }
