@@ -33,7 +33,7 @@ export class Family {
 
   // ---------------------------------------------------------------- who is on what
   get hero() { return this.app.bigs.hero; }
-  get calm() { const a = this.app; return this.force || (this.hero && !a.conductor?.busy && !a.debug?.noCrime && !a.rival?.active && !a.saga?.op && a.escalation.level <= 2 && !a.airliners.ev?.blown && !a.bigs.busy); }
+  get calm() { const a = this.app; return this.force || (this.hero && !a.conductor?.busy && !a.debug?.noCrime && !(a.rival?.active && !a.rival._ally?.()) && !a.saga?.op && a.escalation.level <= 2 && !a.airliners.ev?.blown && !a.bigs.busy); }
   get raid() { return this.fronts.find(f => f.raid) || null; }
   // the city leaves him alone while he is in the middle of it
   get busy() { return !!(this.jobs?.live && this.jobs.live.c.seenHero || this.meet && this._near(this.meet, 200) || this.raid || this.flight || (this.tail && this.tail.close) || this.ear > 0.5); }

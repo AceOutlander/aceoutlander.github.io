@@ -28,7 +28,7 @@ export class Conductor {
   // ---------------------------------------------------------------- when
   get busy() { return !!(this.fight || this.con || this.end); }
   get over() { return !!this.s.ending; }
-  get calm() { const a = this.app, F = a.family; return !!F && F.calm && !F.busy && !this.busy && !a.bigs.live.length && !a.rival?.on && !a.powers.held && !a.saga?.panel && !a.saga?.scene && !a.penthouse?.inside?.(a.player.pos.x, a.player.pos.y + 0.6, a.player.pos.z) && (a.appearances?.state || 'none') === 'none'; }
+  get calm() { const a = this.app, F = a.family; return !!F && F.calm && !F.busy && !this.busy && !a.bigs.live.length && !(a.rival?.on && !a.rival._ally?.()) /* Halcyon at his side as a friend is no reason to wait */ && !a.powers.held && !a.saga?.panel && !a.saga?.scene && !a.penthouse?.inside?.(a.player.pos.x, a.player.pos.y + 0.6, a.player.pos.z) && (a.appearances?.state || 'none') === 'none'; }
   // the Donna gives her name away: straight to the telephone
   named() { const s = this.s; if (s.named) return; s.named = 1; if (s.i < 3) { s.i = 3; s.t = 20; } }
   wake() { this.s.t += 30; }
@@ -87,7 +87,7 @@ export class Conductor {
   _train() { return this._fight('train', new TrainFight(this), 'clean'); } _tower() { return this._fight('tower', new TowerFight(this)); } _machine() { return this._fight('machine', new MachineFight(this)); }
   _fight(key, F) { this.key = key; this.fight = F; if (!F.start()) { this.fight = null; return false; } this.screen(key, 1e9); this.theme.set(2); this._enter(o => F.spot(o), 'halo'); if (key === 'machine') this.head('rise'); POSTS[key]?.forEach((t, i) => this.later(12 + i * 14, () => { const f = this.app.phone?.feed; f?.post({ author: f._witness(), text: t, tone: 'call', cat: 'family', weight: 3 }); })); if (key !== 'machine') this.later(9, () => this.ally()); return 'wait'; }
   // Halcyon, if they are not enemies
-  ally() { const app = this.app, V0 = app.rival, s = app.saga?.s; if (!this.fight || this.withHim || !V0 || V0.active || app.rep.love < 40 || app.rep.fear > 40 || s?.warned > 1 || s?.outcome === 'finished' || s?.back > 0) return; this.withHim = true; V0.visit('follow'); this.later(5, () => { if (this.withHim) V0.speak?.(pick(SAY.halcyon)); }); }
+  ally() { const app = this.app, V0 = app.rival, s = app.saga?.s; if (!this.fight || this.withHim || !V0) return; if (V0._ally?.()) { this.withHim = true; return; } if (V0.active || app.rep.love < 40 || app.rep.fear > 40 || s?.warned > 1 || s?.outcome === 'finished' || s?.back > 0) return; this.withHim = true; V0.visit('follow'); this.later(5, () => { if (this.withHim) V0.speak?.(pick(SAY.halcyon)); }); }
   ended(won, how, at = null) {
     const F = this.fight, key = this.key, app = this.app; if (!F) return; F.end(); this.fight = null; this.s.out[key] = how; this.leaveStage(); this.theme.set(key === 'machine' ? 1 : 0); this.screenT = 12; if (this.withHim) { this.withHim = false; app.rival.followT = 6; }
     if (key === 'machine') { this.wreck = F; app.progress?.gain(600); if (F.lost) app.rep.nudge(-Math.min(6, F.lost * 0.4), 0, `${F.lost} people hurt by her machine`); this.end = { t: 0, x: at.x, z: at.z, st: 'walk' }; return; }
