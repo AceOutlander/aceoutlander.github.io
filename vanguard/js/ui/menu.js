@@ -5,6 +5,7 @@ import { GROUPS, NAME, PAD_NAME, keysOf, padOf, bind, bindPad, reset, users, pad
 import { trainHtml, detail, tabOf, FIRST } from './skilltree.js';
 import { STEPS } from '../sim/training.js';
 import { gearHtml } from './gearpage.js';
+import { trailsHtml, TRAILS } from '../sim/trails.js';
 import { perkOf } from '../sim/perks.js';
 import { MANUAL } from '../sim/slots.js';
 
@@ -14,7 +15,7 @@ const upHtml = (app, btn) => { const P = app.perks, k = app.wardrobe.want, c = P
 const SKIES = { changes: 'Changes', clear: 'Clear', rain: 'Rain' };
 const HOURS = { cycle: ['Changes', 'cycle'], day: ['Day', 12.5], sunset: ['Sunset', 17.6], dusk: ['Dusk', 19.4], night: ['Night', 22.5] };
 
-const SUB = ['settings', 'controls', 'suits', 'training', 'gear', 'record', 'saves', 'slot'];
+const SUB = ['settings', 'controls', 'suits', 'training', 'gear', 'record', 'saves', 'slot', 'trails'];
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const slotName = s => s.kind === 'auto' ? esc(s.why || 'Autosave') : 'Slot ' + s.id.slice(1);
 const TIERS_NAME = app => { const f = app.fort; return f ? `Tier ${f.s.tier} of 6` : ''; };
@@ -84,7 +85,9 @@ export class Menu {
       R.innerHTML = `<div class="m-panel wide m-one"><h2>${slotName(s)}</h2>${s.shot ? `<img src="${s.shot}" alt="">` : ''}<p><b>${esc(s.place)}</b> Day ${s.day}, ${esc(s.clock)}</p><p>${S.line(s)}</p><p class="m-note">Saved ${S.when(s)}${own && s.why ? ' · ' + esc(s.why) : ''}</p>
         <div class="m-list">${btn('sload', 'Load', 'What you have now is kept as an autosave first')}${own && !app.titleMode ? btn('sover', 'Overwrite', 'Put the present moment in its place') : ''}${btn('sfile', 'Save to a file', 'To keep it, or to play it in another browser')}${btn('sdel', 'Delete')}${btn('back', 'Back')}</div><p class="m-note" id="m-snote"></p></div>`;
     } else if (name === 'suits') {
-      const W = app.wardrobe; R.innerHTML = `<div class="m-title m-side"><h2>Suits</h2><div class="m-list">${W.names().map(k => btn('wear:' + k, W.list[k].label + (W.want === k ? '<i class="m-badge">worn</i>' : ''), W.list[k].description + (app.perks.level(k) ? ` · level ${app.perks.level(k)}` : '') + perkHtml(k, app.perks.level(k)))).join('')}${upHtml(app, btn)}${btn('back', 'Back')}</div></div>`; this._cam = null; this.focus = W.names().indexOf(W.want);
+      const W = app.wardrobe; R.innerHTML = `<div class="m-title m-side"><h2>Suits</h2><div class="m-list">${W.names().map(k => btn('wear:' + k, W.list[k].label + (W.want === k ? '<i class="m-badge">worn</i>' : ''), W.list[k].description + (app.perks.level(k) ? ` · level ${app.perks.level(k)}` : '') + perkHtml(k, app.perks.level(k)))).join('')}${upHtml(app, btn)}${btn('trails', 'Flight trails', app.trails.worn === 'none' ? 'Light behind his boots when he flies fast' : TRAILS[app.trails.worn].label + ' is worn')}${btn('back', 'Back')}</div></div>`; this._cam = null; this.focus = W.names().indexOf(W.want);
+    } else if (name === 'trails') {
+      R.innerHTML = trailsHtml(app, btn);
     } else if (name === 'training') {
       this.sk = this.sk || 'speed'; (this.skWas = this.skWas || {})[tabOf(this.sk)] = this.sk; R.innerHTML = trainHtml(app, this.sk, btn); const L = this.items(), i = L.findIndex(e => e.dataset.sk === this.sk); if (i >= 0) this.focus = i;
     } else if (name === 'gear') {
@@ -196,6 +199,8 @@ export class Menu {
     if (id.startsWith('train:')) { const i = this.focus, ok = this.app.progress.buy(id.slice(6)); if (ok) this.app.audio.ui('notify'); this.show('training'); this.focus = i; this.paint(); return; }
     if (id === 'upsuit') { const i = this.focus; if (this.app.perks.buy(this.app.wardrobe.want)) this.app.audio?.ui?.('notify'); else this.app.audio?.ui?.('tap'); this.show('suits'); this.focus = i; this.paint(); return; }
     if (/^(gear|gbuy):/.test(id)) { const [w, k] = id.split(':'), y = this.root.querySelector('.m-det')?.scrollTop || 0; if (w === 'gbuy') { if (this.app.gear.buy(k)) this.app.audio.ui('notify'); } else this.gk = k; this.show('gear'); const i = this.items().findIndex(e => e.dataset.act === id); if (i >= 0) this.focus = i; const d = this.root.querySelector('.m-det'); if (d && w === 'gbuy') d.scrollTop = y; this.paint(); return; }
+    if (id.startsWith('trail:')) { const i = this.focus; this.app.audio?.ui?.(this.app.trails.pick(id.slice(6)) ? 'notify' : 'tap'); this.show('trails'); this.focus = i; this.paint(); return; }
+    if (id === 'trails') { this.show(id); return; }
     if (id === 'suits' || id === 'training' || id === 'gear' || id === 'record') { this.show(id); return; }
     if (id === 'saves') { this.show('saves'); return; }
     if (id === 'none') return; if (id === 'kswap' || id === 'kboth' || id === 'kno') { this._answer(id.slice(1)); return; }
@@ -224,7 +229,7 @@ export class Menu {
   // run something on the saves, then show the list again with what came of it
   async _slots(f, doing, done, leave = false) { if (this._busy) return; this._busy = true; const n = this.root.querySelector('#m-snote'); if (n) n.textContent = doing; let e; try { e = await f(this.app.slots); } catch (x) { console.error(x); e = 'That did not work.'; } this._busy = false; if (leave && !e) return; this.note = e || done; this.screen = 'saves'; this.show('saves'); }
   // out of a page: to the menu it was opened from, or straight back into the game (a page opened at home)
-  back() { if (this.screen === 'slot') { this.show('saves'); return; } if (this._back) this.show(this._back); else this.resume(); }
+  back() { if (this.screen === 'slot') { this.show('saves'); return; } if (this.screen === 'trails') { this.show('suits'); return; } if (this._back) this.show(this._back); else this.resume(); }
   // a page opened from inside the game
   page(name) { const app = this.app; app.paused = true; app.input.enabled = false; document.exitPointerLock?.(); this.screen = null; this.show(name); }
   // the wardrobe looks at him from the front, wherever there is room
