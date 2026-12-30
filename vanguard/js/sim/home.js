@@ -56,7 +56,7 @@ export class Home {
   }
 
   // ---------------------------------------------------------------- what he can do there
-  hint() { if (this.app.decor?.on) return []; const q = this.app.stores?.hint(); if (q) return q; const f = this.app.fort?.hint(); if (f) return f; const h = this.near && !this.asleep ? [['grab', this.near.id === 'screen' ? 'Next story' : USE[this.near.id]]] : null; return this.atHome ? [...(h || []), ['slam', 'Decorate']] : h; }
+  hint() { if (this.app.decor?.on) return []; const q = this.app.stores?.hint() || this.app.stadium?.hint(); if (q) return q; const f = this.app.fort?.hint(); if (f) return f; const h = this.near && !this.asleep ? [['grab', this.near.id === 'screen' ? 'Next story' : USE[this.near.id]]] : null; return this.atHome ? [...(h || []), ['slam', 'Decorate']] : h; }
   step(dt, input) {
     const app = this.app, p = app.player.pos, P = this.pent; this.t += dt; if (!this.loading && this.t > 3) { this.loading = true; this.load().catch(e => console.warn('suit stands', e)); }
     if (!this.told && this.t > 75 && app.escalation.level === 0 && !app.params?.nolock) { this.told = true; app.hud.toast('Home', `Your penthouse is on the roof near ${this.street()}. It is marked on the map.`); }

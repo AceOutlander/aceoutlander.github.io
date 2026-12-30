@@ -8,7 +8,7 @@ import { salute, cuffed, EXTRA_ROWS } from './poses.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   Fn, attribute, textureLoad, texture, ivec2, int, float, vec2, vec3, cross, dot, mix, normalize, select, sin, cos, step, fract,
-  positionPrevious, normalWorld, normalLocal, uv, screenCoordinate, normalMap, uniform, length, smoothstep, positionGeometry,
+  positionPrevious, normalWorld, normalLocal, uv, screenCoordinate, normalMap, uniform, length, smoothstep, positionGeometry, floor, abs, max, uniformArray,
 } from 'three/tsl';
 
 const FPS = 30;
@@ -25,6 +25,7 @@ export class People {
   constructor(env, max = 400) {
     this.env = env;
     this.max = max;
+    this.kits = uniformArray(Array.from({ length: 13 }, () => new THREE.Vector3(0.5, 0.5, 0.5)), 'vec3');          // shirts: 1 to 4 a team's strip, 5 to 12 a supporter's
     this.chars = [];              // { id, sex, skel (0 male, 1 female), tags, height, layer, lods: [mesh x3] }
     this.byId = {};
     this.clips = [{}, {}];        // per skeleton: name -> { row, frames, dur, loop, speed, travel }
@@ -200,6 +201,9 @@ export class People {
     return this;
   }
 
+  // the same people from another table of places (the stands of the stadium)
+  materialFor(table) { const m = this.material, t = this.tex; this.tex = table; this._material(); const r = this.material; this.material = m; this.tex = t; return r; }
+
   _material() {
     const people = this.tex, bones = this.boneTex, binds = this.bindTex;
     const pid = attribute('pid', 'float');
@@ -244,8 +248,10 @@ export class People {
     const layer = P(1).w.toVarying('vLayer'), fade = P(4).x.toVarying('vFade');
     const li = int(layer.add(0.5));
     const col = texture(this.colorTex, uv()).depth(li);
-    mat.colorNode = col.rgb;
-    const ind = P(4).w.toVarying('vIndoor'); mat.aoNode = float(1).sub(ind.mul(0.84)); mat.emissiveNode = col.rgb.mul(vec3(1, 0.9, 0.76)).mul(mix(0.3, 0.72, normalWorld.y.mul(0.5).add(0.5))).mul(ind);
+    /* 0 to 1: how far indoors. From 2 on: a shirt of that number (this.kits), a team's strip if the shirt is one of the first four */ const kv = P(4).w.toVarying('vKit'), kit = floor(kv.add(0.01)).sub(1).max(0), ind = kv.mul(step(kv, 1.5)), rp = positionGeometry, kr = this.kits.element(int(kit)), full = step(0.5, kit).mul(step(kit, 4.5)), on = step(0.5, kit), shade = dot(col.rgb, vec3(0.3, 0.6, 0.1)).mul(1.5).add(0.5).clamp(0.4, 1.25), ax = abs(rp.x);
+    const shirt = step(0.98, rp.y).mul(step(rp.y, 1.49)).mul(step(ax, 0.46)), short = step(0.56, rp.y).mul(step(rp.y, 0.98)).mul(step(ax, 0.3)).mul(full), sock = step(0.09, rp.y).mul(step(rp.y, 0.5)).mul(full);
+    const lookC = mix(mix(col.rgb, kr.rgb.mul(shade), shirt.mul(on)), mix(vec3(0.62), kr.rgb.mul(0.8), sock).mul(shade), max(short, sock).mul(on)); mat.colorNode = lookC;
+    mat.aoNode = float(1).sub(ind.mul(0.84)); mat.emissiveNode = lookC.mul(vec3(1, 0.9, 0.76)).mul(mix(0.3, 0.72, normalWorld.y.mul(0.5).add(0.5))).mul(ind);
     const ign = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189));
     mat.opacityNode = col.a.mul(step(ign, fade));
     mat.alphaTest = 0.5;

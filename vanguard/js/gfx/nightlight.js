@@ -6,7 +6,9 @@ import { uniform, vec2, vec3, vec4, float, positionWorld, normalWorld, textureLo
 
 const N = 768, SPAN = 384, MAX = 700;               // texels, metres across, lights painted
 const map = new THREE.RenderTarget(N, N, { type: THREE.HalfFloatType, depthBuffer: false }); map.texture.minFilter = map.texture.magFilter = THREE.NearestFilter; map.texture.generateMipmaps = false;
-const U = { org: uniform(new THREE.Vector2()), k: uniform(0), base: uniform(0) };
+const U = { org: uniform(new THREE.Vector2()), k: uniform(0), base: uniform(0), bowl: uniform(new THREE.Vector4(1e6, 0, 1, 1)), flood: uniform(0) };
+// the floodlights of the stadium: everything inside its ring, up to the roof, is lit from above
+export const setFlood = (x, z, a, b, k) => { U.bowl.value.set(x, z, a, b); U.flood.value = k * 7; };
 
 export class StreetLight extends THREE.Light { constructor() { super(0xffffff, 1); this.isStreetLight = true; this.type = 'StreetLight'; } }
 class StreetLightNode extends THREE.AnalyticLightNode {
@@ -19,6 +21,8 @@ class StreetLightNode extends THREE.AnalyticLightNode {
     const e = positionWorld.xz.sub(U.org).div(SPAN).sub(0.5).abs(), edge = smoothstep(0.5, 0.44, max(e.x, e.y)), h = positionWorld.y.sub(U.base), rise = smoothstep(8.5, 3.5, h).mul(step(-3, h));
     const face = saturate(n.y).mul(0.85).add(saturate(float(1).sub(n.y.abs())).mul(saturate(dot(n.xz, dir).mul(0.6).add(0.42)))).add(0.06);
     builder.context.irradiance.addAssign(col.mul(face).mul(rise).mul(edge).mul(U.k));
+    const q = positionWorld.xz.sub(U.bowl.xy).div(U.bowl.zw), q2 = q.mul(q), ring = smoothstep(0.96, 0.86, dot(q2, q2)), under = smoothstep(33, 30, positionWorld.y), up = saturate(n.y).mul(0.72).mul(smoothstep(27, 25.5, positionWorld.y)).add(saturate(dot(n.xz, q).mul(-0.5)).mul(0.5)).add(0.26);
+    builder.context.irradiance.addAssign(vec3(1, 0.975, 0.93).mul(ring.mul(under).mul(up).mul(U.flood)));
   }
 }
 StreetLight.registerNode?.(StreetLightNode);

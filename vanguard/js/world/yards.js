@@ -6,7 +6,7 @@ import { untile, untileNormal } from '../gfx/textures.js';
 import { CURB_H } from './ground.js';
 import { lifted } from './kit.js';
 
-export const YARD = { garden: 0, asphalt: 1, concrete: 2, plaza: 3, cobbles: 4, gravel: 5, parking: 6, pitch: 7, path: 8, apron: 9 };
+export const YARD = { garden: 0, asphalt: 1, concrete: 2, plaza: 3, cobbles: 4, gravel: 5, parking: 6, pitch: 7, path: 8, apron: 9, turf: 10 };
 
 export function yardMesher() {
   const g = { pos: [], uv: [], yk: [], idx: [] };
@@ -34,7 +34,7 @@ export function yardMaterial(env) {
   // car parks: double rows of bays along x with a drive between
   const py = fract(q.y.div(16.5)).mul(16.5), inRow = step(py, 10.4), bay = line(fract(q.x.div(2.6)).sub(0.5).mul(2.6), 0.05).mul(inRow).mul(step(1, e)), spine = line(py.sub(5.2), 0.05).mul(step(1, e)), park = mix(tar, vec3(0.62, 0.61, 0.58), max(bay, spine).mul(smoothstep(0.2, 0.6, n3.g.add(0.25))).mul(0.85));
   const path = conc0.mul(1.25).mul(mix(0.8, 1.1, n1.g)).mul(float(1).sub(slab(1.8, 0.02).mul(0.45)));
-  const col = worn.mul(is(0)).add(tar.mul(oil.oneMinus()).mul(is(1))).add(conc.mul(is(2).add(is(9)))).add(plz.mul(is(3))).add(cob.mul(is(4))).add(grav.mul(is(5))).add(park.mul(oil.oneMinus()).mul(is(6))).add(pitchC.mul(is(7))).add(path.mul(is(8)));
+  const col = worn.mul(is(0)).add(tar.mul(oil.oneMinus()).mul(is(1))).add(conc.mul(is(2).add(is(9)))).add(plz.mul(is(3))).add(cob.mul(is(4))).add(grav.mul(is(5))).add(park.mul(oil.oneMinus()).mul(is(6))).add(pitchC.mul(is(7))).add(pitch.mul(is(10))).add(path.mul(is(8)));
   const green = is(0).add(is(7)), m = new THREE.MeshStandardNodeMaterial(); m.colorNode = vec4(col, 1); m.positionNode = lifted();
   m.roughnessNode = mix(mix(float(0.93), float(0.72), is(3).add(is(4)).min(1)), float(0.95), green); m.metalnessNode = float(0);
   const gn = untileNormal(grass.n, wp.mul(0.16), noise), k0 = green.mul(0.9); m.normalNode = transformNormalToView(vec3(gn.x.mul(k0), 1, gn.y.mul(k0).negate()).normalize());

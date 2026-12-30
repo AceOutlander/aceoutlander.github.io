@@ -52,12 +52,13 @@ export class Powers {
       const car = app.traffic.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t, this._ray3 || (this._ray3 = {})); if (car) t = this._ray3.t;
       { const g = app.shops.crossing(o.x, o.y, o.z, o.x + aim.x * t, o.y + aim.y * t, o.z + aim.z * t); if (g) { this._paneT = (this._paneT || 0) + dt; if (this._paneT > 0.12) { this._paneT = 0; app.shops.breakPane(g.u, g.k, aim.x * 6, 0, aim.z * 6, 'hero'); } } }
       const prop = app.props.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t, this._ray4 || (this._ray4 = {})); if (prop) t = this._ray4.t;
-      const rv = app.rival?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (rv) t = rv; const cd = app.conductor?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (cd) t = cd;
+      const rv = app.rival?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (rv) t = rv; const cd = app.conductor?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (cd) t = cd; const gm = app.stadium?.foe?.ray(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (gm) t = gm;
       this.hit.set(o.x + aim.x * t, o.y + aim.y * t, o.z + aim.z * t);
       const h = this.hit;
       this._acc += dt;
       if (h.distanceToSquared(this.burnAt) > 1.2) { this.burnAt.copy(h); this.burnT = 0; } else this.burnT += hot;
-      if (cd) app.conductor.burned(hot, h);
+      if (gm) app.stadium.foe.burned(hot, h);
+      else if (cd) app.conductor.burned(hot, h);
       else if (rv) app.rival.burned(hot, h);
       else if (prop) {
         app.props.heat(prop, h.x, h.y, h.z, hot, aim);
@@ -226,7 +227,7 @@ export class Powers {
       const path = [s.prev]; if (s.t0 < 0.06 && s.t > 0.06) path.push(sh.clone().addScaledVector(s.dir, 0.72)); path.push(at); if (!s.rec.path.length) s.rec.path.push(s.prev); s.rec.path.push(...path.slice(1));
       const hit = this._touch(path, sh); if (hit) { s.done = true; s.rec.hit = hit; s.rec.what = hit.kind || 'civilian'; this._land(hit, s); }
       else if (app.rival?.on && !s.rv) { s.rv = true; const o = app.player.pos; if (app.rival.punched(o.x, o.y + 1.25, o.z, s.dir.x, s.dir.y, s.dir.z)) { s.done = true; s.rec.what = 'Halcyon'; } }
-      if (!s.done && !s.cd) { const o = app.player.pos; s.cd = true; if (app.conductor?.punched(o.x, o.y + 1.25, o.z, s.dir.x, s.dir.y, s.dir.z)) { s.done = true; s.rec.what = 'machine'; } }
+      if (!s.done && !s.cd) { const o = app.player.pos; s.cd = true; if (app.stadium?.foe?.punched(o.x, o.y + 1.25, o.z) || app.conductor?.punched(o.x, o.y + 1.25, o.z, s.dir.x, s.dir.y, s.dir.z)) { s.done = true; s.rec.what = 'machine'; } }
       if (!s.done && !s.objects && s.t > 0.07) { s.objects = true; const what = this._objects(s); if (what) { s.done = true; s.rec.what = what; } }
     }
     s.prev = at;
@@ -415,7 +416,7 @@ export class Powers {
         if (crowd.knock(ag, dx / d * (6 + 22 * k), 5 + 10 * k, dz / d * (6 + 22 * k), { dead, spin: 5 })) { const k = ag.kind || 'civilian', g = by[k] || (by[k] = [0, 0]); if (dead) { killed++; g[0]++; } else { hurt++; g[1]++; } }
       } else crowd.stagger(ag, x, z);
     }
-    app.fx.ring(x, y, z, R * 1.15); app.rival?.shocked(x, y, z, R); app.conductor?.shocked(x, y, z, R);
+    app.fx.ring(x, y, z, R * 1.15); app.rival?.shocked(x, y, z, R); app.conductor?.shocked(x, y, z, R); app.stadium?.foe?.shocked(x, y, z, R);
     app.debris.blast?.(x, y, z, R, 9 * power);
     app.traffic.shock(x, y, z, R, power); app.props.blast(x, y, z, R, power * 0.8, { by: 'hero' });
     if (hurt || killed) { app.hits.swing({ kind: 'landing', what: `${hurt} knocked over${killed ? ', ' + killed + ' killed' : ''}` }); for (const k in by) app.rep.report({ type: EV.CIVILIAN_HURT, x, y, z, killed: by[k][0], hurt: by[k][1], method: 'shockwave', target: k, cause: app.rep.cause(x, y, z) }); }

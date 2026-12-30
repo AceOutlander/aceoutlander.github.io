@@ -9,6 +9,7 @@ import { buildBridge } from './bridge.js';
 import { buildAirport } from './airport.js';
 import { dressBuildings } from './dress.js';
 import { buildLandmarks } from './landmarks.js';
+import { Bowl, PITCH } from './bowl.js';
 import { OUT, BRIDGE, DISTRICTS } from './city.js';
 import { North } from './northside.js';
 import { buildMall } from './mall.js';
@@ -43,9 +44,10 @@ export class Outland {
 
   build(scene) {
     const { app, rng, add } = this, { city, env, land, buildings } = app, mat = this.mat = kitMaterial(env), yards = yardMesher();
-    for (const y of city.yards) for (const [x0, z0, x1, z1] of clearOf(y)) yards.quad(y.kind, x0, z0, x1, z1, 0.15 + 0.03 + y.lift);
+    const bowl = city.spots.find(s => s.kind === 'stadium'), hole = (q, y) => { if (!bowl || y.kind !== 'plaza' || !(q[0] < bowl.x && q[2] > bowl.x && q[1] < bowl.z && q[3] > bowl.z)) return [q]; const X = bowl.w * 0.4, Z = bowl.d * 0.4; return [[q[0], q[1], q[2], bowl.z - Z], [q[0], bowl.z + Z, q[2], q[3]], [q[0], bowl.z - Z, bowl.x - X, bowl.z + Z], [bowl.x + X, bowl.z - Z, q[2], bowl.z + Z]]; };
+    for (const y of city.yards) for (const [x0, z0, x1, z1] of clearOf(y).flatMap(q => hole(q, y))) yards.quad(y.kind, x0, z0, x1, z1, 0.15 + 0.03 + y.lift);
     this._hills(city, land, buildings, rng);
-    this.places = buildLandmarks(city, rng, scene, mat); if (this.places.pitch) yards.quad('pitch', ...this.places.pitch, 0.22);
+    this.places = buildLandmarks(city, rng, scene, mat); if (this.places.bowl) { const s = this.places.bowl; this.bowl = app.bowl = new Bowl(app, s, scene, mat); yards.quad('turf', s.x - PITCH.x - 2, s.z - PITCH.z - 1.5, s.x + PITCH.x + 2, s.z + PITCH.z + 1.5, 0.25); }
     buildHouses(city, rng, mat, scene, yards, add);
     this.north.build(scene, mat, env, land, add, yards); dressBuildings(city, rng, scene, mat, this.places.solids);
     this.mall = buildMall(app, scene, mat, add, (...a) => this.north.box(...a), yards); if (this.mall) for (const [x, , z] of this.mall.lamps) this.north.glow.push([x, z, 15, 7, 6, 4.4]);
@@ -126,7 +128,7 @@ export class Outland {
   }
 
   addSolids(solids) {
-    const put = (l, type) => { for (const s of l) solids.add(...s, { type }); }; put(this.places.solids, 'place'); put(this.airport.solids, 'place'); put(this.bridge.solids, 'bridge');
+    const put = (l, type) => { for (const s of l) solids.add(...s, { type }); }; put(this.places.solids, 'place'); this.bowl?.addSolids(solids); put(this.airport.solids, 'place'); put(this.bridge.solids, 'bridge');
     for (const h of this.app.city.houses) if (h.gbox) { const [x, z, w, d] = h.gbox; solids.add(x - w / 2, 0, z - d / 2, x + w / 2, 2.9, z + d / 2, { type: 'place' }); }
     this.north.addSolids(solids); this.park.addSolids(solids); const base = solids.terrain, strips = this.strips; solids.terrain = (x, z) => { let y = base(x, z); if (y > -0.5) for (const s of strips) { const h = s.at(x, z); if (h !== null && h > y) y = h; } return y; };
   }

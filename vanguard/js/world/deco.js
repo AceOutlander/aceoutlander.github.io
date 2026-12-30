@@ -109,7 +109,7 @@ export function decoBlock(sim, app, b, rng) {
   }
   // ---- an open square: a fountain or a sculpture, turn and turn about ----
   for (const yd of b.yards || []) {
-    if (yd.kind !== 'plaza' || rng() >= M.art) continue; const spots = app.city.spots || [];
+    if (yd.kind !== 'plaza' || rng() >= M.art || b.kind === 'stadium') continue; const spots = app.city.spots || [];
     for (let t = 0; t < 10; t++) {
       const x = t ? yd.x0 + (0.15 + rng() * 0.7) * (yd.x1 - yd.x0) : (yd.x0 + yd.x1) / 2, z = t ? yd.z0 + (0.15 + rng() * 0.7) * (yd.z1 - yd.z0) : (yd.z0 + yd.z1) / 2, y = S.groundAt(x, z);
       if (x < b.x0 + SIDEWALK + 4 || x > b.x1 - SIDEWALK - 4 || z < b.z0 + SIDEWALK + 4 || z > b.z1 - SIDEWALK - 4 || spots.some(q => Math.hypot(q.x - x, q.z - z) < 16) || !empty(x, z, 4) || !offDoors(x, z, 4.5)) continue;
