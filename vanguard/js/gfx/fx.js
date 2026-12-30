@@ -11,7 +11,7 @@ export class Fx {
     this.env = env; const cold = !!o.cold, OUT = cold ? vec3(0.05, 0.3, 1.0) : vec3(1.0, 0.13, 0.02), CORE = cold ? vec3(0.55, 0.85, 1.0) : vec3(1.0, 0.72, 0.42);
     const scene = env.gfx.scene;
     // ---- heat vision: one ribbon per eye, always turned to the camera ----
-    this.beams = [];
+    this.beams = []; this.wide = uniform(1);
     const g = new THREE.BufferGeometry();
     // x: 0 at the eye, 1 at the hit; y: -1..1 across the beam
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]), 3));
@@ -24,7 +24,7 @@ export class Fx {
       const dir = normalize(end.sub(start));
       const perp = normalize(cross(dir, normalize(cameraPosition.sub(p))));
       // wider with distance from the camera so a far beam stays a line, not a broken thread
-      const width = float(0.085).add(length(cameraPosition.sub(p)).mul(0.0016));
+      const width = float(0.085).add(length(cameraPosition.sub(p)).mul(0.0016)).mul(mix(float(1).min(this.wide), this.wide, t.mul(6).min(1)));
       mat.positionNode = p.add(perp.mul(side).mul(width));
       const s = abs(side);
       const core = smoothstep(0.26, 0.0, s);

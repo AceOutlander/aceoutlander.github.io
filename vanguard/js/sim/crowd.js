@@ -195,7 +195,7 @@ export class Crowd {
     else if (H.tree) { sev *= 0.5; soft = 'tree'; }
     else if (app.traffic.reach(H.x ?? x, (H.y ?? y) - 0.2, H.z ?? z, 1.5)) { sev *= 0.6; soft = 'car'; }
     else for (const p of app.props.near(H.x ?? x, H.z ?? z, 3.2, this._pn || (this._pn = []))) if (p.sp && p.sp.tree && (H.y ?? y) > p.y + 1.5) { sev *= 0.5; soft = 'tree'; break; }
-    const out = sev >= 17 ? 'dead' : sev >= 9 ? 'bad' : 'light'; ag.landed = { out, sev, soft, air: H.air || 0, peak: H.peak || 0, dv: H.dv || 0, h: H.h || 0 };
+    if (fl.mild) sev = Math.min(sev, 16);          /* thrown up by somebody who does not kill */ const out = sev >= 17 ? 'dead' : sev >= 9 ? 'bad' : 'light'; ag.landed = { out, sev, soft, air: H.air || 0, peak: H.peak || 0, dv: H.dv || 0, h: H.h || 0 };
     app.audio?.punch(x, y, z, Math.min(1.2, 0.35 + sev / 20)); if (!sea) app.particles.dustBurst(x, Math.max(gy, y - 0.6) + 0.05, z, 0, 1, 0, 0.2 + Math.min(0.5, sev / 40), [0.55, 0.53, 0.5], 5);
     if (out === 'dead') { ag.dead = true; app.particles.blood(x, y, z); }
     else { ag.lie = sea ? 1e9 : out === 'bad' ? 9 + this.rng() * 6 : (fl.lie || 1.2 + this.rng() * 1.4); ag.bad = out === 'bad'; ag.afloat = sea; }

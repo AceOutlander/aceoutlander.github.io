@@ -37,8 +37,8 @@ export class Powers {
     const wantHeat = input.down('heat') && !app.guard.on, wantStare = input.down('stare') && !wantHeat && !app.guard.on;
     const on = wantHeat || wantStare;
     this.glow += ((on ? 1 : 0) - this.glow) * (1 - Math.exp(-dt * (on ? 9 : 5)));
-    this.heatT = wantHeat ? this.heatT + dt : 0;
-    const firing = this.firing = wantHeat && this.heatT > 0.3;
+    if (!wantHeat && this.heatT > 0.3) app.skills.released(this.heatT); this.heatT = wantHeat ? this.heatT + dt : 0;
+    const firing = this.firing = wantHeat && this.heatT > (app.skills.has('heat', 4) ? 0.02 : 0.3);
     app.hero.eyes(this.eyeL, this.eyeR);
     this.eyeMid.copy(this.eyeL).add(this.eyeR).multiplyScalar(0.5);
     const o = this.eyeMid;
@@ -55,7 +55,7 @@ export class Powers {
       const rv = app.rival?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (rv) t = rv; const cd = app.conductor?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (cd) t = cd; const gm = app.stadium?.foe?.ray(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (gm) t = gm; const sg = app.siege?.on ? app.siege.ray(o.x, o.y, o.z, aim.x, aim.y, aim.z, t) : 0; if (sg) t = sg;
       this.hit.set(o.x + aim.x * t, o.y + aim.y * t, o.z + aim.z * t);
       const h = this.hit; app.cameras?.beam(o, aim, t);
-      this._acc += dt;
+      this._acc += dt; app.skills.beam(dt, o, aim, h, ray && !victim && !car && !prop && !rv && !cd && !gm && !sg ? ray : null, hot);
       if (h.distanceToSquared(this.burnAt) > 1.2) { this.burnAt.copy(h); this.burnT = 0; } else this.burnT += hot;
       if (sg) app.siege.burned(hot, h);
       else if (gm) app.stadium.foe.burned(hot, h);
@@ -67,7 +67,8 @@ export class Powers {
       } else if (car) {
         app.traffic.heat(car, h.x, h.y, h.z, hot);
         if (this._acc > 0.045) { this._acc = 0; P.sparks(h.x, h.y, h.z, -aim.x * 0.4, 0.5, -aim.z * 0.4, 3); if (Math.random() < 0.4) P.spawn(1, h.x, h.y, h.z, { vy: 1.5 + Math.random(), size: 0.4, grow: 0.9, life: 2.4, color: [0.08, 0.075, 0.07], alpha: 0.5, drag: 0.4, gravity: -0.4 }); this._propT -= 0.045; if (this._propT <= 0) { this._propT = 2.5; rep.report({ type: EV.PROPERTY, x: h.x, y: h.y, z: h.z, method: 'laser', detail: { what: 'car' } }); } }
-      } else if (victim) {
+      } else if (victim && app.skills.touched(victim, dt)) { /* only the gun, so far */ }
+      else if (victim) {
         if (crowd.knock(victim, aim.x * 3.5, 1.2, aim.z * 3.5, { dead: true, spin: 1.5 })) {
           victim.burned = true;
           P.blood(h.x, h.y, h.z);
@@ -104,15 +105,15 @@ export class Powers {
     if (this.held || app.guard.on) this.charge = this.wantPunch = 0; else if (this.wantPunch > 0 && this.punchCd <= 0 && !this.charge) { this.charge = 1e-4; this.wantPunch = 0; } else if (this.charge > 0 && input.down('punch')) this.charge = Math.min(1, this.charge + dt / 0.7);
     this._arc(dt, input);
     if (this.charge > 0 && !input.down('punch')) {
-      this.heavy = this.charge > 0.5; this.charge = 0; this.punchCd = this.heavy ? 0.5 : 0.3; this._swing();
+      this.heavy = this.charge > 0.5; this.charge = 0; this.punchCd = (this.heavy ? 0.5 : 0.3) * (app.skills.has('strength', 4) ? 0.6 : 1); app.skills.swung(this.heavy); this._swing();
     }
     this._stepIn(dt);
 
     // ---- grab and throw ----
     if (input.pressed('grab')) {
-      let fl = null;
+      let fl = null; const far0 = app.skills.has('strength', 6) ? 1.6 : 1;
       if (this.held) this._putDown();
-      else if ((fl = crowd.catchable(p.pos.x, p.pos.y + 1.0, p.pos.z, p.mode === 'air' ? 3.6 : 2.8))) {
+      else if ((fl = crowd.catchable(p.pos.x, p.pos.y + 1.0, p.pos.z, (p.mode === 'air' ? 3.6 : 2.8) * far0))) {
         /* somebody in the air: he has them */
         const sv = crowd.caught(fl, p.vel); this.held = { kind: 'person', ag: fl, t0: app.time, x: fl.x, y: fl.y, z: fl.z, caught: sv }; app.audio?.whoosh(p.pos.x, p.pos.y + 1, p.pos.z, 0.5);
         if (sv.hard) { app.hud?.toast('Caught, but too fast', 'You hit them at ' + Math.round(sv.rel * 3.6) + ' km/h. Match their speed first. They are hurt.', 'bad'); rep.report({ type: EV.CIVILIAN_HURT, x: fl.x, y: fl.y, z: fl.z, killed: 0, hurt: 1, minor: true, method: 'catch', target: fl.kind || 'civilian', victim: fl }); }
@@ -123,23 +124,23 @@ export class Powers {
       else {
         const fx = p.mode === 'ground' ? -Math.sin(p.yaw) : aim.x, fz = p.mode === 'ground' ? -Math.cos(p.yaw) : aim.z;
         // the nearest one still on their feet (somebody lying there must not get in the way)
-        let ag = null, bd = 1.9 * 1.9; const gx = p.pos.x + fx, gy = p.pos.y + 0.1, gz = p.pos.z + fz;
+        let ag = null, bd = (1.9 * far0) ** 2; const gx = p.pos.x + fx, gy = p.pos.y + 0.1, gz = p.pos.z + fz;
         for (const o of crowd.list) { if (o.state === 5 || o.state === 7) continue; const d2 = (o.x - gx) ** 2 + (o.y - gy) ** 2 + (o.z - gz) ** 2; if (d2 >= bd) continue;
-          const dx = o.x - p.pos.x, dz = o.z - p.pos.z, d = Math.hypot(dx, dz), hl = Math.hypot(fx, fz) || 1; if (d > 2.2 || Math.abs(o.y - p.pos.y) > 1.5 || (d > 0.5 && (dx * fx + dz * fz) / d / hl < 0.35) || !app.solids.clear(p.pos.x, p.pos.y + 1.2, p.pos.z, o.x, o.y + 1.1, o.z)) continue; bd = d2; ag = o; }
+          const dx = o.x - p.pos.x, dz = o.z - p.pos.z, d = Math.hypot(dx, dz), hl = Math.hypot(fx, fz) || 1; if (d > 2.2 * far0 || Math.abs(o.y - p.pos.y) > 1.5 || (d > 0.5 && (dx * fx + dz * fz) / d / hl < 0.35) || !app.solids.clear(p.pos.x, p.pos.y + 1.2, p.pos.z, o.x, o.y + 1.1, o.z)) continue; bd = d2; ag = o; }
         // somebody waiting to be saved comes before everything else within reach, whichever way he happens to face
-        { let sd = 3.2; for (const o of crowd.list) { if (!o.victim || (o.state !== 8 && o.state !== 9) || o.dead) continue; const dy = o.y - p.pos.y, d = Math.hypot(o.x - p.pos.x, dy * 0.8, o.z - p.pos.z); if (d < sd && Math.abs(dy) < 3 && (app.solids.clear(p.pos.x, p.pos.y + 1.4, p.pos.z, o.x, o.y + 1.5, o.z) || d < 1.6)) { sd = d; ag = o; bd = 0; } } }
-        let car = app.traffic.reach(p.pos.x + fx * 0.8, p.pos.y + 0.8 + (p.mode === 'air' ? aim.y : 0), p.pos.z + fz * 0.8, 1.25);
+        { let sd = 3.2 * far0; for (const o of crowd.list) { if (!o.victim || (o.state !== 8 && o.state !== 9) || o.dead) continue; const dy = o.y - p.pos.y, d = Math.hypot(o.x - p.pos.x, dy * 0.8, o.z - p.pos.z); if (d < sd && Math.abs(dy) < 3 && (app.solids.clear(p.pos.x, p.pos.y + 1.4, p.pos.z, o.x, o.y + 1.5, o.z) || d < 1.6)) { sd = d; ag = o; bd = 0; } } }
+        let car = app.traffic.reach(p.pos.x + fx * 0.8, p.pos.y + 0.8 + (p.mode === 'air' ? aim.y : 0), p.pos.z + fz * 0.8, 1.25 * far0);
         // a post or a tree right in front of him comes before the car beside it
-        const carD = car ? app.traffic.reachD : 9; let prop = !ag ? app.props.reach(p.pos.x + fx * 0.7, p.pos.y + 0.8 + (p.mode === 'air' ? aim.y : 0), p.pos.z + fz * 0.7, 1.0) : null; if (prop && car) { if (app.props.reachD < carD - 0.08) car = null; else prop = null; }
+        const carD = car ? app.traffic.reachD : 9; let prop = !ag ? app.props.reach(p.pos.x + fx * 0.7, p.pos.y + 0.8 + (p.mode === 'air' ? aim.y : 0), p.pos.z + fz * 0.7, far0) : null; if (prop && car) { if (app.props.reachD < carD - 0.08) car = null; else prop = null; }
         if (prop) {
-          app.props.lift(prop); this.held = { kind: 'prop', p: prop, t0: app.time, x: prop.x, y: prop.y, z: prop.z, q: prop.q.clone(), low: p.mode === 'ground' && prop.mass > 60, T: p.mode === 'ground' && prop.mass > 60 ? 0.75 : 0.35 };
+          app.props.lift(prop); this.held = { kind: 'prop', p: prop, t0: app.time, x: prop.x, y: prop.y, z: prop.z, q: prop.q.clone(), low: p.mode === 'ground' && prop.mass > 60, T: (p.mode === 'ground' && prop.mass > 60 ? 0.75 : 0.35) * (app.skills.has('strength', 8) ? 0.45 : 1) };
           app.audio?.crash?.(prop.x, prop.y + 1, prop.z, 0.35); if (prop.mass > 60) crowd.alarm(p.pos.x, p.pos.z, 20, 1);
           rep.report({ type: EV.PROPERTY, x: prop.x, y: 1, z: prop.z, method: 'grab', detail: { what: prop.sp.tree ? 'tree' : 'street' } });
         } else if (ag && !(car && Math.sqrt(bd) > 1.3) && crowd.hold(ag)) {
           this.held = { kind: 'person', ag, t0: app.time, x: ag.x, y: ag.y, z: ag.z };
           crowd.alarm(p.pos.x, p.pos.z, 16, 1);
         } else if (car) {
-          this.held = { kind: 'car', car, t0: app.time, x: car.x, y: car.y, z: car.z, q: car.q.clone(), low: p.mode === 'ground', T: p.mode === 'ground' ? (car.big ? 1.7 : 1.15) : 0.6 };
+          this.held = { kind: 'car', car, t0: app.time, x: car.x, y: car.y, z: car.z, q: car.q.clone(), low: p.mode === 'ground', T: (p.mode === 'ground' ? (car.big ? 1.7 : 1.15) : 0.6) * (app.skills.has('strength', 8) ? 0.45 : 1) };
           app.traffic.lift(car); app.audio?.crash?.(car.x, 1, car.z, 0.5); crowd.alarm(p.pos.x, p.pos.z, 26, 2);
           if (car.occ && !car.scared) { car.scared = 1; app.audio?.scream(car.x, 2, car.z); }
           rep.report({ type: EV.PROPERTY, x: car.x, y: 1, z: car.z, method: 'grab', detail: { what: 'car' } });
@@ -215,7 +216,7 @@ export class Powers {
   _aimSwing(s) {
     const app = this.app, p = app.player, aim = p.aim;
     if (s.target) { app.hits.body(s.target, BD); TP.copy(BD.b).lerp(BD.a, 0.22); s.dir.set(TP.x - p.pos.x, TP.y - (p.pos.y + 1.36), TP.z - p.pos.z); if (Math.hypot(s.dir.x, s.dir.z) > 0.2) { s.dir.normalize(); return; } }
-    if (p.mode === 'ground') s.dir.set(-Math.sin(p.yaw) * 1, Math.max(-0.2, Math.min(0.5, aim.y)), -Math.cos(p.yaw)).normalize(); else s.dir.copy(aim).normalize();
+    if (p.mode === 'ground') s.dir.set(-Math.sin(p.yaw) * 1, s.heavy && aim.y < -0.6 && app.skills.has('strength', 9) ? -3 : Math.max(-0.2, Math.min(0.5, aim.y)), -Math.cos(p.yaw)).normalize(); else s.dir.copy(aim).normalize();
   }
   // per simulation step: turn to them and take the half step
   _stepIn(dt) { const s = this.sw, p = this.app.player; if (!s || s.done || s.t > ARM.off) return; this._aimSwing(s); if (s.target && p.speed < 14) p.yaw += Math.atan2(Math.sin(Math.atan2(-s.dir.x, -s.dir.z) - p.yaw), Math.cos(Math.atan2(-s.dir.x, -s.dir.z) - p.yaw)) * Math.min(1, dt * 22); if (s.step > 0) { const h = Math.hypot(s.dir.x, s.dir.z) || 1, k = Math.min(s.step, 9 * dt); s.step -= k; const x = p.pos.x + s.dir.x / h * k, z = p.pos.z + s.dir.z / h * k; if (this.app.solids.clear(p.pos.x, p.pos.y + 0.9, p.pos.z, x + s.dir.x / h * 0.4, p.pos.y + 0.9, z + s.dir.z / h * 0.4)) { p.pos.x = x; p.pos.z = z; } else s.step = 0; } }
@@ -231,7 +232,7 @@ export class Powers {
       if (!s.done && !s.cd) { const o = app.player.pos; s.cd = true; if (app.stadium?.foe?.punched(o.x, o.y + 1.25, o.z) || app.siege?.punched(o.x, o.y + 1.25, o.z, s.dir.x, s.dir.y, s.dir.z) || app.conductor?.punched(o.x, o.y + 1.25, o.z, s.dir.x, s.dir.y, s.dir.z)) { s.done = true; s.rec.what = 'machine'; } }
       if (!s.done && !s.objects && s.t > 0.07) { s.objects = true; const what = this._objects(s); if (what) { s.done = true; s.rec.what = what; } }
     }
-    if (s.done && !s.perk) { s.perk = true; app.perks?.struck(at, s); }
+    if (s.done && !s.perk) { s.perk = true; app.perks?.struck(at, s); app.skills.struck(s.rec.what, s); }
     s.prev = at;
     if (s.t > ARM.off && !s.over) { s.over = true; if (!s.done && app.player.speed < 14) { const o = app.player.pos; for (const ag of app.crowd.around(o.x + s.dir.x, o.z + s.dir.z, 1.7).slice()) if (ag.state < 3 && Math.abs(ag.y - o.y) < 1.5) app.crowd.jumpAside(ag, o.x, o.z, s.dir.x, s.dir.z); } }          /* a fist past the ear: they step back, nothing more */
     if (s.t > 0.3) this.sw = null;
@@ -264,7 +265,7 @@ export class Powers {
   }
   // glass, posts, cars, walls and the ground: within arm's length only. Returns what it was.
   _objects(s) {
-    const app = this.app, p = app.player, rep = app.rep, F = app.progress.k.strength, fx = s.dir.x, fy = s.dir.y, fz = s.dir.z, heavy = s.heavy, ox = p.pos.x, oy = p.pos.y + 1.25, oz = p.pos.z, reach = ARM.reach;
+    const app = this.app, p = app.player, rep = app.rep, F = app.progress.k.strength, fx = s.dir.x, fy = s.dir.y, fz = s.dir.z, heavy = s.heavy, ox = p.pos.x, oy = p.pos.y + 1.25, oz = p.pos.z, reach = heavy && fy < -0.8 ? 1.7 : ARM.reach;
     if (this._enemyAhead(ox, oy, oz, fx, fz, reach + 0.7)) return null;          /* somebody who means harm is within reach: the fist is for him, not for the car beside him */
     if (app.shops.shatter(ox + fx * 0.7, oy, oz + fz * 0.7, 0.35, fx * 22, fy * 22 + 2, fz * 22, 'hero')) { app.cam.addShake(0.25); return 'shop window'; }
     const ray = app.solids.raycast(ox, oy, oz, fx, fy, fz, reach, this._ray, p.inside), far = ray ? ray.t : reach; if (ray?.box?.ref?.type === 'siege') { app.siege.strike(heavy); return 'machine'; } if (ray?.box?.ref?.type === 'bunker') { app.silo?.strike(ray.box.ref, heavy ? 1 : 0.35); app.particles.sparks(ray.x, ray.y, ray.z, ray.nx, 0.2, ray.nz, 8); app.audio?.punch(ox, oy, oz, 1); app.cam.addShake(0.3); return 'wall'; }
@@ -358,7 +359,7 @@ export class Powers {
   }
 
   _throw(pow = 1) {
-    const app = this.app, p = app.player, aim = p.aim, h = this.held, F = app.progress.k.strength;
+    const app = this.app, p = app.player, h = this.held, aim = app.skills.aim(p.aim), F = app.progress.k.strength * app.skills.arm;
     this.held = null;
     if (h.kind === 'plane') { app.airliners.letGo(); return; }
     if (h.kind === 'big') { h.c.held = false; if (h.big.throw) { h.big.throw(aim); app.hero.once(app.hero.first('throw_overhead', 'throw_one_hand'), 0.05, 1.7); app.audio?.whoosh(p.pos.x, p.pos.y, p.pos.z, 1.2); } else h.big.release?.(); return; }
@@ -404,7 +405,7 @@ export class Powers {
 
   // A shockwave landing at (x, y, z): power 1 is an ordinary slam.
   shockwave(x, y, z, power = 1) {
-    const app = this.app, crowd = app.crowd; app.cameras?.hit(x, y, z, 9 * power);
+    const app = this.app, crowd = app.crowd, W = app.skills.wave(); app.cameras?.hit(x, y, z, 9 * power); if (!app.skills.echo) app.skills.slammed(x, y, z, power);
     const R = 15 * power;
     let hurt = 0, killed = 0; const by = {};
     for (const ag of crowd.around(x, z, R).slice()) {
@@ -412,15 +413,16 @@ export class Powers {
       if (ag.state === 5 && !app.ragdolls.active.some(r => r.person === ag.id)) continue;
       const dx = ag.x - x, dz = ag.z - z, d = Math.hypot(dx, dz) || 0.01;
       if (Math.abs(ag.y - y) > 2.5 || d > R || (d > 1.5 && !app.solids.clear(x, y + 1.1, z, ag.x, ag.y + 1.2, ag.z))) continue;
-      const k = 1 - d / R;
-      if (d < R * 0.55) {
-        const dead = d < R * 0.3;
-        if (crowd.knock(ag, dx / d * (6 + 22 * k), 5 + 10 * k, dz / d * (6 + 22 * k), { dead, spin: 5 })) { const k = ag.kind || 'civilian', g = by[k] || (by[k] = [0, 0]); if (dead) { killed++; g[0]++; } else { hurt++; g[1]++; } }
+      const k = 1 - d / R, th = ag.kind === 'thug'; if (!th && W.pass) { if (d < R * 0.6) crowd.stagger(ag, x, z); continue; }          /* it knows whom it is meant for */
+      if (d < R * 0.55 || (th && W.soft)) {
+        const dead = !W.soft && !W.mild && d < R * 0.3 && !(th && W.up), side = W.up ? 0.25 : W.soft ? 0.2 : 1;
+        if (crowd.knock(ag, dx / d * (6 + 22 * k) * side, W.up && !W.soft ? W.up + 4 * k : (5 + 10 * k) * (W.soft ? 0.4 : 1), dz / d * (6 + 22 * k) * side, { dead, spin: W.soft ? 1 : 5, lie: W.soft || W.up ? 24 : undefined })) { if (W.kind && ag.flung) ag.flung.mild = true; const k = ag.kind || 'civilian', g = by[k] || (by[k] = [0, 0]); if (dead) { killed++; g[0]++; } else { hurt++; g[1]++; } }
       } else crowd.stagger(ag, x, z);
     }
     app.fx.ring(x, y, z, R * 1.15); app.rival?.shocked(x, y, z, R); app.conductor?.shocked(x, y, z, R); app.stadium?.foe?.shocked(x, y, z, R);
+    if (W.glass) for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283, q = R * (0.5 + 0.35 * (i % 3)); app.shops.shatter(x + Math.cos(a) * q, y + 1.4, z + Math.sin(a) * q, 3.4, Math.cos(a) * 14, 2, Math.sin(a) * 14, 'hero'); }
     app.debris.blast?.(x, y, z, R, 9 * power);
-    app.traffic.shock(x, y, z, R, power); app.props.blast(x, y, z, R, power * 0.8, { by: 'hero' });
+    if (!W.soft) app.traffic.shock(x, y, z, R, power); if (!W.soft) app.props.blast(x, y, z, R, power * 0.8, { by: 'hero' });
     if (hurt || killed) { app.hits.swing({ kind: 'landing', what: `${hurt} knocked over${killed ? ', ' + killed + ' killed' : ''}` }); for (const k in by) app.rep.report({ type: EV.CIVILIAN_HURT, x, y, z, killed: by[k][0], hurt: by[k][1], method: 'shockwave', target: k, cause: app.rep.cause(x, y, z) }); }
     else app.rep.report({ type: EV.PROPERTY, x, y, z, method: 'shockwave', cause: app.rep.cause(x, y, z), detail: { what: 'street' } });
   }
@@ -438,9 +440,9 @@ export class Powers {
     }
     T.hold += dt; T.idle = 0; const fresh = app.time - (ag.staredAt ?? -99) > 20;
     if (ag.kind === 'thug') {
-      const need = (0.3 + ag.brave * 1.4) / (1 + rep.dread / 45) * (app.perks?.nerve || 1);          /* tough ones hold out longer; the more they have heard about him, the shorter */
+      const need = (0.3 + ag.brave * 1.4) / (1 + rep.dread / 45) * (app.perks?.nerve || 1) * (app.skills.has('presence', 4) ? 0.5 : 1);          /* tough ones hold out longer; the more they have heard about him, the shorter */
       if (T.hold > need && fresh) { ag.staredAt = app.time; if (ag.brave > 0.93 && Math.random() < 0.3) { ag.panic = true; app.hud?.toast('Gunman', pickS(['He drops the gun, picks it up again, and drops it again.', '"I am not scared! I am NOT..." He is backing into a lamp post.'])); } ag.spooked = true; app.perks?.gaveUp(ag); crowd.sideWith(ag, o.x, o.z); if (app.time - T.said > 9) { T.said = app.time; const q = crowd.lineFor(ag); if (q) app.hud?.toast('Bystander', q); } }
-      if (T.hold > need + 1.1 && !T.wide) { T.wide = true; for (const q of crowd.around(ag.x, ag.z, 4.5)) if (q !== ag && q.kind === 'thug' && q.state === 8 && app.time - (q.staredAt ?? -99) > 20) { q.staredAt = app.time; q.spooked = true; } }
+      const all = app.skills.has('presence', 9); if (T.hold > need + (all ? 0 : 1.1) && !T.wide) { T.wide = true; for (const q of crowd.around(ag.x, ag.z, all ? 16 : 4.5)) if (q !== ag && q.kind === 'thug' && q.state === 8 && app.time - (q.staredAt ?? -99) > 20) { q.staredAt = app.time; q.spooked = true; } }
     } else if (fresh && T.hold > 0.3) {
       ag.staredAt = app.time; crowd.freeze(ag, o.x, o.z);
       rep.report({ type: EV.INTIMIDATE, x: ag.x, y: ag.y + 1, z: ag.z, hurt: 0, victim: ag, target: ag.kind || 'civilian', detail: { people: 1, who: ag.kind ? 'an officer' : 'a bystander' }, radius: 60 });
@@ -453,6 +455,6 @@ export class Powers {
     if (this.held) this._carry(); this._fist();
     app.hero.eyes(this.eyeL, this.eyeR);
     app.fx.setEyes(this.eyeL, this.eyeR, this.glow);
-    app.fx.setBeam(this.firing ? this.hit : null, 1);
+    app.fx.wide.value = app.skills.is('heat', 5, 0) ? 3 : app.skills.is('heat', 5, 1) ? 0.45 : 1; app.fx.setBeam(this.firing ? this.hit : null, 1);
   }
 }

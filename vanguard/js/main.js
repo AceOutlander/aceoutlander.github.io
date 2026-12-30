@@ -65,6 +65,7 @@ import { wetUniforms } from './gfx/wet.js';
 import { Progress } from './sim/progress.js';
 import { Wardrobe } from './gfx/suits.js';
 import { Perks } from './sim/perks.js';
+import { Skills } from './sim/skills.js';
 import { PhotoMode } from './ui/photomode.js';
 import { Plumes } from './gfx/plumes.js';
 import { Beat } from './sim/beat.js';
@@ -194,7 +195,7 @@ class App {
     this.props = new PropSim(this, this.propGfx).populate(makeRng(params.seed + 23)); this.penthouse.build();
     this.rep = new Reputation(this);
     this.fx = new Fx(this.env);
-    this.hits = new Hits(this); this.hitView = new HitView(this); this.powers = new Powers(this); this.guard = new Guard(this);
+    this.hits = new Hits(this); this.hitView = new HitView(this); this.powers = new Powers(this); this.guard = new Guard(this); this.skills = null;
     this.lines = new Lines(this);
     this.rep.on(ev => this.lines.noteEvent(ev));
     this.hud = new Hud(this, el('hud'));
@@ -208,7 +209,7 @@ class App {
     this.missions = new Missions(this); this.airliners = new Airliners(this); this.water = new Water(this); this.rafts = new Rafts(this);
     this.phone = new Phone(this);
     this.beat = new Beat(this); this.handhelds = new Handhelds(this); this.plumes = new Plumes(this, this.outland.places.smoke); this.snaps = new Snapshots(this); this.appearances = new Appearances(this);
-    this.mods = new Mods(this); this.perks = new Perks(this); this.stores = new Stores(this); this.stadium = this.bowl ? new Stadium(this) : null; this.saga = new Saga(this); this.sponsorWorld = new SponsorWorld(this); this.staff = new Staff(this); this.cameras = new Cameras(this); this.siloSite = new SiloSite(this); this.silo = new Silo(this); this.silo.load(this.siloSaved); this.siege = new Siege(this); this.siege.load(this.siegeSaved); this.amends = new Amends(this); this.amends.load(this.amendsSaved); this.adquads = new AdQuads(this); this.helmets = new Helmets(this); this.statue = new Statue(this); this.slamRing = new SlamRing(this); this.decor = new Decor(this); this.decor.addPlace('home', 'Penthouse', (x, y, z) => this.penthouse.inside(x, y, z) || this.penthouse.onTerrace(x, y, z)); if (this.progress?.decorSaved) this.decor.load(this.progress.decorSaved); this.fort = new Fort(this); if (this.progress?.fortSaved) this.fort.load(this.progress.fortSaved); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.rewards = new Rewards(this); this.cape = new Cape(this); this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
+    this.mods = new Mods(this); this.perks = new Perks(this); this.skills = new Skills(this); this.stores = new Stores(this); this.stadium = this.bowl ? new Stadium(this) : null; this.saga = new Saga(this); this.sponsorWorld = new SponsorWorld(this); this.staff = new Staff(this); this.cameras = new Cameras(this); this.siloSite = new SiloSite(this); this.silo = new Silo(this); this.silo.load(this.siloSaved); this.siege = new Siege(this); this.siege.load(this.siegeSaved); this.amends = new Amends(this); this.amends.load(this.amendsSaved); this.adquads = new AdQuads(this); this.helmets = new Helmets(this); this.statue = new Statue(this); this.slamRing = new SlamRing(this); this.decor = new Decor(this); this.decor.addPlace('home', 'Penthouse', (x, y, z) => this.penthouse.inside(x, y, z) || this.penthouse.onTerrace(x, y, z)); if (this.progress?.decorSaved) this.decor.load(this.progress.decorSaved); this.fort = new Fort(this); if (this.progress?.fortSaved) this.fort.load(this.progress.fortSaved); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.rewards = new Rewards(this); this.cape = new Cape(this); this.progress = new Progress(this); this.skills.load(this.progress.skSaved); this.progress._apply(); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
     this.photo = new PhotoMode(this); this.menu = new Menu(this, el('overlay')); this.home = new Home(this).build();
     this.intro = new Intro(this); if (params.intro || (!params.auto && !params.nolock && !params.debug && !params.spot)) this.intro.place(); if (params.intro) this.intro.begin();
     this.slots = new Slots(this); this.slots.resume(); this.slots.ready.then(() => { if (this.menu.screen === 'title') this.menu.show('title'); });
@@ -218,7 +219,7 @@ class App {
       if (e.impact > 6) this.audio.impact(e.x, e.y, e.z, Math.min(2.5, e.impact / 45));
       if (e.impact > 1 && e.impact <= 25) { const wet = this.weather?.wet > 0.3; this.particles.dustBurst(e.x, e.y + 0.05, e.z, 0, 1, 0, 0.22 + Math.min(0.5, e.impact / 40), wet ? [0.75, 0.8, 0.86] : [0.55, 0.53, 0.5], wet ? 9 : 5); }          /* a small puff, or a splash on a wet roof */
       if (e.impact > 25) this.destruction.groundHit(e.x, e.y, e.z, Math.min(2.2, e.impact / 70));
-      if (e.slam) { if (e.big) this.powers.shockwave(e.x, e.y, e.z, this.progress.k.shock); else this.powers.stomp(e.x, e.y, e.z); }
+      if (e.slam) { if (e.big) { this.powers.shockwave(e.x, e.y, e.z, this.progress.k.shock * (this.skills.slamPow || 1)); this.skills.slamPow = this.skills.pound = 0; } else this.powers.stomp(e.x, e.y, e.z); }
     });
     this.player.on('takeoff', () => { this.hero.once('takeoff'); const p = this.player.pos; this.audio.whoosh(p.x, p.y, p.z, 1); });
     this.player.on('smash', e => {
@@ -286,10 +287,10 @@ class App {
   step(dt) {
     this.time += dt;
     this.frame++; this.airliners.keep();
-    this.railway.step(dt); this.guard.step(dt, this.input); this.player.step(dt, this.input, this.cam);
+    this.railway.step(dt); this.guard.step(dt, this.input); this.skills.run(dt); this.skills.step(dt, this.input);
     this.stores.keys(this.input); this.stadium?.keys(this.input); this.staff.keys(this.input); this.fort.keys(this.input); this.silo?.keys(this.input); this.amends?.keys(this.input); this.home.step(dt, this.input); this.intro.step(dt); this.crowd.mine = true; this.powers.step(dt, this.input); this.crowd.mine = false;
     this.rep.update(dt);
-    if (this.input.pressed('speak')) this.lines.speak();
+    if (this.input.pressed('speak')) { this.lines.speak(); this.skills.spoke(); }
     if (this.input.pressed('later')) this.daytime.later();
     if (this.input.pressed('weather')) this.weather.toggle();
     if (this.helmets.ready && this.input.pressed('helmet') && !this.phone?.isOpen) try { this.helmets.toggle(); } catch (e) { console.error(e); }
@@ -319,21 +320,21 @@ class App {
     this.input.poll();
     if (!this.frozen && !this.paused) {
       if (this.slowT > 0) this.slowT -= dtMs / 1000;          /* a moment stretched: something he hit is about to land on somebody */
-      this._acc += dtMs / 1000 * (this.slowT > 0 ? 0.3 : 1);
+      this._acc += dtMs / 1000 * (this.slowT > 0 ? 0.3 : this.skills.slowOn > 0 ? 0.33 : 1);
       let n = 0;
       while (this._acc >= 1 / 60 && n < 4) { this.step(1 / 60); this._acc -= 1 / 60; n++; this.input.clearEdges(); }
       if (n === 4) this._acc = 0;
     }
     this.player.interpolate(this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60));
-    let fdt = this.frozen || this.paused ? 0 : dtMs / 1000 * (this.slowT > 0 ? 0.3 : 1);
+    let fdt = this.frozen || this.paused ? 0 : dtMs / 1000 * (this.slowT > 0 ? 0.3 : this.skills.slowOn > 0 ? 0.33 : 1); const mine = fdt && this.skills.slowOn > 0 ? dtMs / 1000 : fdt;          /* his own time */
     if (this.frozen && this._pending) {          // debug frame stepping
       for (let i = 0; i < this._pending; i++) this.step(1 / 60);
       fdt = this._pending / 60; this._pending = 0;
     }
     this.bigs.frame(); { const k = this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60); this.airliners.frame(k); this.railway.frame(k); }
-    this.hero.update(this.menu.screen === 'suits' || this.photo.on ? dtMs / 1000 : fdt, this.player);
+    this.hero.update(this.menu.screen === 'suits' || this.photo.on ? dtMs / 1000 : mine, this.player);
     this.rival.interpolate(this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60)); this.rival.frame(fdt); this.crowd.update(fdt);
-    this.powers.frame();
+    this.powers.frame(); this.skills.frame(fdt);
     this.traffic.frame(fdt, this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60));
     this.crimes.frame(); this.family.frame(); this.conductor.frame(fdt); this.stadium?.frame(fdt); this.rewards.frame(); this.sun.frame(fdt); this.snipers.frame(); this.forces.frame(); this.custody.frame();
     this.decals.clock.value = this.time;
@@ -367,7 +368,7 @@ class App {
     this.worstMs = Math.max(this.worstMs || 0, dtMs);
     this.weather.frame(fdt); this.daytime.frame(fdt); this.silo?.lights(); this.sky.update(); this.nightlights.frame();
     const undo = this.warming ? this.snaps.openAll() : null;
-    this.cape.frame(this.menu.screen === 'suits' || this.photo.on ? dtMs / 1000 : fdt);          /* last of all: the cape is sewn to the pose that is about to be drawn */
+    this.cape.frame(this.menu.screen === 'suits' || this.photo.on ? dtMs / 1000 : mine);          /* last of all: the cape is sewn to the pose that is about to be drawn */
     this.gfx.render(dtMs);
     undo?.();
     this.photo.after(); this.slots.after(); this.hitView.frame();

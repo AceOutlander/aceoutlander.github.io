@@ -113,7 +113,7 @@ export class Crimes {
       let threat = 0;
       for (const th of c.thugs) {
         const ag = th.ag; th.t += dt;
-        if (th.mode === 'gone' || th.mode === 'arrested' || ag.custody) continue; if (ag.spooked) { ag.spooked = false; if (th.hard) { if (!th.toldHard) { th.toldHard = true; app.hud?.toast('Captain', '"Lovely eyes. I have been stared at by judges."'); } } else if (ag.panic && !th.shield && !th.inside) { ag.panic = false; if (th.armed) app.custody._drop(ag); th.armed = false; c.scared = true; this._bolts(c, th); } else if (th.mode !== 'surrender') { ag.panic = false; if (th.shield) this._freeShield(c, th); if (th.armed) app.custody._drop(ag); th.mode = 'surrender'; th.armed = false; th.t = 0; c.scared = c.stared = true; P.play(ag.id, 'hands_up', 0.2); if (rng() < 0.45) app.hud?.toast(c.thugs.length > 1 ? 'One of them' : 'Gunman', CONFESS[Math.floor(rng() * CONFESS.length)]); } }
+        if (th.mode === 'gone' || th.mode === 'arrested' || ag.custody) continue; if (ag.iced > 0) { threat++; continue; }          /* a block of ice */ if (ag.spooked) { ag.spooked = false; if (th.hard) { if (!th.toldHard) { th.toldHard = true; app.hud?.toast('Captain', '"Lovely eyes. I have been stared at by judges."'); } } else if (ag.panic && !th.shield && !th.inside) { ag.panic = false; if (th.armed) app.custody._drop(ag); th.armed = false; c.scared = true; this._bolts(c, th); } else if (th.mode !== 'surrender') { ag.panic = false; if (th.shield) this._freeShield(c, th); if (th.armed) app.custody._drop(ag); th.mode = 'surrender'; th.armed = false; th.t = 0; c.scared = c.stared = true; P.play(ag.id, 'hands_up', 0.2); if (rng() < 0.45) app.hud?.toast(c.thugs.length > 1 ? 'One of them' : 'Gunman', CONFESS[Math.floor(rng() * CONFESS.length)]); } }
         if (ag.state === S.DOWN) { if (th.shield) this._freeShield(c, th); if (ag.dead ? th.mode !== 'down' : th.mode !== 'out') { th.mode = ag.dead ? 'down' : 'out'; th.armed = false; th.t = 0; if (ag.dead) c.lethal = true; } continue; }
         if (ag.woke) { ag.woke = false; th.mode = 'surrender'; th.t = 0; P.play(ag.id, 'hands_up', 0.4); }
         if (ag.state === S.HELD) { if (th.shield) this._freeShield(c, th); th.armed = false; continue; }
@@ -244,16 +244,15 @@ export class Crimes {
   _shot(ag, hero, kind = 'pistol') { this.app.hud?.threat(ag.x, ag.y + 1.3, ag.z);
     const app = this.app, P = app.people, part = app.particles;
     const g = P.jointPos(ag.id, 'hand_r', v1);
-    const hx = hero.pos.x + (Math.random() - 0.5) * 0.3, hy = hero.pos.y + 1.05 + Math.random() * 0.5, hz = hero.pos.z + (Math.random() - 0.5) * 0.3;
+    const q0 = app.skills?.decoy(), off = q0?.off ? 9 : 0.3, at = q0 && !q0.off ? q0 : hero.pos, hx = at.x + (Math.random() - 0.5) * off, hy = at.y + 1.05 + Math.random() * 0.5 + (off > 1 ? 1 : 0), hz = at.z + (Math.random() - 0.5) * off;
     const dx = hx - g.x, dy = hy - g.y, dz = hz - g.z, d = Math.hypot(dx, dy, dz) || 1;
     part.sparks(g.x + dx / d * 0.2, g.y + 0.04, g.z + dz / d * 0.2, dx / d, dy / d, dz / d, 3, [1, 0.8, 0.45]);
     part.spawn(PART.SMOKE, g.x + dx / d * 0.25, g.y + 0.05, g.z + dz / d * 0.25, { size: 0.12, life: 0.5, alpha: 0.25, vx: dx / d, vy: 0.3, vz: dz / d, grow: 1.2 });
-    // the round flattens on him
+    // the round flattens on him, unless he has learned something better
+    this.flash.position.set(g.x + dx / d * 0.3, g.y + 0.05, g.z + dz / d * 0.3); this.flash.intensity = 60; app.audio?.shot(g.x, g.y, g.z, kind); this.shots = (this.shots || 0) + 1; if (q0 || app.skills?.shot(ag)) return;
     part.sparks(hx - dx / d * 0.18, hy, hz - dz / d * 0.18, -dx / d, -dy / d + 0.3, -dz / d, 5, [1, 0.72, 0.35]);
-    this.flash.position.set(g.x + dx / d * 0.3, g.y + 0.05, g.z + dz / d * 0.3); this.flash.intensity = 60;
     app.hero.flinch?.(0.1);
-    app.audio?.shot(g.x, g.y, g.z, kind); app.audio?.ricochet(hx, hy, hz);
-    this.shots = (this.shots || 0) + 1;
+    app.audio?.ricochet(hx, hy, hz);
   }
 
   // place a pistol in each armed hand

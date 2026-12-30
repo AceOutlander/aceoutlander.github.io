@@ -4,7 +4,7 @@ import { params } from './config.js';
 import { maps, label } from './keys.js';
 
 // Which key does what lives in keys.js: he can change every one of them in the settings.
-const BUTTONS = ['ascend', 'descend', 'boost', 'punch', 'heat', 'grab', 'slam', 'stare', 'arrest', 'speak', 'block', 'phone', 'map', 'later', 'weather', 'mute', 'helmet', 'photo', 'pause', 'scan',
+const BUTTONS = ['ascend', 'descend', 'boost', 'punch', 'heat', 'grab', 'slam', 'stare', 'arrest', 'speak', 'block', 'phone', 'map', 'later', 'weather', 'mute', 'power', 'nextpower', 'helmet', 'photo', 'pause', 'scan',
   'opt1', 'opt2', 'opt3', 'opt4', 'confirm', 'cancel', 'up', 'down', 'leftTap', 'rightTap'];
 export class Input {
   constructor(canvas) {
@@ -90,6 +90,7 @@ export class Input {
     /* a mode that takes the action keys for itself (decorating): the game sees them as up, the mode reads this.raw */
     if (this.mask) { const R = this.raw || (this.raw = {}), H = this.rawHit || (this.rawHit = {}); for (const a of this.mask) { if (s[a] && !R[a]) H[a] = true;          /* went down: kept until the mode has read it */ R[a] = s[a]; s[a] = false; } R.boost = s.boost; } else { this.raw = null; this.rawHit = null; }
     this.taps.clear(); this.clicks.clear();
+    if (this.wheel && this.enabled && !this.phoneMode && !this.mask) this.spun = Math.sign(this.wheel);          /* kept until a step has seen it */
     this.wheel = 0;
     this.lookDX = 0; this.lookDY = 0;
     // gamepad
@@ -130,7 +131,7 @@ export class Input {
   }
 
   // Buttons are edge-triggered once per frame; steps after the first in the same frame must not see the edge again.
-  clearEdges() { for (const b of BUTTONS) { this.state[b].pressed = false; this.state[b].released = false; } }
+  clearEdges() { for (const b of BUTTONS) { this.state[b].pressed = false; this.state[b].released = false; } this.spun = 0; }
 
   down(a) { return this.state[a].down; }
   pressed(a) { return this.state[a].pressed; }

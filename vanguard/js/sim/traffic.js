@@ -197,6 +197,7 @@ export class Traffic {
     if ((this._k + c.id) % 3 === 0) { const reach = Math.min(34, 5 + c.v * 1.1 + c.v * c.v / 7); c.free = this._ahead(c, reach); c.reach = reach; }
     if (c.free !== undefined && c.free < c.reach - 0.01) near(c.free - (c.why === 'wreck' ? 0.9 : 0.5), 0);
     // follow: the usual car-following law, with a hard stop for people
+    if (c.stall > 0) { c.stall -= dt * 1; near(0.3, 0); v0 = 0.4; }          /* engine off */
     const T = c.panic > 0 ? 0.6 : 1.15 + c.calm * 0.5, a0 = c.big ? 1.1 : c.panic > 0 ? 3.4 : 2.1, b0 = 2.6, s0 = 1.7, dv = c.v - lv;
     const sStar = s0 + Math.max(0, c.v * T + c.v * dv / (2 * Math.sqrt(a0 * b0)));
     let a = a0 * (1 - Math.pow(c.v / Math.max(0.5, v0), 4) - (gap < 1e8 ? (sStar / Math.max(0.15, gap)) ** 2 : 0));
@@ -317,7 +318,7 @@ export class Traffic {
     this.stats.crashes++;
   }
   hurt(c, n, by) {
-    if (c.burnt >= 1) return; c.hp -= n; if (by) { const was = c.by; c.by = by; if (by !== 'hero') c.cause = null; else if (was !== 'hero' || !c.cause || this.app.time - c.cause.t > 20) this.app.rep.tag(c, c.x, c.y, c.z); }
+    if (c.burnt >= 1) return; if (by === 'hero' && (c.type === 'tank' || c.type === 'apc' || c.side === 'military')) n /= Math.sqrt(this.app.skills?.foe || 1);          /* the army has learned from him too */ c.hp -= n; if (by) { const was = c.by; c.by = by; if (by !== 'hero') c.cause = null; else if (was !== 'hero' || !c.cause || this.app.time - c.cause.t > 20) this.app.rep.tag(c, c.x, c.y, c.z); }
     if (c.hp <= 0 && c.burnT < 0) c.burnT = 3.5 + c.r * 5;                                    // on fire; it goes up when this runs out
     if (c.occ && c.occ.alive && n > 38 && c.mode === M.DYN) this._kill(c);
   }

@@ -80,13 +80,16 @@ export class Player {
   }
   _move(dt, input, cam, wet, big, v) {
     const solids = this.app.solids, { move, lookX, lookY, lookZ, flatX, flatZ, rightX, rightZ, G, gd, boost } = v, depth = wet ? wet.y - wet.bed : 0;
-    if (wet && this.mode !== 'swim' && depth > 1.2 && this.pos.y < wet.y - (this.mode === 'air' ? 0.75 : 1.15) + (wet.kind === 'pool' && this.mode === 'ground' ? 3 : 0) && !this.app.powers?.held?.big && this.takeoffT <= 0) {          /* in he goes */
+    // fast enough, and the water carries him
+    const run = this.skim; this.skim = !!wet && depth > 0.1 && boost && wet.kind !== 'pool' && this.app.skills?.has('speed', 7) && !this.slam && !input.down('descend') && this.takeoffT <= 0 && (this.mode === 'ground' || (this.mode === 'air' && this.vel.y < 0.5 && lookY < 0.12)) && Math.hypot(this.vel.x, this.vel.z) > 22 && this.pos.y < wet.y + 0.7 && this.pos.y > wet.y - (run ? 2 : 1.2);
+    if (this.skim) { if (this.mode === 'air') { this.mode = 'ground'; this.throttle = 0; } this.pos.y = wet.y; this.vel.y = 0; if ((this.skT = (this.skT || 0) - dt) <= 0) { this.skT = 0.13; this.app.water.splash(this.pos.x, wet.y, this.pos.z, 0.32, this.vel.x * 0.4, this.vel.z * 0.4); } if (!run) this.app.skills._tell('skim', 'As long as he is fast enough, the water carries him.', 'Speed'); }
+    if (wet && !this.skim && this.mode !== 'swim' && depth > 1.2 && this.pos.y < wet.y - (this.mode === 'air' ? 0.75 : 1.15) + (wet.kind === 'pool' && this.mode === 'ground' ? 3 : 0) && !this.app.powers?.held?.big && this.takeoffT <= 0) {          /* in he goes */
       const hard = -this.vel.y, big = !!this.slam?.big; if (this.mode === 'air' || wet.kind === 'pool') { this.app.water.splash(this.pos.x, wet.y, this.pos.z, Math.min(3, 0.7 + this.speed / 30 + (big ? 1.5 : 0)), this.vel.x, this.vel.z); if (hard > 20) this.app.cam.addShake(Math.min(0.7, hard / 120)); } this.mode = 'swim'; this.onGround = false; this.slam = null; this.charge = null; this.throttle = 0; this.vel.multiplyScalar(0.55); }
     else if (this.mode === 'swim' && (!wet || (depth < 1.05 && this.pos.y < wet.bed + 0.5))) { this.mode = wet || this.pos.y - solids.groundAt(this.pos.x, this.pos.z) < 0.8 ? 'ground' : 'air'; if (this.mode === 'ground') this.pos.y = solids.groundAt(this.pos.x, this.pos.z); }
     if (this.mode === 'swim') this._swim(dt, input, wet, v);
     else if (this.mode === 'ground') {
       const wade = wet && depth > 0.15 && this.pos.y < wet.y ? 1 - 0.55 * Math.min(1, depth / 1.2) : 1;
-      const top = wade * (boost ? SPRINT * (this.app.progress?.k.speed || 1) : gd ? WALK * 0.7 : WALK) * (this.pep || 1);          /* a sponsor's drink: a short, small lift */
+      const top = wade * (boost ? SPRINT * (this.app.skills?.has('speed', 8) ? 1.25 : 1) * (this.app.progress?.k.speed || 1) : gd ? WALK * 0.7 : WALK) * (this.pep || 1);          /* a sponsor's drink: a short, small lift */
       const wx = (flatX * move.y + rightX * move.x) * top, wz = (flatZ * move.y + rightZ * move.x) * top;
       const k = boost ? 3.2 : 9;
       this.vel.x = damp(this.vel.x, wx, k, dt); this.vel.z = damp(this.vel.z, wz, k, dt);
@@ -109,7 +112,7 @@ export class Player {
       } else {
         // throttle builds while boost is held and he is pushing forward; it bleeds off otherwise
         const pushing = boost && (move.y > 0.3 || (big && up > 0.5));          /* straight up with something heavy: Space and Shift are enough */
-        this.throttle = Math.max(0, Math.min(1, this.throttle + (pushing ? dt / 4.5 * (this.app.progress?.k.speed || 1) : -dt / 1.2)));
+        this.throttle = Math.max(0, Math.min(1, this.throttle + (pushing ? dt / (this.app.skills?.has('speed', 4) ? 2.25 : 4.5) * (this.app.progress?.k.speed || 1) : -dt / 1.2)));
         const fast = (boost ? CRUISE + (MAX_SPEED * (this.app.progress?.k.speed || 1) - CRUISE) * this.throttle * this.throttle : gd ? HOVER_SPEED * 0.5 : HOVER_SPEED) * (this.pep || 1);
         const lim = big?.top || 1e9; const w = this._wish.set(
           lookX * move.y + rightX * move.x,
@@ -120,7 +123,8 @@ export class Player {
         w.multiplyScalar(Math.min(fast, lim));
         if (!boost) w.y = lookY * move.y * Math.min(fast, lim) + up * Math.min(20, lim * 0.5);
         // quick to respond when slow, heavier when fast
-        const k = this.stagger > 0 ? 0.4 : (this.speed > 150 ? 1.6 : (boost ? 2.4 : 4.5));
+        const SK = this.app.skills; if (this.wasBoost && !boost && this.speed > 60 && SK?.has('speed', 9)) { this.brake = 0.7; this.app.fx.ring(this.pos.x, this.pos.y, this.pos.z, 9); this.app.audio?.whoosh(this.pos.x, this.pos.y, this.pos.z, 1); } this.wasBoost = boost; if (this.brake > 0) this.brake -= dt;
+        const k = this.stagger > 0 ? 0.4 : this.brake > 0 ? 11 : (this.speed > 150 ? SK?.has('speed', 6) ? 3.2 : 1.6 : (boost ? 2.4 : 4.5));
         this.vel.x = damp(this.vel.x, w.x, k, dt); this.vel.y = damp(this.vel.y, w.y, k, dt); this.vel.z = damp(this.vel.z, w.z, k, dt);
         this._slamKey(dt, input);
       }
@@ -210,7 +214,8 @@ export class Player {
     if (this.mode === 'air' && this.takeoffT <= 0 && !this.slam && this.speed < 1.5 && !input.down('ascend') && !this.app.powers?.held) { const lo = solids.raycast(this.pos.x, this.pos.y + 0.4, this.pos.z, 0, -1, 0, 1.0, this._ray2 || (this._ray2 = {})); if (lo && this.pos.y - lo.y < 0.6 && (this.lowT = (this.lowT || 0) + dt) > 0.5) { this.lowT = 0; this.pos.y = lo.ground ? solids.groundAt(this.pos.x, this.pos.z) : lo.y; this._land(1.2, lo.box || null); } else if (!lo) this.lowT = 0; } else this.lowT = 0;
     // standing on a roof or the ground? step off an edge and he simply hovers
     this.altitude = this.pos.y - solids.groundAt(this.pos.x, this.pos.z);
-    if (this.mode === 'ground') {
+    if (this.skim && this.mode === 'ground') { this.pos.y = wet.y; this.onGround = true; }
+    else if (this.mode === 'ground') {
       const below = solids.raycast(this.pos.x, this.pos.y + 0.6, this.pos.z, 0, -1, 0, 1.2, this._ray || (this._ray = {}));
       let roof = this.app.traffic ? this.app.traffic.topAt(this.pos.x, this.pos.z, this.pos.y) : null; const top = this.app.props ? this.app.props.topAt(this.pos.x, this.pos.z, this.pos.y) : null; if (top !== null && (roof === null || top > roof)) roof = top; if (roof === null) roof = this.app.railway.topAt(this.pos.x, this.pos.z, this.pos.y);
       { const hr = solids.roofAt(this.pos.x, this.pos.z); if (hr !== null && this.pos.y > hr - 0.8 && (roof === null || hr > roof)) roof = hr; }          /* the tiles of a house roof, slope and all */
@@ -242,7 +247,7 @@ export class Player {
     const c = this.charge;
     if (!c) { if (input.pressed('slam') && this.altitude > 6) this.charge = { t: 0 }; return; }
     if (input.pressed('block') || input.pressed('cancel')) { this.charge = null; this.emit('slamCancel', {}); return; }
-    c.t += dt; if (input.down('slam')) return;
+    c.t += this.app.skills?.has('shock', 4) ? dt * 2 : dt; if (input.down('slam')) return;
     const big = c.t >= 0.5; this.charge = null; if (this.altitude > 6) { this.slam = { t: 0, from: this.pos.y, big }; this.emit('slamStart', { big }); }
   }
 

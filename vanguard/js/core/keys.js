@@ -3,19 +3,19 @@ import { settings, saveSettings } from './settings.js';
 
 export const GROUPS = [
   ['Moving', [['fwd', 'Forward'], ['back', 'Back'], ['left', 'Left'], ['right', 'Right'], ['ascend', 'Take off / up'], ['descend', 'Down / land'], ['boost', 'Boost / super speed']]],
-  ['Powers', [['punch', 'Punch, throw what he holds'], ['heat', 'Heat vision'], ['block', 'Block (hold)'], ['grab', 'Grab / put down / use'], ['slam', 'In the air: tap for a soft landing, hold for the shockwave'], ['stare', 'Stare (eyes glow)'], ['arrest', 'Arrest'], ['speak', 'Speak']]],
+  ['Powers', [['punch', 'Punch, throw what he holds'], ['heat', 'Heat vision'], ['block', 'Block (hold)'], ['grab', 'Grab / put down / use'], ['slam', 'In the air: tap for a soft landing, hold for the shockwave'], ['stare', 'Stare (eyes glow)'], ['arrest', 'Arrest'], ['speak', 'Speak'], ['power', 'Trained power (gamepad: hold for the next one)'], ['nextpower', 'Next trained power']]],
   ['Everyday', [['phone', 'Phone'], ['map', 'Map'], ['scan', 'Look around for clues and trouble (hold)'], ['helmet', 'Helmet on / off'], ['photo', 'Photo mode'], ['later', 'Skip to later in the day'], ['weather', 'Rain on / off'], ['mute', 'Mute the phone']]],
   ['Answers', [['opt1', 'First answer'], ['opt2', 'Second answer'], ['opt3', 'Third answer'], ['opt4', 'Fourth answer'], ['confirm', 'Confirm'], ['cancel', 'Cancel']]],
 ];
 export const NAME = Object.fromEntries(GROUPS.flatMap(g => g[1]));
 export const STD = {
   fwd: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], ascend: ['Space'], descend: ['KeyC'], boost: ['ShiftLeft', 'ShiftRight'],
-  punch: ['Mouse0'], heat: ['Mouse2'], block: ['KeyB', 'KeyX'], grab: ['KeyE'], slam: ['KeyF'], stare: ['KeyQ', 'Mouse1'], arrest: ['KeyR'], speak: ['KeyV'],
+  punch: ['Mouse0'], heat: ['Mouse2'], block: ['KeyB', 'KeyX'], grab: ['KeyE'], slam: ['KeyF'], stare: ['KeyQ', 'Mouse1'], arrest: ['KeyR'], speak: ['KeyV'], power: ['KeyZ'], nextpower: ['KeyL'],
   phone: ['KeyP'], map: ['KeyM'], scan: ['Tab'], helmet: ['KeyH'], photo: ['KeyG'], later: ['KeyT'], weather: ['KeyY'], mute: ['KeyN'],
   opt1: ['Digit1'], opt2: ['Digit2'], opt3: ['Digit3'], opt4: ['Digit4'], confirm: ['Enter'], cancel: ['Backspace'],
 };
 // standard gamepad layout. The four directions of the D-pad also give the answers when somebody asks him something.
-export const PAD_STD = { ascend: 0, descend: 1, punch: 2, grab: 3, block: 4, slam: 5, heat: 6, boost: 7, map: 8, speak: 10, arrest: 11, phone: 12, scan: 13, stare: 14, helmet: 15 };
+export const PAD_STD = { ascend: 0, descend: 1, punch: 2, grab: 3, block: 4, slam: 5, heat: 6, boost: 7, map: 8, speak: 10, arrest: 11, phone: 12, scan: 13, stare: 14, power: 15 };
 export const PAD_NAME = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L3', 'R3', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right'];
 
 export const keysOf = a => settings.keys?.[a] || STD[a] || [];
