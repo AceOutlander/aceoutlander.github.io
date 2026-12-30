@@ -4,6 +4,8 @@ export { SW, SH };
 export const C = { bg: '#0c0d11', card: '#16181f', card2: '#1d2029', line: '#272a34', text: '#ece8df', dim: '#8d919d', accent: '#ff5a3c', teal: '#35c9b3', gold: '#e9b24a', red: '#e0453a', green: '#58c27a', blue: '#6fa8dc' };
 export const TOP = 150, BOT = SH - 46, PAD = 18, W = SW - PAD * 2;
 export const money = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+// the same, short enough for a tight spot: $1.25M, $3.4B, $1.00T
+export const short = n => { const a = Math.abs(n), s = n < 0 ? '−$' : '$'; for (const [v, u] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M']]) if (a >= v) return s + (a / v).toFixed(a / v >= 100 ? 0 : a / v >= 10 ? 1 : 2) + u; return money(n); };
 export const vis = (y, h) => y + h > TOP - 20 && y < BOT + 20;
 
 export function card(H, y, h, col = C.card, x = PAD, w = W, r = 22) { H.rr(x, y, w, h, r); H.g.fillStyle = col; H.g.fill(); }

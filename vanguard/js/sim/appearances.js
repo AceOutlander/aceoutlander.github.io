@@ -134,7 +134,7 @@ export class Appearances {
     const app = this.app; for (const g of this.cast) if (g.state === S.SCRIPT) { g.state = S.WALK; g.fx = app.player.pos.x; g.fz = app.player.pos.z; app.crowd._flee(g, 2, Math.random() * 0.5); } app.crowd.alarm(this.x, this.z, 50, 2); app.rep.nudge(-6, 6, 'attacked your own event'); this._report(this.kind === 'press' ? `Live on air: Vanguard attacks press conference on ${this.place}` : `Horror at fan event on ${this.place}. Vanguard "just started"`, 'bad'); this.mission.state = 'failed'; this._over();
   }
   _finish(how) {
-    this.app.progress.appeared(how === 'good');
+    this.app.progress.appeared(how === 'good'); if (how === 'good') this.app.phone?.os?.pay?.(2500 + Math.round(this.app.rep.love * 30), 'Public appearance');
     const app = this.app, cold = this.said.filter(t => t === 'cold').length; if (how === 'good') { this._crowd(cold > 1 ? 'fear' : 'cheer'); this.mission.state = 'done'; if (this.kind === 'press') this._report(cold > 1 ? 'Vanguard to reporters: "Keep this friendly." Room falls silent' : this.said.includes('humble') ? 'Vanguard wins over the press with rare honesty' : 'Charm offensive: Vanguard has reporters laughing', cold > 1 ? 'bad' : 'good'); else { this._report(`Vanguard meets ${this.greeted} fans on ${this.place}. "He knew my name"`, 'good'); app.rep.nudge(2, 0, 'met your fans'); } }
     else { this.mission.state = 'done'; app.rep.nudge(-1.5, 0, 'walked out early'); this._report(this.kind === 'press' ? 'Vanguard walks out in the middle of a press conference' : 'Fans disappointed as Vanguard leaves after seconds', 'bad'); } this._over();
   }

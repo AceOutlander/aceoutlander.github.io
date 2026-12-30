@@ -1,6 +1,6 @@
 // The phone itself: a home screen of invented apps around HARK, a wallet, texts and calls that change things in the
 // city, and what it remembers between visits. Everything is drawn on the same canvas HARK uses and runs offline.
-import { C, SW, SH, TOP, BOT, PAD, W, icon, money } from './osui.js';
+import { C, SW, SH, TOP, BOT, PAD, W, icon, money, short } from './osui.js';
 import { CONTACTS, BEATS, CALLS, ACH, pick } from './ostext.js';
 import { Sponsors } from './sponsors.js';
 import { APPS_TALK } from './apps_talk.js';
@@ -12,7 +12,8 @@ export const WALLS = [['Harbour night', '#0a1428', '#1d4a6b', 0], ['First light'
 export const CASES = [['Graphite', 0x15161a, 0], ['Bone', 0xd9d4c7, 0], ['Signal red', 0xa8231c, 300], ['Deep sea', 0x0f3d5c, 300], ['Gold', 0xb08a3c, 2500], ['Fan-made (pink)', 0xff7eb6, 150]];
 export const RINGS = [['Classic', [[880, 0], [1100, 0.16], [880, 0.32], [1100, 0.48]]], ['Harbour bell', [[523, 0], [392, 0.3]]], ['Fanfare', [[392, 0], [523, 0.12], [659, 0.24], [784, 0.4]]], ['Pager', [[1500, 0], [1500, 0.12], [1500, 0.24]]]];
 const ORDER = ['hark', 'pings', 'dial', 'lens', 'roll', 'beam', 'map', 'calder', 'spons', 'wire', 'spin', 'jot', 'skies', 'record', 'swoon', 'rise', 'storm', 'set'];
-const fresh = () => ({ v: 1, money: 1200, tx: [], th: {}, un: {}, ask: {}, wall: 0, ring: 0, case: 0, own: {}, pics: [], notes: [], hi: { stack: 0, dodge: 0 }, ach: {}, flags: {}, marks: [], date: {}, tint: 0, best: 0, given: 0, asked: 0, dirty: 0 });
+const GIFT = '6db9a2fcd61f1e63767fd505ce9df6d85fe5b52f8b07b721d9418ce30be3cea1';
+const fresh = () => ({ v: 1, money: 0, seized: 0, tx: [], th: {}, un: {}, ask: {}, wall: 0, ring: 0, case: 0, own: {}, pics: [], notes: [], hi: { stack: 0, dodge: 0 }, ach: {}, flags: {}, marks: [], date: {}, tint: 0, best: 0, given: 0, asked: 0, dirty: 0 });
 const cl = (x, lo, hi, or) => Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : or;
 
 export class PhoneOS {
@@ -31,7 +32,7 @@ export class PhoneOS {
   data() { const s = this.s; return { ...s, money: Math.round(s.money), tx: s.tx.slice(0, 24), pics: this.pics.slice(0, 8).map(p => ({ u: p.u, cap: p.cap, k: p.clip ? 1 : 0 })).filter(p => p.u), sp: this.sponsors.data(), ask: {} }; }
   load(d) {
     if (!d || typeof d !== 'object') return; const s = this.s = fresh(), str = (x, n) => String(x ?? '').slice(0, n);
-    s.money = cl(d.money, -1e9, 1e12, 1200); s.tx = (Array.isArray(d.tx) ? d.tx : []).slice(0, 24).map(t => ({ n: cl(t?.n, -1e12, 1e12, 0), w: str(t?.w, 60), c: str(t?.c, 8) }));
+    s.money = cl(d.money, -1e9, 9e15, 0); s.seized = cl(d.seized, 0, 99, 0); s.tx = (Array.isArray(d.tx) ? d.tx : []).slice(0, 24).map(t => ({ n: cl(t?.n, -1e12, 1e12, 0), w: str(t?.w, 60), c: str(t?.c, 8) }));
     if (d.th && typeof d.th === 'object') for (const k in CONTACTS) if (Array.isArray(d.th[k])) s.th[k] = d.th[k].slice(-30).map(m => ({ m: m?.m ? 1 : 0, t: str(m?.t, 400), f: m?.f ? str(m.f, 40) : undefined }));
     for (const k of ['wall', 'ring', 'case', 'tint']) s[k] = Math.round(cl(d[k], 0, 20, 0)); s.wall %= WALLS.length; s.ring %= RINGS.length; s.case %= CASES.length;
     for (const k of ['own', 'ach', 'flags', 'date']) if (d[k] && typeof d[k] === 'object') for (const j in d[k]) if (j.length < 30) s[k][j] = typeof d[k][j] === 'number' ? cl(d[k][j], 0, 1e9, 0) : d[k][j] ? 1 : 0;
@@ -102,6 +103,25 @@ export class PhoneOS {
     const over = o.run?.(this), r = typeof over === 'string' ? over : o.r; if (r) this.q.push({ t: 1.1, f: () => this.text(who, r, { silent: this.phone.isOpen }) }); this.save();
   }
 
+  // ---- money that is not from sponsors: the city's thanks, and a share of what is taken from the mafia. Paid in one lump now and then
+  earn(e) {
+    if (!e || e.theirs || !(e.witnesses > 0)) return; let n = 0;
+    if (e.type === 'rescue') n = e.detail?.big ? 6000 : Math.min(2500, 250 * Math.max(1, e.saved || 1)); else if (e.type === 'crime_stopped' && !e.lethal && !e.killed) n = 200; else if (e.type === 'plane' && /landed|saved/.test(e.outcome || '')) n = 15000;
+    if (n) { this.due = (this.due || 0) + n; this.dueT = Math.min(this.dueT ?? 20, 20); }
+  }
+  _earnings(dt) {
+    if (this.due > 0 && (this.dueT -= dt) <= 0) { this.pay(this.due, 'City reward fund'); this.due = 0; this.dueT = 20; }
+    const F = this.app.family?.s?.f; if (F) { const shut = Object.values(F).filter(f => f && f.st === 'shut').length; if (shut > this.s.seized) { for (let i = this.s.seized; i < shut; i++) this.pay(40000 * (i + 1), 'Seized mafia cash: your share'); this.s.seized = shut; this.save(); } }
+    const el = this._nameEl || (this._nameEl = document.querySelector('.hud-name')), t = this.s.flags.goat ? 'VANGUARD · THE GOAT' : 'VANGUARD'; if (el && this._nameT !== t) { this._nameT = t; el.textContent = t; }
+  }
+  // a code typed in the pause menu. Returns what to tell him
+  async redeem(text) {
+    const t = String(text || '').trim().toLowerCase(); if (!t || !globalThis.crypto?.subtle) return 'That does nothing.';
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('vg1|' + t)), h = [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+    if (h !== GIFT) return 'That does nothing.'; if (this.s.flags.goat) return 'Already used on this save.';
+    this.s.flags.goat = 1; this.pay(999999999999, 'A gift'); this.news('WHO IS THE RICHEST MAN IN HARROW BAY? AS OF TODAY, VANGUARD', 'neutral'); this.save(); return 'THE GOAT. 99,999,999,999 is in your account, and there is something new at home.';
+  }
+
   // ---- being told things
   notify(title, text, appId, o = {}) {
     const ph = this.phone, mode = ph.notify, A = this.app; if (appId) this.badge[appId] = (this.badge[appId] || 0) + 1;
@@ -127,7 +147,7 @@ export class PhoneOS {
     const app = this.app, P = app.progress, rep = app.rep; if (!P || !rep) return; this.wired = true;
     const was = P.appeared.bind(P); P.appeared = good => { was(good); if (good) this.pay(2500 + Math.round(rep.love * 15), 'Appearance fee'); };
     const note = rep.note.bind(rep); rep.note = (why, love, fear, who) => { if (this.live.on && love && !this._in) { const x = love * 0.5, l = rep.love; rep.love = Math.max(0, Math.min(100, l + x)); love += rep.love - l; } return note(why, love, fear, who); };
-    app.log.on(e => { this.sponsors.event(e); this.live.event(e); this.reg.lens.event?.(this, e); });
+    app.log.on(e => { try { this.earn(e); } catch (x) { console.error(x); } this.sponsors.event(e); this.live.event(e); this.reg.lens.event?.(this, e); });
     this.applyCase(); this.applyTint();
   }
   applyTint() { const T = TINTS[this.s.tint] || TINTS[0], w = this.app.wardrobe; for (const m of w?.mats || []) m.color?.setHex(T[1]); }
@@ -136,7 +156,7 @@ export class PhoneOS {
     if (this.banner && (this.banner.t -= dt) <= 0) { this.banner = null; H.dirty = true; }
     for (const j of this.q.slice()) if ((j.t -= dt) <= 0) { this.q.splice(this.q.indexOf(j), 1); try { j.f(); } catch (e) { console.error(e); } }
     if (this.quiet || this.t < 20) return;
-    this.sponsors.step(dt); this.live.step(dt);
+    this.sponsors.step(dt); this.live.step(dt); if (!this._earnOff) try { this._earnings(dt); } catch (e) { this._earnOff = true; console.error(e); }
     const k = this.call;
     if (k) {
       k.t += dt; if (k.st === 'ring') { if ((k.ringT -= dt) <= 0) { k.ringT = 2.4; this.ring(); H.dirty = true; } if (k.t > 15) this.hangUp(true); }
@@ -168,7 +188,7 @@ export class PhoneOS {
   count(id) { if (id === 'pings') { let n = 0; for (const k in this.s.un) n += this.s.un[k] || 0; return n; } if (id === 'hark') return this.phone.feed.unread; if (id === 'spons') return this.sponsors.s.offers.length + this.sponsors.s.deals.filter(d => d.job).length; return this.badge[id] || 0; }
   drawHome(H) {
     const g = H.g, app = this.app; this.wall(H);
-    g.fillStyle = '#fff'; H.font(92, 300); g.textAlign = 'center'; g.fillText(app.daytime.clock(), SW / 2, 196); H.font(24, 500); g.globalAlpha = 0.85; g.fillText(`Harrow Bay · ${app.weather?.rain > 0.4 ? 'Rain' : (app.env?.nightU?.value || 0) > 0.5 ? 'Clear night' : 'Clear'} · ${money(this.s.money)}`, SW / 2, 240); g.globalAlpha = 1; g.textAlign = 'left';
+    g.fillStyle = '#fff'; H.font(92, 300); g.textAlign = 'center'; g.fillText(app.daytime.clock(), SW / 2, 196); H.font(24, 500); g.globalAlpha = 0.85; g.fillText(`Harrow Bay · ${app.weather?.rain > 0.4 ? 'Rain' : (app.env?.nightU?.value || 0) > 0.5 ? 'Clear night' : 'Clear'} · ${short(this.s.money)}`, SW / 2, 240); g.globalAlpha = 1; g.textAlign = 'left';
     const s = 104, cw = (SW - 40) / 4, y0 = 300;
     ORDER.forEach((id, i) => {
       const A = this.reg[id], x = 20 + (i % 4) * cw + (cw - s) / 2, y = y0 + Math.floor(i / 4) * 186; icon(H, id, A.col, x, y, s);

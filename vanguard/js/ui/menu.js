@@ -6,7 +6,7 @@ import { POWERS } from '../sim/progress.js';
 const CONTROLS = [
   ['Move', 'move'], ['Look', 'look'], ['Take off / up', 'ascend'], ['Down / land', 'descend'], ['Boost / super speed', 'boost'], ['Punch', 'punch'], ['Block (hold; X works too)', 'block'],
   ['Heat vision', 'heat'], ['Stare (eyes glow)', 'stare'], ['Grab / put down', 'grab'], ['Throw (while holding)', 'punch'], ['Shockwave landing (in the air)', 'slam'], ['Arrest', 'arrest'],
-  ['Speak', 'speak'], ['Phone', 'phone'], ['Map', 'map'], ['Skip to later in the day', 'later'], ['Rain on / off', 'weather'], ['Mute the phone', 'mute'], ['Photo mode', 'photo'], ['Pause', 'pause'],
+  ['Speak', 'speak'], ['Phone', 'phone'], ['Map', 'map'], ['Skip to later in the day', 'later'], ['Rain on / off', 'weather'], ['Mute the phone', 'mute'], ['Helmet on / off', 'helmet'], ['Photo mode', 'photo'], ['Pause', 'pause'],
 ];
 
 const SKIES = { changes: 'Changes', clear: 'Clear', rain: 'Rain' };
@@ -63,7 +63,7 @@ export class Menu {
         <div class="m-list">${btn('play', app.progress?.found ? 'Continue' : 'Play', app.progress?.found ? `Rank ${app.progress.rank} · love ${Math.round(app.rep.love)} · fear ${Math.round(app.rep.fear)}` : '')}${btn('settings', 'Settings')}${btn('controls', 'Controls')}${app.progress?.found ? btn('restart', 'New game', 'Start again with a clean record') : ''}</div>
         <p class="m-foot">v${VERSION} · ${app.gfx.isWebGPU ? 'WebGPU' : 'WebGL2'} · <a href="CREDITS.md" target="_blank" rel="noopener">Credits</a></p></div>`;
     } else if (name === 'pause') {
-      R.innerHTML = `<div class="m-panel"><h2>Paused</h2><div class="m-list">${btn('resume', 'Resume')}${btn('suits', 'Suits')}${btn('training', 'Training' + (app.progress.points > 0 ? `<i class="m-badge">${app.progress.points}</i>` : ''))}${btn('record', 'Record')}${btn('forget', 'Reset reputation', 'Love, Fear, police and the mood on the street')}${btn('home', 'Go home', 'The penthouse')}${btn('photo', 'Photo mode')}${btn('settings', 'Settings')}${btn('controls', 'Controls')}${btn('restart', 'New game', 'Start again with a clean record')}</div></div>`;
+      R.innerHTML = `<div class="m-panel"><h2>Paused</h2><div class="m-list">${btn('resume', 'Resume')}${btn('suits', 'Suits')}${btn('training', 'Training' + (app.progress.points > 0 ? `<i class="m-badge">${app.progress.points}</i>` : ''))}${btn('record', 'Record')}${btn('forget', 'Reset reputation', 'Love, Fear, police and the mood on the street')}${btn('home', 'Go home', 'The penthouse')}${btn('photo', 'Photo mode')}${btn('settings', 'Settings')}${btn('controls', 'Controls')}${btn('code', 'Enter a code')}${btn('restart', 'New game', 'Start again with a clean record')}</div></div>`;
     } else if (name === 'suits') {
       const W = app.wardrobe; R.innerHTML = `<div class="m-title m-side"><h2>Suits</h2><div class="m-list">${W.names().map(k => btn('wear:' + k, W.list[k].label + (W.want === k ? '<i class="m-badge">worn</i>' : ''), W.list[k].description)).join('')}${btn('back', 'Back')}</div></div>`; this._cam = null; this.focus = W.names().indexOf(W.want);
     } else if (name === 'training') {
@@ -150,6 +150,7 @@ export class Menu {
     if (id === 'play' || id === 'resume') { this.resume(); if (this.app.progress?.repaired) { this.app.progress.repaired = false; this.app.progress.save(); setTimeout(() => this.app.hud.toast('Reputation repaired', 'Punches had been counting hits that never happened. Love and Fear are back to neutral; your rank, suits and record are kept.'), 2500); } if (id === 'play' && !this.app.progress?.found) this.app.intro?.begin(); }
     else if (id === 'settings' || id === 'controls') this.show(id);
     else if (id === 'back') this.back();
+    else if (id === 'code') { const t = window.prompt('Code'); if (t) this.app.phone?.os?.redeem(t).then(m => this.app.hud?.toast('Code', m)); }
     else if (id === 'forget') { const b = this.root.querySelector('[data-act=forget]'); if (this.sure !== 'forget') { this.sure = 'forget'; b.innerHTML = 'Sure?<small>Love and Fear go back to neutral and the police go home. Your rank and record stay. Press again.</small>'; setTimeout(() => { if (this.sure === 'forget') { this.sure = null; if (b.isConnected) b.innerHTML = 'Reset reputation<small>Love, Fear, police and the mood on the street</small>'; } }, 5000); return; } this.sure = null; this.app.rep.reset('you reset your reputation'); this.app.progress.save(); this.resume(); this.app.hud.toast('Reputation reset', 'The city has not made up its mind about you. Your rank, suits and record are untouched.'); }
     else if (id === 'restart') { if (this.sure !== 'restart') { this.sure = 'restart'; const b = this.root.querySelector('[data-act=restart]'); b.innerHTML = 'Sure?<small>Rank, training and record will be gone. Press again.</small>'; setTimeout(() => { this.sure = null; }, 4000); return; } this.app.progress.wipe(); const u = new URL(location.href); u.searchParams.set('auto', ''); location.href = u.toString().replace('auto=', 'auto'); }
   }
