@@ -18,7 +18,7 @@ const V = () => new THREE.Vector3(), pick = a => a[Math.floor(Math.random() * a.
 export const MOVES = ['fist', 'heat', 'ram', 'car', 'shock'];
 export const RULE = 25, AWE = { finished: 100, humiliated: 100, spared: 45 };
 const RETURN = { finished: 600, humiliated: 420, spared: 540 };          // seconds of play until somebody comes
-const fresh = () => ({ warned: 0, foe: 0, round: 1, outcome: '', awe: 0, last: '', used: {}, losses: 0, wins: 0, back: 0, ally: 0, good: 0, leak: 70, roof: 190, plan: 400, heard: 0, plans: 0, sins: 0, lied: 0, trust: 80, suspect: 0, sorry: 0, why: '', done: [] });
+const fresh = () => ({ warned: 0, foe: 0, round: 1, outcome: '', awe: 0, last: '', used: {}, losses: 0, wins: 0, back: 0, ally: 0, good: 0, leak: 70, roof: 190, plan: 400, heard: 0, plans: 0, sins: 0, lied: 0, trust: 80, strikes: 0, heat3: 0, calm: 0, suspect: 0, sorry: 0, why: '', done: [] });
 
 export class Saga {
   constructor(app) {
@@ -36,11 +36,11 @@ export class Saga {
   get canSend() { const s = this.s; return !(s.outcome === 'finished' && s.back > 0) && !(s.outcome === 'peace'); }
 
   // ---------------------------------------------------------------- the save
-  data() { const s = this.s; return { ...s, awe: +s.awe.toFixed(1), back: Math.round(s.back), leak: Math.round(s.leak), roof: Math.round(s.roof), plan: Math.round(s.plan) }; }
+  data() { const s = this.s; return { ...s, awe: +s.awe.toFixed(1), back: Math.round(s.back), leak: Math.round(s.leak), heat3: +(s.heat3 || 0).toFixed(2), calm: Math.round(s.calm || 0), roof: Math.round(s.roof), plan: Math.round(s.plan) }; }
   load(d, beat = 0) {
     const s = this.s = fresh(); this.doubt = 270; this.late = 0;          /* back in a city that is still afraid: half a minute, not five */
     if (d && typeof d === 'object') {
-      for (const k of ['warned', 'foe', 'round', 'awe', 'losses', 'wins', 'back', 'ally', 'good', 'leak', 'roof', 'plan', 'heard', 'plans', 'broke', 'next', 'sins', 'lied', 'trust', 'suspect', 'sorry']) s[k] = num(d[k], 0, k === 'foe' ? FOES.length - 1 : k === 'awe' || k === 'trust' ? 100 : 9999, s[k]); if (typeof d.why === 'string') s.why = d.why.slice(0, 160);
+      for (const k of ['warned', 'foe', 'round', 'awe', 'losses', 'wins', 'back', 'ally', 'good', 'leak', 'roof', 'plan', 'heard', 'plans', 'broke', 'next', 'sins', 'lied', 'trust', 'suspect', 'sorry', 'strikes', 'heat3', 'calm']) s[k] = num(d[k], 0, k === 'foe' ? FOES.length - 1 : k === 'awe' || k === 'trust' ? 100 : 9999, s[k]); if (typeof d.why === 'string') s.why = d.why.slice(0, 160);
       s.round = Math.max(1, s.round); if (['finished', 'spared', 'humiliated', 'peace'].includes(d.outcome)) s.outcome = d.outcome; if (MOVES.includes(d.last)) s.last = d.last; s.done = (Array.isArray(d.done) ? d.done : []).filter(q => typeof q === 'string').slice(-12).map(q => q.slice(0, 40));
       if (d.sins === undefined && s.warned && !s.wins && !s.losses && this.app.rep.history?.some(h => /killed|crushed|to death|brought down a building/.test(h.why))) s.sins = s.warned === 1 ? 2 : 9;          /* a save from before promises counted: one more is enough */
     } else if (beat > 0) { s.warned = 1; s.outcome = 'spared'; s.wins = 1; s.round = 2; s.last = 'fist'; s.back = 240; }          /* beaten before there was a story: they lived, and they remember it */
@@ -77,7 +77,7 @@ export class Saga {
     if (bad && !ev.witnesses) return;          /* nobody saw it: it is not counted against his word */
     if (bad) { if (ev.type === EV.CIVILIAN_HURT || ev.type === EV.BUILDING_DOWN || ev.type === EV.ATTACK_POLICE) s.good = Math.max(0, s.good - (ev.type === EV.BUILDING_DOWN ? 3 : 2));          /* one bad day does not wipe out every good one */ if (s.awe > 0) s.awe = Math.min(100, s.awe + Math.min(6, 2 * (ev.killed || 1))); if (s.ally || s.outcome === 'peace') this.break(); else this._word(ev); return; }
     if (!ev.witnesses || by) return; const arrest = ev.type === EV.CRIME_STOPPED && !ev.lethal && ['arrest', 'knockout'].includes(ev.method), plane = ev.type === EV.PLANE && /landed|saved/.test(ev.outcome || '');
-    if (ev.type !== EV.RESCUE && !arrest && !plane) return; const was = this.rules; s.good += plane ? 3 : 1; s.awe = Math.max(0, s.awe - (plane ? 22 : ev.type === EV.RESCUE ? 6 : 5));
+    if (ev.type !== EV.RESCUE && !arrest && !plane) return; const was = this.rules; s.good += plane ? 3 : 1; if (s.strikes > 0 && (s.ally || s.outcome === 'peace') && this.app.rival.on && this.app.rival.visiting) this.app.rival.eased();          /* a good deed done together takes a strike off */ s.awe = Math.max(0, s.awe - (plane ? 22 : ev.type === EV.RESCUE ? 6 : 5));
     if (was && !this.rules) { this.app.hud.toast('Harrow Bay', 'Somebody on the street looked at you and did not look away. They are not kneeling any more.', ''); this.app.news.push('"He helped my neighbor up." Harrow Bay slowly comes out of hiding', 'good'); }
   }
   // one clear line: why they are here

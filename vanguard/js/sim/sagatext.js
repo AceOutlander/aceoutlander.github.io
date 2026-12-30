@@ -83,3 +83,14 @@ Object.assign(SAY, {
   recalled: ['They are calling me back. They have seen the footage. So have I.', 'I am being pulled out. Look at this street. I did this.'],
 });
 export const HYP = ['You came here to protect them. Look around you.', 'Who is the dangerous one now?', 'That was not me. Everybody saw that it was not me.', 'They sent you to save this street. Count what is left of it.'];
+
+// Hitting Halcyon while they are on his side: three strikes, each answered differently, the fourth ends it.
+Object.assign(ALLYSAY, {
+  strike1: ['Watch it.', 'Careful. I count those.', 'Easy. Same side, remember?', 'I will call that a twitch.'],
+  strike2: ['That was not an accident. Stop.', 'Twice. Do not make it a habit.', 'I felt that one. Stop.', 'Look at me. Whatever this is, stop it.'],
+  strike3: ['Do that again and I will not forgive you.', 'Last warning. I mean it.', 'Once more, and we are finished. Choose.', 'I am standing right here. Hit me again and see what I become.'],
+  strike4: ['So that is who you are.', 'I warned you. Three times.', 'Then we are done being friends.', 'I should have known.'],
+  forgiven: ['Fine. We are good.', 'All right. Clean slate.', 'I have stopped counting. For now.', 'Forgotten. Mostly.'],
+  eased: ['That, I can respect. One less on your tab.', 'Good work. I will let one go.', 'That is the man I agreed to work with.', 'Keep doing that and I forget the rest.'],
+  gossip: ['did Vanguard just HIT Halcyon?? trouble in paradise??', 'uh. Vanguard and Halcyon are not looking friendly right now', 'mom and dad are fighting (Vanguard just swung at Halcyon)', 'I thought they were a team?? he just lit Halcyon up'],
+});

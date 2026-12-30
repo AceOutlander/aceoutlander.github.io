@@ -90,11 +90,35 @@ export class Rival {
   // ---------------------------------------------------------------- being hurt
 
   hurt(n, dx, dy, dz, v, how) {
-    if (this.visiting && this.on && this.state !== 'gone') return this._struck(); if (this.state === 'haul') return; if (!this.fighting || this.state === 'arrive' || this.guard > 0 && how !== 'clash') return;
+    if (this.visiting && this.on && this.state !== 'gone') { if (this._ally()) return; return this._struck(); }          /* an ally: only a fist or the beam counts (punched, burned); splash, debris and thrown cars are accidents */ if (this.state === 'haul') return; if (!this.fighting || this.state === 'arrive' || this.guard > 0 && how !== 'clash') return;
     n *= 0.66 / (1 + 0.2 * (Math.min(4, this.round) - 1)); if (this.stage === 1) n *= 1.2; const cut = this.state === 'drop' || (this.state === 'toss' && this.got); if (cut) { n *= 0.4; v = 0; }          /* busy with a building: he can hurt them, not stop them, except by being quick about it */ const key = { punch: 'fist', heat: 'heat', clash: 'heat', ram: 'ram', 'head-on': 'ram', car: 'car', shockwave: 'shock' }[how]; if (key) this.used[key] = (this.used[key] || 0) + n;
     const gate = GATE[this.stage]; this.hp = Math.max(gate, this.hp - n); this.log.push([+this.app.time.toFixed(1), how, +n.toFixed(1)]); if (this.log.length > 80) this.log.shift();
     if (v) { this.beam = false; this.toss = this._letCar(); this.vel.set(dx * v, dy * v + 4, dz * v); this.go('tumble'); this.body.oneShot = null; this.app.audio?.play('energy_hit', this.pos.x, this.pos.y, this.pos.z, { gain: 0.9, ref: 20, wet: 0.3 }); this.app.particles.sparks(this.pos.x, this.pos.y + 1.2, this.pos.z, dx, 0.4, dz, 26, [0.5, 0.8, 1]); }
     if (this.hp <= gate + 0.01) { if (this.stage < 2) { this._part(this.stage + 1); this.guard = 1.6; this.strain = Math.min(100, this.strain + 20); this.say(this.stage === 1 ? 'air' : 'last'); this.app.fx.ring(this.pos.x, this.pos.y, this.pos.z, 20); if (this.state !== 'tumble') { this.vel.set(0, 30, 0); this.go('tumble'); } } else { this.beam = false; this.downed = true; if (this.state !== 'tumble') this.go('tumble'); } }
+  }
+  // ---- on his side, and he hits them: three strikes, then it is over
+  _ally() { const s = this.app.saga.s; return !!(s.ally || s.outcome === 'peace') && !!this.visiting && this.visiting !== 'leave' && this.on && this.state !== 'gone'; }
+  _line(k) { const L = ALLYSAY[k], M = this._ln || (this._ln = {}); M[k] = ((M[k] ?? Math.floor(Math.random() * L.length)) + 1) % L.length; return L[M[k]]; }
+  _strike(how, fx = 0, fz = 0) {
+    const app = this.app, G = app.saga, s = G.s, T = app.time; if (how === 'punch') { if (T < (this._sk || 0)) return; this._sk = T + 0.5; }
+    s.strikes = (s.strikes || 0) + 1; s.calm = 0; const n = s.strikes, w = app.rep.witnessesOf(this.pos.x, this.pos.y + 1, this.pos.z, 60);
+    if (n >= 4) { s.strikes = 0; s.heat3 = 0; this.holdT = this.confT = 0; this.speak(this._line('strike4')); if (w.count) app.rep.nudge(-3, 2, 'turned on Halcyon, who was on his side'); s.warned = s.warned || 2; G.break(); app.progress?.save?.(); return; }
+    this.speak(this._line('strike' + n)); this.body.once('stagger_back', 0.05, 1.1);          /* flinches; no health lost until it is a real fight */
+    if (n === 1) this.vel.set(fx * 9, 4, fz * 9); else if (n === 2) { this.vel.set(0, 0, 0); this.holdT = 3; } else { this.holdT = 0; this.confT = 4.5; }
+    if (w.count && T - (this._tp ?? -99) > 25) { this._tp = T; const F = app.phone?.feed; F?.post({ author: F._witness(), text: pick(ALLYSAY.gossip), tone: 'neutral', weight: 1.8 }); }          /* people talk; it costs him nothing yet */
+    app.progress?.save?.();
+  }
+  // the beam on them: every three seconds in total is a strike. A graze under half a second is nothing
+  _heat(dt) { const s = this.app.saga.s, was = this.hrun || 0; this.hgap = 0; this.hrun = was + dt; if (this.hrun < 0.5) return; s.heat3 = (s.heat3 || 0) + (was < 0.5 ? this.hrun : dt); s.calm = 0; if (s.heat3 >= 2.999) { s.heat3 = Math.max(0, s.heat3 - 3); this._strike('heat'); } }
+  eased() { const s = this.app.saga.s; if (!(s.strikes > 0)) return; s.strikes--; s.calm = 0; this.speak(this._line('eased')); }
+  forgiven() { const s = this.app.saga.s; s.strikes = 0; s.heat3 = 0; s.calm = 0; const t = this._line('forgiven'); if (this.on && this.visiting && this.state !== 'gone') this.speak(t); else this.app.phone?.os?.text?.('rival', t); this.app.progress?.save?.(); }
+  // the three marks by their name, and the beam filling towards the next one
+  _marks(dt) {
+    const s = this.app.saga.s, n = s.strikes || 0, h = s.heat3 || 0; if (this.hrun > 0 && (this.hgap = (this.hgap || 0) + dt) > 0.3) this.hrun = 0;
+    if ((n > 0 || h > 0) && (s.calm = (s.calm || 0) + dt) >= 180) { this.forgiven(); }
+    const on = (n > 0 || h > 0.01) && !!(s.ally || s.outcome === 'peace'), key = on ? n + '|' + Math.round(h / 3 * 40) + '|' + (this.hrun > 0 ? 1 : 0) : ''; if (key === this._mk) return; this._mk = key;
+    const el = this.sk || (this.sk = (() => { const d = document.createElement('div'); d.className = 'hud-strikes'; d.innerHTML = '<b></b><i></i><i></i><i></i><u><s></s></u>'; this.app.hud.root.append(d); return d; })());
+    el.classList.toggle('on', on); if (!on) return; el.firstChild.textContent = this.name; el.querySelectorAll('i').forEach((m, i) => m.className = i < n ? (i === 2 ? 'on last' : 'on') : ''); const bar = el.querySelector('u'); bar.className = h > 0.01 || this.hrun > 0 ? 'on' : ''; bar.firstChild.style.width = Math.min(100, h / 3 * 100) + '%';
   }
   // hit while they only came to talk, or to help
   _struck() { if ((this._sk = (this._sk || 0)) > this.app.time) return; this._sk = this.app.time + 1.2; if (this.visiting === 'follow' && !this.nudges++) { this.speak(pick(ALLYSAY.hit)); this.vel.y += 12; return; } const s = this.app.saga; if (this.visiting === 'leave') return; s.s.warned = s.s.warned || 2; if (s.s.ally) s.break(); else this.turnOn(); }
@@ -102,6 +126,7 @@ export class Rival {
   punched(x, y, z, fx, fy, fz) {
     if (!this.on || this.state === 'scene' || this.state === 'down' || this.state === 'gone') return false; const p = this.pos, dx = p.x - x, dy = p.y + 1.1 - y, dz = p.z - z, d = Math.hypot(dx, dy, dz); if (d > (this.state === 'flee' ? 3 : 2.3) || (d > 0.8 && (dx * fx + dy * fy + dz * fz) / d < 0.5) || !this.app.solids.clear(x, y, z, p.x, p.y + 1.1, p.z)) return false; const app = this.app;
     if (this.state === 'beaten') { app.saga.end('finished'); return true; }
+    if (this._ally()) { if (d > 0.8 && (dx * fx + dy * fy + dz * fz) / d < 0.8) return false;          /* aimed at somebody else */ app.audio?.punch(p.x, p.y + 1, p.z, 1.2); app.cam.addShake(0.3); this._strike('punch', fx, fz); return true; }
     if (this.counter === 'fist' && !['tumble', 'haul', 'seize', 'drop'].includes(this.state) && Math.random() < (this.state === 'recover' ? (this.open ? 0 : 0.36) : 0.62)) { this._read('fist'); app.audio?.play('hit_metal', p.x, p.y + 1, p.z, { gain: 0.6, ref: 12 }); app.particles.sparks((x + p.x) / 2, y, (z + p.z) / 2, 0, 0.6, 0, 16, [0.6, 0.85, 1]); this.body.once('punch_l', 0.04, 1.5); this.strike(7, -fx, 0.15, -fz, 34); return true; }
     app.audio?.punch(p.x, p.y + 1, p.z, 1.6); app.cam.addShake(0.6); const s = app.player.speed; this.hurt(8 + Math.min(9, s * 0.08), fx, Math.max(fy, 0.08), fz, 52 + Math.min(50, s * 0.4), 'punch'); return true;
   }
@@ -111,6 +136,7 @@ export class Rival {
   // heat vision on him
   burned(dt, h) {
     this.burn = 0.15; if (this.clash) return; const app = this.app; if ((this._bt = (this._bt || 0) + dt) > 0.05) { this._bt = 0; app.particles.sparks(h.x, h.y, h.z, 0, 0.5, 0, 4, [1, 0.6, 0.3]); }
+    if (this._ally()) return this._heat(dt);
     if (this.state === 'beaten') { if ((this.cook = (this.cook || 0) + dt) > 0.9) app.saga.end('finished'); return; } if (['scene', 'down', 'gone'].includes(this.state)) return; if (this.state === 'haul') return; let k = 1; if (this.counter === 'heat' && this.fighting) { k = 0.18; this.shield = 0.3; this._read('heat'); }
     this.hurt((this.state === 'tumble' ? 2 : 3.6) * dt * k, 0, 0, 0, 0, 'heat'); this.vel.addScaledVector(app.player.aim, 26 * dt);
   }
@@ -139,6 +165,8 @@ export class Rival {
 
     if (S === 'arrive') { if (d > 26) { const h = Math.hypot(dx, dz), up = dy + 4 + Math.min(240, h * 0.7), l = Math.hypot(dx, up, dz) || 1; want = Math.min(330, d * 1.6 + 20); wx = dx / l; wy = up / l; wz = dz / l; k = 5; } else if (this.visiting) { this.vel.multiplyScalar(0.1); if (this.visiting === 'follow') { this.go('follow'); this.speak(pick(ALLYSAY.join)); } else { this.go('talk'); this.then?.(); this.then = null; } } else { this.go('pose'); this.vel.multiplyScalar(0.1); app.fx.ring(P.x, P.y, P.z, 22); app.audio?.boom?.(P.x, P.y, P.z); app.cam.addShake(0.8); { const s = app.saga.s; if (s.foe > 0 && s.next) { s.next = 0; this.say('successor'); } else if (s.lied) { this.say(s.lied === 1 ? 'lied' : 'arrive'); s.lied = 0; } else if (this.round > 1) this.say('returns', s.outcome); else this.say('arrive'); app.hud.toast('Why ' + this.name + ' is here', app.saga.reason(), 'cold'); s.why = ''; } this._part(0); if (!this.told) { this.told = true; app.saga._later(4.2, () => { if (this.fighting) app.hud.toast('Block', `Hold ${app.input.label('block')} to block. Raise it just before the blow lands, and they are the one who staggers.`, 'radio'); }); } app.crowd.alarm(P.x, P.z, 90, 2); } if (this.t > 12) { this.pos.set(H.x + 20, H.y + 8, H.z); this.vel.set(0, 0, 0); } }
     else if (S === 'talk') { const l = Math.hypot(dx, dz) || 1; A.set(H.x - dx / l * 4.6, Math.max(H.y + 0.5, app.solids.groundAt(P.x, P.z) + 0.6), H.z - dz / l * 4.6).sub(P); const m = A.length(); want = Math.min(90, m * 3) ; wx = A.x / (m || 1); wy = A.y / (m || 1); wz = A.z / (m || 1); k = 5; if (d > 140) { app.saga.close(); app.saga.q = []; if (!app.saga.s.warned) app.saga.s.warned = 2; this.speak('Fly, then. I said what I came to say.'); this.leave(); } }
+    else if (S === 'follow' && (this.confT > 0 || this.holdT > 0)) {          /* struck: they stop and face him, or come and stand right in front of him */
+      this.followT -= dt; if (this.confT > 0) { this.confT -= dt; const a = p.aim, l = Math.hypot(a.x, a.z) || 1; A.set(H.x + a.x / l * 2.8, Math.max(H.y + 0.15, app.solids.groundAt(P.x, P.z) + 0.1), H.z + a.z / l * 2.8).sub(P); const m = A.length() || 1; want = Math.min(140, m * 5); wx = A.x / m; wy = A.y / m; wz = A.z / m; k = 7; this.glow = 1; } else { this.holdT -= dt; want = 0; wx = wy = wz = 0; k = 8; } this.yaw = Math.atan2(H.x - P.x, H.z - P.z); }
     else if (S === 'follow') { this.followT -= dt; const a = app.cam.yaw, f = p.speed > 20 ? 1.6 : 2.6, l = p.speed > 20 ? 3.4 : 2.7; A.set(H.x - Math.sin(a) * f - Math.cos(a) * l, Math.max(H.y + 0.9, app.solids.groundAt(P.x, P.z) + 0.5), H.z - Math.cos(a) * f + Math.sin(a) * l).sub(P).multiplyScalar(2.6); A.add(p.vel); want = Math.min(340, A.length()); wx = A.x / (want || 1); wy = A.y / (want || 1); wz = A.z / (want || 1); k = 6; if (d > 400) { this.pos.set(H.x - p.vel.x, H.y + 25, H.z - p.vel.z); this.prev.copy(this.pos); }
       if ((this._look = (this._look || 0) - dt) <= 0) { this._look = 1; const c = app.crimes.list.find(c => c.state === 'active' && c.thugs.some(th => !['arrested', 'gone', 'down'].includes(th.mode) && !th.ag.custody && !th.ag.dead) && Math.hypot(c.x - P.x, c.z - P.z) < 260 && !c.move); if (c && this.t > 4) { this.job = c; this.go('help'); } } if (this.followT <= 0) { this.speak(pick(ALLYSAY.leave)); this.leave(); } }
     else if (S === 'help') { const c = this.job; if (!c || c.state !== 'active' || this.t > 16) this.go('follow'); else { A.set(c.x, (c.y || 0) + (Math.hypot(c.x - P.x, c.z - P.z) > 25 ? 18 : 0.4), c.z).sub(P); const m = A.length() || 1; want = Math.min(120, m * 2.2 + 4); wx = A.x / m; wy = A.y / m; wz = A.z / m; k = 5; if (Math.hypot(c.x - P.x, c.z - P.z) < 5 && P.y - (c.y || 0) < 6) { c.by = 'ally'; this.helped = (this.helped || 0) + 1; for (const th of c.thugs) if (!['arrested', 'gone', 'down'].includes(th.mode) && !th.ag.dead && !th.ag.custody) { if (th.shield) app.crimes._freeShield(c, th); app.custody.arrest(c, th).bolt = false; } this.speak(pick(ALLYSAY.help)); this.body.once('point', 0.2); this.go('follow'); } } }
@@ -259,7 +287,7 @@ export class Rival {
 
   interpolate(a) { if (this.on) this.view.lerpVectors(this.prev, this.pos, a); }
   frame(dt) {
-    const show = this.fighting || this.state === 'gloat', k = show ? 1 : 0; if (this._show !== k) { this._show = k; this.el.classList.toggle('on', !!k); } if (show) { this.bars[0].style.width = this.strain + '%'; this.bars[1].style.width = this.hp + '%'; const G = this.app.guard; this.grd.style.width = G.power + '%'; const c = G.broken ? 'out' : G.on ? 'up' : ''; if (this._gc !== c) { this._gc = c; this.grd.parentNode.className = c; } }
+    this._marks(dt); const show = this.fighting || this.state === 'gloat', k = show ? 1 : 0; if (this._show !== k) { this._show = k; this.el.classList.toggle('on', !!k); } if (show) { this.bars[0].style.width = this.strain + '%'; this.bars[1].style.width = this.hp + '%'; const G = this.app.guard; this.grd.style.width = G.power + '%'; const c = G.broken ? 'out' : G.on ? 'up' : ''; if (this._gc !== c) { this._gc = c; this.grd.parentNode.className = c; } }
     if (show) { const tt = this.name + ' · public trust ' + Math.round(this.trust) + '%'; if (this._tt !== tt) { this._tt = tt; this.title.textContent = tt; } }
     if (!this.on) return; this.body.setLod(this.app.gfx.camera); this.body.update(dt); this.body.eyes(this.eyeL, this.eyeR); this.mid.copy(this.eyeL).add(this.eyeR).multiplyScalar(0.5); this.fx.setEyes(this.eyeL, this.eyeR, this.glow > 0.2 ? this.glow : 0); this.fx.setBeam(this.beam ? this.end : null, 1); if (this.shield > 0 && Math.random() < 0.5) this.app.particles.sparks(this.view.x, this.view.y + 1.1, this.view.z, Math.random() - 0.5, 0.3, Math.random() - 0.5, 2, [0.5, 0.8, 1]);
   }
