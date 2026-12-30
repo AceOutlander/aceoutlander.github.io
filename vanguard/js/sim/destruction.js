@@ -17,6 +17,7 @@ export class Destruction {
   // A hit on a building wall. opts: radius (m, the hole), depth (m), shatter (m, glass broken around it),
   // vel ({x,y,z} of what hit it; debris is thrown that way), outward (true when the thing is leaving the building)
   wallHit(box, x, y, z, nx, ny, nz, opts = {}) {
+    this.app.cameras?.hit(x, y, z, 1 + (opts.radius || 1.5));
     const { buildings, debris, particles } = this.app;
     const radius = opts.radius || 1.5, depth = opts.depth || 0.8, shatter = opts.shatter || 0;
     this.app.shops?.shatter(x, y, z, Math.max(radius + 0.6, shatter * 0.7), opts.vel?.x || 0, opts.vel?.y || 0, opts.vel?.z || 0);

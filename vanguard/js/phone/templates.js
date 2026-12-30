@@ -191,9 +191,9 @@ export const T = {
     F: { loved: ['Why are there police around OUR hero? [Leave him alone|Stand with Vanguard].'], split: ['I hate that I am relieved to see the police.'], feared: ['They are sending [tanks|soldiers]. [It will not work|He will be angry now].'] },
   },
   leak: {
-    W: ['[Found this on a dead account|Someone sent me this|This was not supposed to get out]. {place}. [Look at who is in the frame|Zoom in]. {tag}', '[Blurry but it is him|Dashcam from a parked car] on {st}. [They said nobody saw|Somebody always sees].'],
-    H: ['Leaked clip from {place}. [So what ELSE have we not seen|How many more are there]?', '[He thought nobody was watching|"No witnesses"]. {st}. [There is always a window].'],
-    N: ['Leaked clip appears to show what really happened on {place}.', 'Anonymous video contradicts official account of {place} incident.'],
+    W: ['[Found this on a dead account|Someone sent me this|This was not supposed to get out]. {place}. [Look at who is in the frame|Zoom in]. {tag}', '{cam}, {st}. [Blurry but it is him|Watch the left side of the frame|I checked it three times, it is him]. [They said nobody saw|Something always sees].'],
+    H: ['Leaked clip from {place}. [So what ELSE have we not seen|How many more are there]?', '[He thought nobody was watching|"No witnesses"]. {st}. [He forgot the {camn}|There was a {camn}].'],
+    N: ['Leaked clip appears to show what really happened on {place}. Source: {camn}.', 'Anonymous video contradicts official account of {place} incident.'],
     F: { loved: ['That {place} clip is [too blurry to prove anything|obviously edited]. [Stop spreading it|Nice try].'], split: ['The leak is real, [is it not|I recognise the street]. [I feel sick|How long has this been going on].'], feared: ['Whoever leaked {st}: [run|he will find you].'] },
     C: ['[I TOLD you|Vindicated]. {place}. [Now imagine what is on the tapes they did destroy|This is one of hundreds].'],
   },

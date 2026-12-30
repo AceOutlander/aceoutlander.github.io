@@ -44,6 +44,9 @@ export class Snapshots {
       // zoomed so that about nine metres of street fill the frame, as someone would who wants the thing itself
       const dist = from.distanceTo(t), fov = Math.max(20, Math.min(58, 2 * Math.atan((4 + Math.random() * 2.5) / dist) * 57.3));
       this.queue.push({ ev, from, target: t, at: app.time + 0.45, fov, shake: 0.6 + Math.random() * 0.8, kind: 'witness' });
+    } else if (app.rep.leaks.find(l => l.event === ev)?.cam) {          /* what that very camera has: where it hangs, the way it looks */
+      const k = app.rep.leaks.find(l => l.event === ev).cam, from = new THREE.Vector3(k.x, k.y, k.z), d = from.distanceTo(t), D = app.daytime;
+      this.queue.push({ ev, from, target: t, at: app.time + 0.3, fov: Math.max(26, Math.min(62, 2 * Math.atan(6.5 / d) * 57.3)), shake: k.kind === 'car' ? 0.4 : 0.05, kind: 'clip', skip: Math.min(k.out, d * 0.4), stamp: [k.kind === 'car' ? 'DASHCAM' : k.kind === 'signal' ? 'TRAFFIC CAM' : 'STORE CAM', (ev.place || '').toUpperCase(), `DAY ${D.day}  ${D.clock()}`] });
     } else if (app.rep.leaks.some(l => l.event === ev)) {
       // nobody on the street saw it. Somebody at a window did.
       // Try windows further off first; the first place with a clear line to it gets the shot.
@@ -144,7 +147,7 @@ export class Snapshots {
     const buf = await r.readRenderTargetPixelsAsync(this.rt, 0, 0, W, H);
     const t1 = performance.now(); this.readMs = t1 - t0 - this.renderMs;
     const lut = this._lut(), img = new ImageData(W, H), d = img.data, half = buf instanceof Uint16Array;
-    const noise = job.kind === 'leak' ? 34 : 13;
+    const noise = job.kind === 'leak' ? 34 : job.kind === 'clip' ? 24 : 13;
     for (let i = 0, n = W * H; i < n; i++) {
       const o = i * 4, g = (Math.random() - 0.5) * noise;
       if (half) { d[o] = lut[buf[o]] + g; d[o + 1] = lut[buf[o + 1]] + g; d[o + 2] = lut[buf[o + 2]] + g; }
@@ -159,6 +162,9 @@ export class Snapshots {
       const small = document.createElement('canvas'); small.width = W / 4; small.height = H / 4; small.getContext('2d').drawImage(raw, 0, 0, W / 4, H / 4);
       g.filter = 'blur(1.2px) contrast(0.85) saturate(0.7)'; g.drawImage(small, -6, -4, W + 12, H + 8); g.filter = 'none';
       g.globalAlpha = 0.35; g.drawImage(small, 2, -4, W + 12, H + 8); g.globalAlpha = 1;
+    } else if (job.kind === 'clip') {                                       // a cheap lens that never moves, with its own clock in the corner
+      const small = document.createElement('canvas'); small.width = W / 2; small.height = H / 2; small.getContext('2d').drawImage(raw, 0, 0, W / 2, H / 2); g.filter = job.stamp[0] === 'DASHCAM' ? 'contrast(1.1) saturate(0.85)' : 'contrast(1.05) saturate(0.35)'; g.drawImage(small, 0, 0, W, H); g.filter = 'none'; g.globalAlpha = 0.06; g.fillStyle = '#000'; for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1); g.globalAlpha = 1;
+      const f = Math.round(H * 0.055); g.font = `600 ${f}px ui-monospace, Consolas, monospace`; g.textBaseline = 'top'; g.shadowColor = '#000'; g.shadowBlur = 3; g.fillStyle = '#f2f2ea'; g.fillText(job.stamp[0], f * 0.7, f * 0.6); g.textAlign = 'right'; g.fillText(job.stamp[2], W - f * 0.7, f * 0.6); g.textAlign = 'left'; g.fillText(job.stamp[1], f * 0.7, H - f * 1.6); g.shadowBlur = 0;
     } else {
       g.drawImage(raw, 0, 0);
       // a hand that was not quite still: the frame ghosts along one direction

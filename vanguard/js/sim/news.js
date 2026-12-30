@@ -45,7 +45,7 @@ const T = {
   intimidate: [e => `Crowd on ${e.place} describes Vanguard's eyes "glowing red". Spokesman: a trick of the light`, e => `"He just stared at us": unease on ${e.place}`],
   police: [e => `Officer killed on ${e.place}. Suspect: Vanguard`, e => `Police union: "He is murdering our people"`],
   military: [e => `Guard units engaged by Vanguard on ${e.place}. Casualties reported`, e => `Army confirms losses in the city. "Conventional weapons are not working"`],
-  leak: [e => `Leaked clip shows what really happened on ${e.place}`, e => `Anonymous video contradicts official account of ${e.place} incident`],
+  leak: [e => `Leaked clip shows what really happened on ${e.place}`, e => `${e.detail?.cam || 'A camera'} recorded it: Vanguard, ${e.place}`],
   ran: [e => `Gunman outruns Vanguard after hold-up on ${e.place}`, e => `Suspect still at large after chase near ${e.place}`],
   missed: [e => `${cap(n2w(e.killed))} dead on ${e.place}. "We kept looking up," says neighbor`, e => `Where was Vanguard? ${cap(ppl(e.killed))} lost on ${e.place}`, e => `${e.place}: calls for help went unanswered. ${cap(n2w(e.killed))} dead`],
   ignored: [e => `Robbery on ${e.place} went ahead while Vanguard watched, say witnesses`],

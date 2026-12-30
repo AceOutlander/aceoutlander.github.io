@@ -125,7 +125,7 @@ export class Feed {
     const n = (ev.killed || 0) + (ev.hurt || 0);
     const tags = GOOD.has(categoryOf(ev)) ? TAGS.good : this.mood === 'feared' ? TAGS.fear : TAGS.bad;
     return { place, st, n: n2w(Math.max(1, ev.killed || n)), np: Math.max(1, ev.killed || n) === 1 ? 'a person' : ppl(ev.killed || n), savedp: ppl(Math.max(1, ev.saved || 1)), w: ev.witnesses, tag: tags[Math.floor(this.rng() * tags.length)],
-      quote: ev.detail?.text || '', what: ev.detail?.what || 'An emergency', where: ev.detail?.where || 'in the bay', old: 'last time', anyplace: place, foe: ev.detail?.foe || this.app.rival?.name || 'HALCYON' };
+      quote: ev.detail?.text || '', what: ev.detail?.what || 'An emergency', where: ev.detail?.where || 'in the bay', old: 'last time', anyplace: place, foe: ev.detail?.foe || this.app.rival?.name || 'HALCYON', cam: ev.detail?.cam || 'A camera', camn: (ev.detail?.cam || 'a camera').toLowerCase() };
   }
 
   _voiceList(cat, voice) {
@@ -184,6 +184,7 @@ export class Feed {
   _unknown(ev) {
     const r = this.rng, place = ev.place || 'downtown', n = ev.killed || 0, what = ev.type === 'building_down' ? 'that building' : { car: 'that car', explosion: 'the explosion' }[ev.method] || 'what happened';
     const lines = [`Does anybody know what happened on ${place}? ${n ? n + ' dead' : 'People are hurt'} and nobody saw anything.`, `They are saying "cause unknown" about ${what} on ${place}. Things do not just do that.`, `No footage of ${place} at all? In this city? Somebody is sitting on a video.`, `My cousin lives near ${place}. Says there was a noise and then ${what}. No one in the sky. No one anywhere.`, `Gas main. Bad concrete. Or you-know-who. Pick one, nobody can prove any of it. #${place.replace(/[^A-Za-z0-9]/g, '')}`];
+    if (ev.blind) { lines[2] = `There IS footage of ${place}. ${ev.blind}. You see it happen. You do not see who.`; lines[1] = `Watched the ${ev.blind.toLowerCase()} clip from ${place} nine times. ${what[0].toUpperCase() + what.slice(1)}, and nobody in the frame.`; }
     const k = Math.floor(r() * lines.length); for (let i = 0; i < (n > 2 || ev.type === 'building_down' ? 2 : 1); i++) { const text = lines[(k + i * 2) % lines.length]; this._later(10 + i * 25 + r() * 20, () => this.post({ author: this._witness(), text, tone: 'neutral', weight: 1.2 })); }
   }
   _say(ev, cat, voice, delay, opts = {}) {

@@ -54,7 +54,7 @@ export class Powers {
       const prop = app.props.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t, this._ray4 || (this._ray4 = {})); if (prop) t = this._ray4.t;
       const rv = app.rival?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (rv) t = rv; const cd = app.conductor?.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (cd) t = cd; const gm = app.stadium?.foe?.ray(o.x, o.y, o.z, aim.x, aim.y, aim.z, t); if (gm) t = gm;
       this.hit.set(o.x + aim.x * t, o.y + aim.y * t, o.z + aim.z * t);
-      const h = this.hit;
+      const h = this.hit; app.cameras?.beam(o, aim, t);
       this._acc += dt;
       if (h.distanceToSquared(this.burnAt) > 1.2) { this.burnAt.copy(h); this.burnT = 0; } else this.burnT += hot;
       if (gm) app.stadium.foe.burned(hot, h);
@@ -403,7 +403,7 @@ export class Powers {
 
   // A shockwave landing at (x, y, z): power 1 is an ordinary slam.
   shockwave(x, y, z, power = 1) {
-    const app = this.app, crowd = app.crowd;
+    const app = this.app, crowd = app.crowd; app.cameras?.hit(x, y, z, 9 * power);
     const R = 15 * power;
     let hurt = 0, killed = 0; const by = {};
     for (const ag of crowd.around(x, z, R).slice()) {

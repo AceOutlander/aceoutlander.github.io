@@ -74,7 +74,7 @@ export class Reputation {
   cause(x, y, z, r = 90) {
     const t = this.app.time, L = this._lastCause; if (L && Math.abs(t - L.t0) < 0.05 && Math.hypot(x - L.x, z - L.z) < 40) return L;
     const p = this.app.player.pos, a = this.witnessesOf(x, y, z, r), b = Math.hypot(p.x - x, p.y - y, p.z - z) > 3 ? this.witnessesOf(p.x, p.y, p.z, r) : { ids: [], filmed: 0 }, ids = [...new Set([...a.ids, ...b.ids])];
-    return this._lastCause = { t0: t, t, x, z, w: { count: ids.length, filmed: Math.max(a.filmed, b.filmed), ids }, dl: 0, df: 0, k: 0, h: 0 };
+    return this._lastCause = { t0: t, t, x, z, hx: p.x, hy: p.y, hz: p.z, w: { count: ids.length, filmed: Math.max(a.filmed, b.filmed), ids }, dl: 0, df: 0, k: 0, h: 0 };
   }
   // he has just laid hands (or eyes) on this thing: it remembers who was watching. Doing it again while people gather adds them.
   tag(o, x, y, z) {
@@ -142,7 +142,8 @@ export class Reputation {
       if (df > 0) { const tot = Math.max(c.df, df); this.fear = clamp(before.fear + tot - c.df, 0, 100); c.df = tot; }
     }
     else if (seen) this._apply(e, w);
-    else if ((e.killed || e.hurt) && (c ? !c.leak && (c.leak = true) && Math.random() < 0.06 : Math.random() < 0.18)) this.leaks.push({ event: ev, at: this.app.time + 40 + Math.random() * 80 });
+    /* nobody was there. Only a camera that is really there can have it, and only when it had him in view too (sim/cameras.js) */
+    else if ((e.killed || e.hurt) && !c?.leak && this.app.cameras) { const s = this.app.cameras.saw(e, c); if (s.cam) { if (c) c.leak = true; const l = { event: ev, at: this.app.time + 70 + Math.random() * 40, cam: s.cam }; this.leaks.push(l); this.app.cameras.warn(l); } else if (s.blind) ev.blind = s.blind.label; }
     // witnesses react: some start filming, the rest decide what they think of him
     if (seen && this.app.crowd) this.app.crowd.witnessed(e, w);
     const d = { love: this.love - before.love, fear: this.fear - before.fear }; this.note(ev.why, d.love, d.fear, w.count + (w.count === 1 ? ' witness' : ' witnesses'));
@@ -204,11 +205,12 @@ export class Reputation {
     const t = this.app.time;
     for (let i = this.leaks.length - 1; i >= 0; i--) {
       const l = this.leaks[i];
+      if (l.cam && this.app.cameras.lost(l)) { this.leaks.splice(i, 1); this.app.cameras.gone(l); continue; }          /* no camera, no clip */
       if (t < l.at) continue;
       this.leaks.splice(i, 1);
       const src = l.event;
-      const ev = this.app.log.add({ type: EV.LEAK, pos: src.pos, place: src.place, hurt: src.hurt, killed: src.killed, witnesses: 1, filmed: 1, method: src.method, target: src.target, detail: { of: src.id } });
-      const k = src.killed || 0; this.nudge(k ? -6 - Math.min(18, 6 * k) : -2, k ? 5 + Math.min(12, 3 * k) : 1, 'a clip leaked: ' + (src.why || 'something nobody was meant to see')); if (k) this.blood = Math.min(40, this.blood + k);
+      const ev = this.app.log.add({ type: EV.LEAK, pos: src.pos, place: src.place, hurt: src.hurt, killed: src.killed, witnesses: 1, filmed: 1, method: src.method, target: src.target, detail: { of: src.id, cam: l.cam?.label || 'A camera' } });
+      const k = src.killed || 0; this.nudge(k ? -6 - Math.min(18, 6 * k) : -2, k ? 5 + Math.min(12, 3 * k) : 1, (l.cam ? l.cam.label.toLowerCase() + ' had it: ' : 'a clip leaked: ') + (src.why || 'something nobody was meant to see')); if (k) this.blood = Math.min(40, this.blood + k);
       for (const fn of this.listeners) fn(ev, {});
     }
   }
