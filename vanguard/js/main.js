@@ -43,6 +43,7 @@ import { SITE, under } from './world/northland.js';
 import { SiloSite } from './world/silo.js';
 import { Silo } from './sim/silo.js';
 import { Siege } from './sim/siege.js';
+import { Amends } from './sim/amends.js';
 import { Cameras } from './sim/cameras.js';
 import { AdQuads } from './gfx/adquads.js';
 import { Helmets } from './gfx/helmets.js';
@@ -207,7 +208,7 @@ class App {
     this.missions = new Missions(this); this.airliners = new Airliners(this); this.water = new Water(this); this.rafts = new Rafts(this);
     this.phone = new Phone(this);
     this.beat = new Beat(this); this.handhelds = new Handhelds(this); this.plumes = new Plumes(this, this.outland.places.smoke); this.snaps = new Snapshots(this); this.appearances = new Appearances(this);
-    this.mods = new Mods(this); this.perks = new Perks(this); this.stores = new Stores(this); this.stadium = this.bowl ? new Stadium(this) : null; this.saga = new Saga(this); this.sponsorWorld = new SponsorWorld(this); this.staff = new Staff(this); this.cameras = new Cameras(this); this.siloSite = new SiloSite(this); this.silo = new Silo(this); this.silo.load(this.siloSaved); this.siege = new Siege(this); this.siege.load(this.siegeSaved); this.adquads = new AdQuads(this); this.helmets = new Helmets(this); this.statue = new Statue(this); this.slamRing = new SlamRing(this); this.decor = new Decor(this); this.decor.addPlace('home', 'Penthouse', (x, y, z) => this.penthouse.inside(x, y, z) || this.penthouse.onTerrace(x, y, z)); if (this.progress?.decorSaved) this.decor.load(this.progress.decorSaved); this.fort = new Fort(this); if (this.progress?.fortSaved) this.fort.load(this.progress.fortSaved); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.rewards = new Rewards(this); this.cape = new Cape(this); this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
+    this.mods = new Mods(this); this.perks = new Perks(this); this.stores = new Stores(this); this.stadium = this.bowl ? new Stadium(this) : null; this.saga = new Saga(this); this.sponsorWorld = new SponsorWorld(this); this.staff = new Staff(this); this.cameras = new Cameras(this); this.siloSite = new SiloSite(this); this.silo = new Silo(this); this.silo.load(this.siloSaved); this.siege = new Siege(this); this.siege.load(this.siegeSaved); this.amends = new Amends(this); this.amends.load(this.amendsSaved); this.adquads = new AdQuads(this); this.helmets = new Helmets(this); this.statue = new Statue(this); this.slamRing = new SlamRing(this); this.decor = new Decor(this); this.decor.addPlace('home', 'Penthouse', (x, y, z) => this.penthouse.inside(x, y, z) || this.penthouse.onTerrace(x, y, z)); if (this.progress?.decorSaved) this.decor.load(this.progress.decorSaved); this.fort = new Fort(this); if (this.progress?.fortSaved) this.fort.load(this.progress.fortSaved); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.rewards = new Rewards(this); this.cape = new Cape(this); this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
     this.photo = new PhotoMode(this); this.menu = new Menu(this, el('overlay')); this.home = new Home(this).build();
     this.intro = new Intro(this); if (params.intro || (!params.auto && !params.nolock && !params.debug && !params.spot)) this.intro.place(); if (params.intro) this.intro.begin();
     this.slots = new Slots(this); this.slots.resume(); this.slots.ready.then(() => { if (this.menu.screen === 'title') this.menu.show('title'); });
@@ -286,7 +287,7 @@ class App {
     this.time += dt;
     this.frame++; this.airliners.keep();
     this.railway.step(dt); this.guard.step(dt, this.input); this.player.step(dt, this.input, this.cam);
-    this.stores.keys(this.input); this.stadium?.keys(this.input); this.staff.keys(this.input); this.fort.keys(this.input); this.silo?.keys(this.input); this.home.step(dt, this.input); this.intro.step(dt); this.crowd.mine = true; this.powers.step(dt, this.input); this.crowd.mine = false;
+    this.stores.keys(this.input); this.stadium?.keys(this.input); this.staff.keys(this.input); this.fort.keys(this.input); this.silo?.keys(this.input); this.amends?.keys(this.input); this.home.step(dt, this.input); this.intro.step(dt); this.crowd.mine = true; this.powers.step(dt, this.input); this.crowd.mine = false;
     this.rep.update(dt);
     if (this.input.pressed('speak')) this.lines.speak();
     if (this.input.pressed('later')) this.daytime.later();
@@ -297,7 +298,7 @@ class App {
     if (this.input.pressed('map')) this.phone.toggle(this.phone.isOpen && !this.phone.os.front && this.phone.ui.tab === 'map' ? null : 'map');
     if (!this._ts && this.audio?.around) { this._ts = true; this.audio.around.sources.push((W, cp) => this.troubles.sounds(W, cp)); }
     if (this.input.pressed('photo')) this.photo.open();
-    this.beat.step(dt); this.mods.step(dt); this.perks.step(dt); this.staff.step(dt); this.slots.step(dt); this.cameras.step(dt); this.silo?.step(dt); this.siege?.step(dt); this.stores.step(dt); this.stadium?.step(dt); this.locals.step(dt); this.outland.north.update(dt, this.gfx.camera.position); this.helmets.step(dt); this.slamRing.step(dt); this.decor.step(dt); this.fort.step(dt); this.sponsorWorld.step(dt); if (!this._stOff) try { this.statue.step(dt); } catch (e) { this._stOff = true; console.error(e); } this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.bigs.step(dt); this.snipers.step(); this.family.step(dt); this.conductor.step(dt); this.rewards.step(dt); this.sun.step(dt); this.custody.step(dt);
+    this.beat.step(dt); this.mods.step(dt); this.perks.step(dt); this.staff.step(dt); this.slots.step(dt); this.cameras.step(dt); this.silo?.step(dt); this.siege?.step(dt); this.amends?.step(dt); this.stores.step(dt); this.stadium?.step(dt); this.locals.step(dt); this.outland.north.update(dt, this.gfx.camera.position); this.helmets.step(dt); this.slamRing.step(dt); this.decor.step(dt); this.fort.step(dt); this.sponsorWorld.step(dt); if (!this._stOff) try { this.statue.step(dt); } catch (e) { this._stOff = true; console.error(e); } this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.bigs.step(dt); this.snipers.step(); this.family.step(dt); this.conductor.step(dt); this.rewards.step(dt); this.sun.step(dt); this.custody.step(dt);
     this.missions.step(); this.rival.step(dt, this.input); this.saga.step(dt, this.input); this.appearances.step(dt, this.input);
     this.escalation.step(dt);
     this.news.update(dt); this.broadcast.update(dt);

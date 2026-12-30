@@ -46,5 +46,6 @@ export function bigStores(units, city, mk = 4711) {
   const m = lots.find(b => b.blk0.kind === 'mall' || b.volumes[0].w > 150 && b.open); if (m) { const v = m.volumes[0], F = frames({ b: m, w: v.w, d: v.d }), sum = MALL.reduce((a, q) => a + q[2], 0), free = F[0].len - 1.4 - 0.7 * (MALL.length - 1), D = Math.min(v.d - 2, 38); drop(m, () => false); m.big = 'mall'; m.shopH = Math.max(m.shopH, Math.min(m.groundH - 0.42, 5.05)); m.strip = [D, 0, 0, 0]; let x = 0.7;
     city.mall = { b: m, x: m.x, z: m.z + v.d / 2, w: v.w, blk: m.blk0, stores: MALL.map(([kind, name, share]) => { const w = free * share / sum, i = SHOPS.findIndex(s => s.kind === kind && s.name === name), U = make(m, F, 0, x, x + w, D, kind, i, 6); x += w + 0.7; return U; }) }; taken.push({ kind: 'mall', x: m.x, z: m.z }); }
   place(OLD, 0, 0, false); const N = lots.filter(b => b.blk0.north && !b.open), c = N.length ? [0, 1].map(i => N.reduce((a, b) => a + (i ? b.z : b.x), 0) / N.length) : null; if (c) place(NORTH, c[0], c[1], true);
+  place([['hospital', 210, null, 24]], 0, 0, false); if (c) place([['hospital', 170, null, 24]], c[0], c[1], true);          /* last, so that everything above stays where it was */
   for (const b of lots) delete b.blk0; for (let i = units.length - 1; i >= 0; i--) if (gone.has(units[i])) units.splice(i, 1); return units;
 }

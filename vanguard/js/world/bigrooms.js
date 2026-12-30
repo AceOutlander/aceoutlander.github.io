@@ -19,6 +19,7 @@ export const BIG = {
   bigbank: { far: 'bank', min: [15, 12], staff: [['bank_counter', -0.85], ['desk_office', 0.75]], crowd: 55, look: { floor: 'stone', fc: [0.52, 0.48, 0.41], wall: [0.62, 0.57, 0.48], back: [0.2, 0.12, 0.07], ceil: 'coffer', lamp: [1, 0.9, 0.72], k: 1.05, bk: 8 }, sty: [{}, { floor: 'check', back: [0.08, 0.18, 0.14] }] },
   resto: { far: 'diner', min: [13, 11], staff: [['diner_counter', -0.75]], crowd: 18, look: { floor: 'wood', fc: [0.26, 0.15, 0.08], wall: [0.5, 0.42, 0.32], back: [0.1, 0.16, 0.13], ceil: 'dark', lamp: [1, 0.78, 0.5], k: 0.85, bk: 7 }, sty: [{}, { floor: 'check', wall: [0.62, 0.6, 0.54], back: [0.3, 0.07, 0.05], ceil: 'globe' }, { floor: 'terrazzo', wall: [0.5, 0.56, 0.6], back: [0.05, 0.16, 0.3], ceil: 'globe' }] },
   foodhall: { far: 'cafe', min: [18, 14], staff: [['food_stall', -0.35]], crowd: 13, look: { floor: 'terrazzo', fc: [0.5, 0.47, 0.42], wall: [0.56, 0.52, 0.44], back: [0.12, 0.13, 0.14], ceil: 'dark', lamp: [1, 0.86, 0.64], k: 1.05, bk: 7 }, sty: [{}, { floor: 'check', fc: [0.54, 0.54, 0.5], wall: [0.42, 0.5, 0.46], back: [0.3, 0.1, 0.05] }] },
+  hospital: { far: 'pharmacy', min: [15, 17], staff: [['reception_desk', -0.8]], crowd: 1e9, look: { floor: 'tile', fc: [0.56, 0.6, 0.58], wall: [0.72, 0.76, 0.74], back: [0.16, 0.42, 0.42], ceil: 'panel', lamp: [0.95, 1, 0.98], k: 1.3 }, sty: [{}] },
 };
 export const isBig = k => !!BIG[k];
 
@@ -75,6 +76,10 @@ export const bigLayout = {
   bigpharm(W, D, r, o) {
     const { put, back, left, right } = o; for (let x = 0.9; x < W - 0.8; x += 1.64) back('pharm_cabinet', x, 1.6); for (let k = 0; k < mx(1, fl((W - 3) / 2.3)); k++) put('pharm_counter', 1.8 + k * 2.24, -D + 2.1); for (let z = -2.6; z > -D + 3.2; z -= 1.22) { left('pharm_shelf', z); right('pharm_shelf', z); }
     for (let x = 3; x < W - 2.4; x += 2.5) for (let z = -3.6; z > -D + 4.4; z -= 1.22) { put('pharm_gondola', x - 0.24, z, -H); put('pharm_gondola', x + 0.24, z, H); } put('perfume_counter', W / 2 + 2.6, -2.2); put('magazine_rack', 0.8, -0.8, 0.5);
+  },
+  /* the reception of the hospital; the ward behind it is world/ward.js */
+  hospital(W, D, r, o) {
+    const { put } = o; put('reception_desk', W / 2, -5); for (const s of [0, 1]) { const x = s ? W - 0.7 : 0.7; put('sofa_lobby', x, -2.6, s ? -H : H); put('sofa_lobby', x, -5, s ? -H : H); put('coffee_table', s ? W - 1.8 : 1.8, -3.8, H); put('plant_tall', x, -7.4); } put('water_cooler', W * 0.24, -7.8); put('magazine_rack', W * 0.76, -7.8); void r; void D;
   },
   dealer(W, D, r, o) {
     const { put, right } = o; for (let k = 0; k < 2; k++) { put('desk_office', W - 2.2, -D + 2.2 + k * 3.4, H); put('office_chair', W - 1.2, -D + 2.2 + k * 3.4, -H); put('dining_chair', W - 3.4, -D + 2 + k * 3.4, H); } put('sofa_lobby', 2, -D + 1); put('coffee_table', 2, -D + 2.2); put('water_cooler', 3.6, -D + 0.4); for (const [x, z] of [[0.7, -1.2], [W - 0.7, -1.2], [0.7, -D + 0.9]]) put('plant_tall', x, z); right('magazine_rack', -3.6); void r;

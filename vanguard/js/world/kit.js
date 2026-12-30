@@ -47,10 +47,10 @@ export class Kit {
 // Thin layers on the ground rise a little with distance, so far away they do not flicker through what they lie on.
 export const lifted = () => positionLocal.add(vec3(0, length(positionLocal.sub(cameraPosition)).mul(0.0009).min(2.2), 0));
 
-export function kitMaterial(env, flat0 = false, own = false) {          /* own: a thing that moves keeps its dirt where it is */
+export function kitMaterial(env, clean = false, flat0 = false, own = false) {          /* own: a thing that moves keeps its dirt where it is */
   const { tex } = env, noise = tex.noise, cn = tex.set('concrete'), m = new THREE.MeshStandardNodeMaterial(), c = attribute('kc', 'vec3'), kd = attribute('kd', 'vec3'), q = attribute('uv', 'vec2'), k = floor(kd.x.add(0.5)), is = n => step(abs(k.sub(n)), 0.5), p = own ? positionLocal : positionWorld, N = abs(own ? normalLocal : normalWorld);
   const flat = mix(mix(p.xy, p.zy, step(N.z, N.x)), p.xz, step(0.7, N.y)), n1 = texture(noise, flat.mul(0.043)), n2 = texture(noise, flat.mul(0.37)), streak = texture(noise, vec2(flat.x.mul(0.7), flat.y.mul(0.05))).b;
-  const wall = step(N.y, 0.5), dirt = smoothstep(0.5, 0.8, streak).mul(wall).mul(0.3).add(n1.g.mul(0.16)), conc = texture(cn.c, flat.mul(0.25)).rgb, cl = dot(conc, vec3(0.33)).div(0.24).clamp(0.5, 1.5);
+  const wall = step(N.y, 0.5), dirt = clean ? n1.g.mul(0.03) : smoothstep(0.5, 0.8, streak).mul(wall).mul(0.3).add(n1.g.mul(0.16)), conc = texture(cn.c, flat.mul(0.25)).rgb, cl = dot(conc, vec3(0.33)).div(0.24).clamp(0.5, 1.5);
   // corrugated steel: ribs across u; roof tiles: courses down the slope, each tile its own tone; boards along u
   const rib = sin(q.x.mul(6.2832 / 0.28)).mul(0.5).add(0.5), far = smoothstep(0.02, 0.1, q.x.fwidth()), ribs = mix(mix(0.62, 1.06, rib), 0.86, far);
   const tr = floor(q.y.div(0.3)), tu = q.x.div(0.24).add(tr.mul(0.5)), th = fract(sin(dot(vec2(floor(tu), tr), vec2(12.9898, 78.233))).mul(43758.5)), tf = smoothstep(0.03, 0.12, q.y.fwidth()), tile = mix(mix(0.72, 1.18, th).mul(mix(0.45, 1, smoothstep(0, 0.22, fract(q.y.div(0.3))))).mul(mix(0.75, 1, smoothstep(0, 0.1, fract(tu)))), 0.86, tf);
