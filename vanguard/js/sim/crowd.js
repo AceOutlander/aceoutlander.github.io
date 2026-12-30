@@ -178,7 +178,7 @@ export class Crowd {
   knock(ag, vx, vy, vz, o = {}) {
     const R = this.app.ragdolls;
     if (!this.mine && ag.state !== S.DOWN && this.app.rewards?.shield(ag)) return false;          /* he stands over them with his guard up */
-    if (o.dead !== false && this.app.paths?.safe(ag)) o = { ...o, dead: false, alive: false, lie: 5 };          /* nobody innocent dies beside him just now */
+    if (!this.mine && ag.state !== S.DOWN && this.app.gear?.safe(ag)) return false;          /* behind his shield */ if (o.dead !== false && this.app.paths?.safe(ag)) o = { ...o, dead: false, alive: false, lie: 5 };          /* nobody innocent dies beside him just now */
     if (ag.state === S.DOWN) { if (o.dead !== false) ag.dead = true; ag.lie = Math.max(ag.lie || 0, 3); return R.impulse(ag.id, vx * 0.5, vy * 0.5, vz * 0.5) || !ag.rising; }
     const live = o.dead === false || !!o.alive;          /* not killed by the blow: they are alive in the air, and what they land on decides the rest */
     if (!R.launch(ag.id, vx, vy, vz, o.spin !== undefined ? o.spin : 3, live ? { alive: true, noHang: !o.alive, fell: !!o.fell, clear: !!o.alive && o.by === 'hero' } : null)) return false;

@@ -4,6 +4,7 @@ import { settings, saveSettings } from '../core/settings.js';
 import { GROUPS, NAME, PAD_NAME, keysOf, padOf, bind, bindPad, reset, users, padUsers, clashes, refuse, codeName, changed } from '../core/keys.js';
 import { trainHtml, detail, tabOf, FIRST } from './skilltree.js';
 import { STEPS } from '../sim/training.js';
+import { gearHtml } from './gearpage.js';
 import { perkOf } from '../sim/perks.js';
 import { MANUAL } from '../sim/slots.js';
 
@@ -13,7 +14,7 @@ const upHtml = (app, btn) => { const P = app.perks, k = app.wardrobe.want, c = P
 const SKIES = { changes: 'Changes', clear: 'Clear', rain: 'Rain' };
 const HOURS = { cycle: ['Changes', 'cycle'], day: ['Day', 12.5], sunset: ['Sunset', 17.6], dusk: ['Dusk', 19.4], night: ['Night', 22.5] };
 
-const SUB = ['settings', 'controls', 'suits', 'training', 'record', 'saves', 'slot'];
+const SUB = ['settings', 'controls', 'suits', 'training', 'gear', 'record', 'saves', 'slot'];
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const slotName = s => s.kind === 'auto' ? esc(s.why || 'Autosave') : 'Slot ' + s.id.slice(1);
 const TIERS_NAME = app => { const f = app.fort; return f ? `Tier ${f.s.tier} of 6` : ''; };
@@ -72,7 +73,7 @@ export class Menu {
         <div class="m-list">${btn('play', app.progress?.found ? 'Continue' : 'Play', app.progress?.found ? `Rank ${app.progress.rank} · love ${Math.round(app.rep.love)} · fear ${Math.round(app.rep.fear)}` : '')}${app.slots?.on && app.slots.list.some(s => s.kind !== 'step') ? btn('saves', 'Load a save', 'Your own saves and the last autosaves') : ''}${btn('settings', 'Settings')}${btn('controls', 'Controls')}${app.progress?.found ? btn('restart', 'New game', 'Start again with a clean record') : ''}</div>
         <p class="m-foot">v${VERSION} · ${app.gfx.isWebGPU ? 'WebGPU' : 'WebGL2'} · <a href="CREDITS.md" target="_blank" rel="noopener">Credits</a></p></div>`;
     } else if (name === 'pause') {
-      R.innerHTML = `<div class="m-panel"><h2>Paused</h2><div class="m-list">${btn('resume', 'Resume')}${btn('saves', 'Save and load', 'Go back five minutes, too')}${btn('suits', 'Suits')}${btn('training', 'Training' + (app.progress.points > 0 ? `<i class="m-badge">${app.progress.points}</i>` : ''))}${btn('record', 'Record')}${btn('forget', 'Reset reputation', 'Love, Fear, police and the mood on the street')}${btn('home', 'Go home', 'The penthouse')}${app.fort?.owned ? btn('fort', 'Go to the fortress', TIERS_NAME(app)) : ''}${btn('photo', 'Photo mode')}${btn('settings', 'Settings')}${btn('controls', 'Controls')}${btn('code', 'Enter a code')}${btn('restart', 'New game', 'Start again with a clean record')}</div></div>`;
+      R.innerHTML = `<div class="m-panel"><h2>Paused</h2><div class="m-list">${btn('resume', 'Resume')}${btn('saves', 'Save and load', 'Go back five minutes, too')}${btn('suits', 'Suits')}${btn('training', 'Training' + (app.progress.points > 0 ? `<i class="m-badge">${app.progress.points}</i>` : ''))}${btn('gear', 'Gear')}${btn('record', 'Record')}${btn('forget', 'Reset reputation', 'Love, Fear, police and the mood on the street')}${btn('home', 'Go home', 'The penthouse')}${app.fort?.owned ? btn('fort', 'Go to the fortress', TIERS_NAME(app)) : ''}${btn('photo', 'Photo mode')}${btn('settings', 'Settings')}${btn('controls', 'Controls')}${btn('code', 'Enter a code')}${btn('restart', 'New game', 'Start again with a clean record')}</div></div>`;
     } else if (name === 'saves') {
       const S = app.slots, u = S.undo, t = app.titleMode, card = (id, s, tag) => s ? `<button class="m-btn m-save" data-act="slot:${id}">${s.shot ? `<img src="${s.shot}" alt="">` : '<i class="none"></i>'}<b>${tag}</b><span>${esc(s.place)}</span><small>Day ${s.day}, ${esc(s.clock)} · ${S.when(s)}</small><small>${S.line(s)}</small></button>` : `<button class="m-btn m-save empty" data-act="${t ? 'none' : 'saveto:' + id}"><i class="none">${t ? '' : '+'}</i><b>${tag}</b><span>${t ? 'Empty' : 'Save here'}</span></button>`;
       R.innerHTML = `<div class="m-panel m-saves"><h2>Save and load</h2><div class="m-bar">${t ? '' : btn('undo', u ? `Undo the last ${u.min === 1 ? 'minute' : u.min + ' minutes'}` : 'Undo last 5 minutes', u ? 'You, the city and everything you did since' : 'Nothing to go back to yet. It is noted once a minute')}${btn('import', 'Load from a file', 'A save you kept or were sent')}${btn('back', 'Back')}</div><p class="m-note" id="m-snote">${esc(this.note || '')}</p>
@@ -86,6 +87,8 @@ export class Menu {
       const W = app.wardrobe; R.innerHTML = `<div class="m-title m-side"><h2>Suits</h2><div class="m-list">${W.names().map(k => btn('wear:' + k, W.list[k].label + (W.want === k ? '<i class="m-badge">worn</i>' : ''), W.list[k].description + (app.perks.level(k) ? ` · level ${app.perks.level(k)}` : '') + perkHtml(k, app.perks.level(k)))).join('')}${upHtml(app, btn)}${btn('back', 'Back')}</div></div>`; this._cam = null; this.focus = W.names().indexOf(W.want);
     } else if (name === 'training') {
       this.sk = this.sk || 'speed'; (this.skWas = this.skWas || {})[tabOf(this.sk)] = this.sk; R.innerHTML = trainHtml(app, this.sk, btn); const L = this.items(), i = L.findIndex(e => e.dataset.sk === this.sk); if (i >= 0) this.focus = i;
+    } else if (name === 'gear') {
+      this.gk = this.gk || app.gear.sel || 'bulwark'; R.innerHTML = gearHtml(app, this.gk, btn); const L = this.items(), i = L.findIndex(e => e.dataset.gk === this.gk); if (i >= 0) this.focus = i;
     } else if (name === 'record') {
       R.innerHTML = `<div class="m-panel wide"><h2>Record</h2><table class="m-ctl">${app.progress.record().map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table><div class="m-list">${btn('back', 'Back')}</div></div>`;
     } else if (name === 'settings') {
@@ -192,7 +195,8 @@ export class Menu {
     if (/^(buy|pick|train|tab|glow|perk|boost|cash|ascend|try):/.test(id)) { this._train(id.split(':')); return; }
     if (id.startsWith('train:')) { const i = this.focus, ok = this.app.progress.buy(id.slice(6)); if (ok) this.app.audio.ui('notify'); this.show('training'); this.focus = i; this.paint(); return; }
     if (id === 'upsuit') { const i = this.focus; if (this.app.perks.buy(this.app.wardrobe.want)) this.app.audio?.ui?.('notify'); else this.app.audio?.ui?.('tap'); this.show('suits'); this.focus = i; this.paint(); return; }
-    if (id === 'suits' || id === 'training' || id === 'record') { this.show(id); return; }
+    if (/^(gear|gbuy):/.test(id)) { const [w, k] = id.split(':'), y = this.root.querySelector('.m-det')?.scrollTop || 0; if (w === 'gbuy') { if (this.app.gear.buy(k)) this.app.audio.ui('notify'); } else this.gk = k; this.show('gear'); const i = this.items().findIndex(e => e.dataset.act === id); if (i >= 0) this.focus = i; const d = this.root.querySelector('.m-det'); if (d && w === 'gbuy') d.scrollTop = y; this.paint(); return; }
+    if (id === 'suits' || id === 'training' || id === 'gear' || id === 'record') { this.show(id); return; }
     if (id === 'saves') { this.show('saves'); return; }
     if (id === 'none') return; if (id === 'kswap' || id === 'kboth' || id === 'kno') { this._answer(id.slice(1)); return; }
     if (id === 'kreset') { if (this._sure('kreset', 'Back to the standard keys?', 'What you have changed here is gone. Press again.')) { reset(); this._bound(); } return; }

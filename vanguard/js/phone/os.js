@@ -121,7 +121,7 @@ export class PhoneOS {
     const t = String(text || '').trim().toLowerCase(); if (!t || !globalThis.crypto?.subtle) return 'That does nothing.';
     const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('vg1|' + t)), h = [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
     if (h !== GIFT) return 'That does nothing.'; if (this.s.flags.goat) return 'Already used on this save.';
-    this.s.flags.goat = 1; this.pay(999999999999, 'A gift'); this.news('WHO IS THE RICHEST MAN IN HARROW BAY? AS OF TODAY, VANGUARD', 'neutral'); this.save(); return 'THE GOAT. 99,999,999,999 is in your account, and there is something new at home.';
+    this.s.flags.goat = 1; this.pay(999999999999, 'A gift'); this.news('WHO IS THE RICHEST MAN IN HARROW BAY? AS OF TODAY, VANGUARD', 'neutral'); this.save(); return 'THE GOAT. $999,999,999,999 is in your account, and there is something new at home.';
   }
 
   // ---- being told things

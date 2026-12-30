@@ -316,7 +316,7 @@ export class Hero {
         else this.play(this.first('run_super', 'sprint'), 0.15, Math.min(2.2, 0.9 + s / 60));
       } else {
         const pw = this.app.powers;
-        if (p.speed < 6 && pw && pw.glow > 0.25 && !pw.firing && this.has('hover_arms_crossed')) this.play('hover_arms_crossed', 0.35);
+        if (this.app.gear?.ride) this.play(this.first('hover_idle', 'idle_a'), 0.3); else if (p.speed < 6 && pw && pw.glow > 0.25 && !pw.firing && this.has('hover_arms_crossed')) this.play('hover_arms_crossed', 0.35);
         else if (p.speed < 22) this.play(this.first('hover_idle', 'idle_a'), 0.3);
         else if (p.speed < 230) this.play(this.first('fly_cruise', 'idle_a'), 0.35);
         else this.play(this.first('fly_fast', 'fly_cruise', 'idle_a'), 0.35);
@@ -326,7 +326,7 @@ export class Hero {
     this.mixer.update(dt);
     this._hover(dt, p); this._stroke(dt, p);
     this._grip(dt);
-    this._hold(dt); this._guard(); this._strike(dt);
+    this._hold(dt); this._guard(); this._strike(dt); this.app.gear?.pose(this, dt);
     this.root.updateMatrixWorld(true);
   }
 }

@@ -27,7 +27,7 @@ export class Skills {
   get evil() { const r = this.app.rep; return r.fear > r.love; }
   get spent() { let n = 0; for (const k in SKILLS) n += total(this.lv[k]); for (const k of ORDER) n += ntotal(this.pw[k]); return n + (this.app.paths?.spent || 0); }
   /* what makes a fight with somebody of his own size still a fight: they are ready for what he has learned */
-  get foe() { let a = 0, b = 0; for (const k in SKILLS) a += Math.max(0, this.lv[k] - 3); for (const k of ORDER) b += this.pw[k]; const w = this.app.paths ? this.app.paths.n.hero + this.app.paths.n.tyrant : 0; return 1 + 0.55 * a / 42 + 0.5 * b / 24 + 0.25 * w / 12; }
+  get foe() { let a = 0, b = 0; for (const k in SKILLS) a += Math.max(0, this.lv[k] - 3); for (const k of ORDER) b += this.pw[k]; const w = this.app.paths ? this.app.paths.n.hero + this.app.paths.n.tyrant : 0; return 1 + 0.55 * a / 42 + 0.5 * b / 24 + 0.25 * w / 12 + 0.03 * ((this.app.gear?.lv.bulwark || 0) + (this.app.gear?.lv.dawnspear || 0)); }
   data() { return { pk: { ...this.pk }, pw: { ...(this.real || this.pw) }, sel: this.sel, pa: { ...this.app.paths?.n } }; }
   load(d) { this.pk = {}; for (const k in SKILLS) for (const n of [5, 10]) if (d?.pk?.[k + n] === 1 || d?.pk?.[k + n] === 0) this.pk[k + n] = d.pk[k + n]; for (const k of ORDER) this.pw[k] = cl(Math.round(+d?.pw?.[k] || 0), 0, 3); this.app.paths?.load(d?.pa); this.sel = this.owned.includes(d?.sel) ? d.sel : this.owned[0] || ''; this._stop(); }
   price(k) { return NCOST[this.pw[k]] || 0; }
@@ -50,7 +50,7 @@ export class Skills {
   felt() { if (!this.has('tough', 6)) return; const w = this.ire || 0; this.ire = Math.min(1, w + 0.05); if (w < 1 && this.ire >= 1) { this._motes([2, 0.7, 0.3], 20); this._tell('ire', 'Twenty bullets later his next full punch has twice the force.', 'Endurance'); } }
   /* a bullet from a gunman: true = it never reaches him */
   shot(ag) {
-    const app = this.app, p = app.player.pos, dx = ag.x - p.x, dz = ag.z - p.z, d = Math.hypot(dx, dz) || 1; if (this.trial && (this.shT > 0 || this.buT > 0)) this.tally = (this.tally || 0) + 1; if (this.shT > 0) { const r = this.rad; app.particles.sparks(p.x + dx / d * r, p.y + 1.1, p.z + dz / d * r, dx / d, 0.2, dz / d, 5, [0.5, 1.1, 2]); return true; }
+    if (this.app.gear?.shot(ag)) return true; const app = this.app, p = app.player.pos, dx = ag.x - p.x, dz = ag.z - p.z, d = Math.hypot(dx, dz) || 1; if (this.trial && (this.shT > 0 || this.buT > 0)) this.tally = (this.tally || 0) + 1; if (this.shT > 0) { const r = this.rad; app.particles.sparks(p.x + dx / d * r, p.y + 1.1, p.z + dz / d * r, dx / d, 0.2, dz / d, 5, [0.5, 1.1, 2]); return true; }
     if (this.buT > 0) { this._hang(p.x + dx / d * R(1, 1.7), p.y + R(0.7, 1.7), p.z + dz / d * R(1, 1.7), Math.atan2(-dx, -dz)); return true; }
     if (this.is('tough', 5, 0) && Math.random() < 0.4) { const th = this.thugs(ag.x, ag.y, ag.z, 0.5)[0]; app.particles.sparks(ag.x, ag.y + 1.3, ag.z, -dx / d, 0.4, -dz / d, 14, [1, 0.8, 0.5]); app.audio?.ricochet?.(ag.x, ag.y + 1.3, ag.z); if (th && !th.hard) { this.lose(th); this._tell('mirror', 'The bullet comes back, and takes the gun with it.', 'Mirror skin'); } }
     this.felt(); return false;
@@ -147,7 +147,7 @@ export class Skills {
   /* while time is slow he still moves at his own: three of his steps for one of the world's, the keys count once */
   run(dt) {
     const app = this.app, p = app.player, I = app.input; if (this.slowOn > 0 && !this.quietIn) { this.quietIn = Object.create(I); this.quietIn.pressed = () => false; }
-    p.step(dt, I, app.cam); if (!(this.slowOn > 0)) return; const x = p.prev.x, y = p.prev.y, z = p.prev.z; for (let i = 0; i < 2; i++) p.step(dt, this.quietIn, app.cam); p.prev.set(x, y, z); app.powers.punchCd -= dt * 2; if (app.powers.charge > 0) app.powers.charge = Math.min(1, app.powers.charge + dt * 2 / 0.7);
+    app.gear?.drive(I); p.step(dt, I, app.cam); if (!(this.slowOn > 0)) return; const x = p.prev.x, y = p.prev.y, z = p.prev.z; for (let i = 0; i < 2; i++) p.step(dt, this.quietIn, app.cam); p.prev.set(x, y, z); app.powers.punchCd -= dt * 2; if (app.powers.charge > 0) app.powers.charge = Math.min(1, app.powers.charge + dt * 2 / 0.7);
   }
   step(dt, input) {
     const app = this.app, p = app.player, q = p.pos, C0 = app.crowd, P = app.people; if (this.iced.size) for (const a of [...this.iced]) if (app.time > a.iced || a.dead || a.state === S.DOWN || a.state === S.HELD || !C0.list.includes(a)) { a.iced = 0; a.kit = a.kit0 || 0; P.indoor[a.id] = a.kit ? a.kit + 1 : 0; if (P.rate1[a.id] === 0) P.rate1[a.id] = 1; this.iced.delete(a); if (a.kind === 'thug' && !a.dead) a.spooked = true; for (let i = 0; i < 10; i++) app.particles.spawn(PART.SMOKE, a.x + R(-0.4, 0.4), a.y + R(1.7), a.z + R(-0.4, 0.4), { vy: -0.6, size: 0.18, grow: 1, life: 0.8, color: [0.8, 0.9, 1], alpha: 0.5, drag: 1, gravity: 1 }); }
