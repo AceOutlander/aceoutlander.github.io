@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu';
 
 const SANS = '"Helvetica Neue", Arial, sans-serif', SERIF = 'Georgia, "Times New Roman", serif', BLACK = '"Arial Black", Impact, "Helvetica Neue", sans-serif', SCRIPT = '"Segoe Script", "Snell Roundhand", "Brush Script MT", cursive', THIN = '"Segoe UI Light", "Helvetica Neue", Arial, sans-serif', MONO = '"Courier New", monospace', COND = '"Arial Narrow", "Helvetica Neue", Arial, sans-serif';
-const W = 4096, H = 3072, SW = 1024, SH = 128, SCOLS = 4, SROWS = 16, D0 = 2048, DS = 256, DCOLS = 16;
+const W = 4096, H = 4096, SW = 1024, SH = 128, SCOLS = 4, SROWS = 16, D0 = 2048, DS = 256, DCOLS = 16;
 
 // name, small line, board colour, letter colour, font, weight, style, frame style, awning colours (or null)
 // style: lit (letters that glow), paint (flat paint), gold (raised gilt), neon
@@ -37,6 +37,13 @@ export const SHOPS = [
   S('arcade', 'PIXEL PIER', 'ARCADE', '#1a0b3a', '#ff4fd8', BLACK, 900, 'neon', 'bright', null), S('arcade', 'Coin Comet', 'GAMES  PRIZES', '#0b1030', '#ffe14a', BLACK, 900, 'neon', 'bright', null), S('arcade', 'HIGH SCORE HALL', '', '#101014', '#4fe0ff', COND, 700, 'neon', 'modern', null),
   S('records', 'Wax Harbor', 'RECORDS  TAPES', '#e6d8b8', '#7a1f1f', SERIF, 700, 'paint', 'classic', ['#7a1f1f', '#e6d8b8']), S('records', 'Low Tide Records', 'NEW AND USED VINYL', '#102a3a', '#ffb347', COND, 700, 'lit', 'bright', null),
   S('books', 'Margin & Spine', 'BOOKSELLERS', '#5a1a22', '#f0dcae', SERIF, 700, 'gold', 'classic', ['#5a1a22', '#5a1a22']), S('barber', 'The Fade Room', 'BARBERSHOP', '#101112', '#f3f3ee', COND, 700, 'lit', 'modern', null),
+  /* the big stores (world/bigrooms.js) */
+  S('super', 'GREENLANE', 'FOOD HALL', '#0f5a34', '#f4f7ec', BLACK, 900, 'lit', 'bright', null), S('super', 'MEGAMARK', 'SUPERMARKET', '#c41f1a', '#ffe14a', BLACK, 900, 'lit', 'bright', null), S('super', 'Harvest & Hearth', 'THE GOOD GROCER', '#f1ead8', '#2f4a26', SERIF, 700, 'paint', 'classic', null), S('super', 'BLUE BASKET', 'FRESH FOR LESS', '#12407a', '#ffffff', SANS, 800, 'lit', 'bright', null),
+  S('depart', 'Halloran & Lisle', 'DEPARTMENT STORE', '#1b1c1e', '#e8d4a0', SERIF, 700, 'gold', 'stone', null), S('depart', 'ASHWORTH', '', '#ece8df', '#1b1b1c', THIN, 400, 'lit', 'modern', null), S('electro', 'OHMWORLD', 'TV  AUDIO  KITCHEN', '#0a1d3c', '#ffd21f', BLACK, 900, 'lit', 'bright', null), S('electro', 'PLUG & PLAY', 'ELECTRONICS', '#e8501a', '#ffffff', BLACK, 900, 'lit', 'modern', null),
+  S('furni', 'NORDHAVN', 'FURNITURE', '#e9e5dc', '#1f3a4a', SANS, 800, 'lit', 'modern', null), S('furni', 'Settle & Co', 'HOME', '#2a3a34', '#efe3c8', SERIF, 700, 'gold', 'classic', null), S('hardware', 'TOOL & TIMBER', 'BUILD IT YOURSELF', '#e06a0c', '#ffffff', BLACK, 900, 'lit', 'bright', null), S('bigbooks', 'The Reading Rooms', 'BOOKS ON EVERY WALL', '#17362c', '#f0dfb0', SERIF, 700, 'gold', 'classic', null),
+  S('biggym', 'COLOSSUS', 'GYM', '#121213', '#ff5a1f', BLACK, 900, 'neon', 'modern', null), S('cinema', 'PARAGON', 'CINEMA', '#3a0a12', '#ffd98a', BLACK, 900, 'neon', 'stone', null), S('cinema', 'The Lantern Picture House', '', '#0d1430', '#ffe9b0', SERIF, 700, 'neon', 'stone', null), S('bigpharm', 'WELLSPRING', 'PHARMACY  BEAUTY', '#f6f8f5', '#0b7a56', SANS, 800, 'lit', 'bright', null),
+  S('dealer', 'HARROW MOTORS', '', '#101214', '#f3f4f4', COND, 700, 'lit', 'modern', null), S('bigbank', 'Calder National Bank', 'SINCE 1868', '#26221c', '#ecd29a', SERIF, 700, 'gold', 'stone', null), S('resto', 'The Long Table', 'RESTAURANT', '#22281f', '#f0e2c0', SERIF, 700, 'gold', 'classic', null), S('resto', 'BAY GRILL HOUSE', 'STEAK  SEAFOOD', '#7a1a14', '#ffe6b8', COND, 700, 'neon', 'stone', null),
+  S('foodhall', 'THE GALLEY', 'FOOD HALL', '#0f2f3a', '#ffcf6a', BLACK, 900, 'neon', 'modern', null),
   S('hotel', 'Hotel Calloway', '', '#1b2a24', '#e8d49a', SERIF, 700, 'gold', 'stone', ['#1b2a24', '#1b2a24']), S('hotel', 'The Harrow Grand', 'HOTEL', '#2a1a14', '#ecd29a', SERIF, 700, 'gold', 'stone', ['#5a1219', '#5a1219']),
   S('hotel', 'Gull & Anchor Hotel', '', '#14263a', '#f2ead6', SERIF, 700, 'lit', 'stone', ['#14263a', '#e8dfca']), S('hotel', 'THE SABLE', 'HOTEL  BAR', '#0e0e10', '#e6cf98', THIN, 400, 'lit', 'stone', null),
 ];
@@ -45,8 +52,8 @@ export const FASCIA = { w: SW, h: SH };
 
 // small cells
 export const DECAL = { OPEN: 0, HOURS: 1, SALE: 2, SALE2: 3, CARDS: 4, PULL: 5, POSTER_A: 6, POSTER_B: 7, TAG_A: 8, TAG_B: 9, NEW: 10, WIFI: 11, OPEN2: 12, ATM: 13, LEASE: 14, NOTICE: 15, CROSS: 33, PLAY: 34, STRIPES: 35, VINYL: 36, GYM: 37, BREAD: 38, READS: 39, ROOMS: 40, SHUT: 41 };
-const BLADE0 = 16, KINDS = ['market', 'cafe', 'bakery', 'clothes', 'tech', 'bank', 'diner', 'books', 'florist', 'barber', 'laundry', 'shoes', 'gym', 'arcade', 'pharmacy', 'records', 'hotel'];
-export const bladeCell = kind => BLADE0 + Math.max(0, KINDS.indexOf(kind.replace(/_b$/, '')));
+const BLADE0 = 16, KINDS = ['market', 'cafe', 'bakery', 'clothes', 'tech', 'bank', 'diner', 'books', 'florist', 'barber', 'laundry', 'shoes', 'gym', 'arcade', 'pharmacy', 'records', 'hotel'], AS = { super: 'market', depart: 'clothes', electro: 'tech', furni: 'clothes', hardware: 'market', bigbooks: 'books', biggym: 'gym', cinema: 'arcade', bigpharm: 'pharmacy', dealer: 'tech', bigbank: 'bank', resto: 'diner', foodhall: 'cafe' };
+export const bladeCell = kind => BLADE0 + Math.max(0, KINDS.indexOf(AS[kind] || kind.replace(/_b$/, '')));
 
 export const lin = hex => { const n = parseInt(hex.slice(1), 16), f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return [f(n >> 16), f((n >> 8) & 255), f(n & 255)]; };
 // uv rectangles inside the texture: [u0, vTop, u1, vBottom]

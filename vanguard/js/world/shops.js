@@ -2,6 +2,7 @@
 // A wall face is cut into units with piers between them. The wall itself leaves the openings free (Buildings.build);
 // this file fills them with frames, glass, doors, signs, awnings and lights, and builds the rooms.
 import * as THREE from 'three/webgpu';
+import { bigStores } from './bigstores.js';
 import { SHOPS, LOBBIES, fasciaUV, decalUV, bladeCell, DECAL, lin } from '../gfx/shopsigns.js';
 import { lookOf, lamps, cellOf, layoutsOf, stylesOf, FINISH } from './rooms.js';
 
@@ -52,7 +53,7 @@ export function planShops(city, rng) {
       fill(f, a, z);
     }
   }
-  frontUnits(units, city); if (MIXED) { mixShops(units.filter(u => !u.blk.north)); mixShops(units.filter(u => u.blk.north)); } return units;          /* the old town first: nothing there changes when the north grows */
+  frontUnits(units, city); if (MIXED) { mixShops(units.filter(u => !u.blk.north)); mixShops(units.filter(u => u.blk.north)); bigStores(units, city); } return units;          /* the old town first: nothing there changes when the north grows */
 }
 // ?noshopmix: the shops as the street plan first hands them out: no barber, gym, arcade ... mixed in, every shop of a kind furnished and coloured alike. For comparing.
 const MIXED = !(typeof location !== 'undefined' && /[?&]noshopmix\b/.test(location.search));
@@ -159,11 +160,13 @@ export function buildFront(U, G, A, C) {
   const mat = (col, rough = 0.5, metal = 0, kind = KIND.PLAIN, aux = 0) => G.set({ sc: [...col, rough], sk: [kind, metal, aux, id] }), metal = m => mat(METALS[m][0], METALS[m][1], METALS[m][2]);
   const board = s ? lin(s.board) : [0.05, 0.05, 0.055], accent = s ? (s.awn ? lin(s.awn[0]) : board) : [0.1, 0.1, 0.1], lum = c => c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1;
   const frame = { modern: 'black', classic: null, bright: 'alu', stone: 'bronze', diner: 'chrome', lobby: rnd() < 0.5 ? 'bronze' : 'black' }[st], paint = lum(accent) > 0.35 ? accent.map(v => v * 0.8) : lum(accent) < 0.012 ? [0.02, 0.024, 0.026] : accent;
-  const setFrame = () => frame ? metal(frame) : mat(paint, 0.38, 0, KIND.WOOD), lobby = st === 'lobby', signH = lobby ? 0.42 : st === 'modern' ? 0.62 : 0.74, corn = st === 'classic' ? 0.16 : st === 'stone' ? 0.2 : 0.05, y1 = h - signH - corn, g0 = -GLASS, z0 = g0 - 0.05, z1 = g0 + 0.05;
+  const setFrame = () => frame ? metal(frame) : mat(paint, 0.38, 0, KIND.WOOD), lobby = st === 'lobby', signH = U.big ? Math.min(1.25, h - FY - 2.95) : lobby ? 0.42 : st === 'modern' ? 0.62 : 0.74, corn = st === 'classic' ? 0.16 : st === 'stone' ? 0.2 : 0.05, y1 = h - signH - corn, g0 = -GLASS, z0 = g0 - 0.05, z1 = g0 + 0.05;
 
   // ---- board and cornice ----
   mat(board, st === 'modern' || st === 'lobby' ? 0.35 : 0.5, st === 'stone' ? 0.3 : 0); G.box(0, W, y1, h - corn, -0.26, 0.07, 'fb'); if (!U.side && !U.shut) { G.set({ sc: [...lookOf((U.room || U.kind), U.var ? U.var.th : 0).wall.map(v => v * 0.3), 0.9] }); G.quad([W, y1, -0.26], [0, y1, -0.26], [0, h, -0.26], [W, h, -0.26]); mat(board, 0.4); }
-  { const cw = Math.min(W - 0.3, signH * 8), k = cw / (signH * 8), r = fasciaUV(U.shop ?? 0), x0 = (W - cw) / 2, x1 = x0 + cw, uv = [[r[0], r[3]], [r[2], r[3]], [r[2], r[1]], [r[0], r[1]]], pad = signH * (1 - k) / 2, ya = y1 + pad, yb = h - corn - pad, f = 0.07;
+  if (U.big && !U.side) {          /* a big store has its name on a panel that stands proud of the front, taller than the board */
+    const a = Math.min(2.1, (U.b.groundH + 0.9 - y1)), w = Math.min(W - 1, a * 8), x0 = (W - w) / 2, x1 = x0 + w, ya = y1 - 0.06, yb = ya + w / 8, r = fasciaUV(U.shop ?? 0), f = 0.24; mat(board, 0.4, 0.1); G.quad([0, y1, 0.07], [W, y1, 0.07], [W, h - corn, 0.07], [0, h - corn, 0.07]); G.box(x0 - 0.12, x1 + 0.12, ya - 0.1, yb + 0.1, -0.05, f - 0.012, 'b'); mat([1, 1, 1], 0.4, 0, KIND.SIGN); G.quad([x0, ya, f], [x1, ya, f], [x1, yb, f], [x0, yb, f], [[r[0], r[3]], [r[2], r[3]], [r[2], r[1]], [r[0], r[1]]]);
+  } else { const cw = Math.min(W - 0.3, signH * 8), k = cw / (signH * 8), r = fasciaUV(U.shop ?? 0), x0 = (W - cw) / 2, x1 = x0 + cw, uv = [[r[0], r[3]], [r[2], r[3]], [r[2], r[1]], [r[0], r[1]]], pad = signH * (1 - k) / 2, ya = y1 + pad, yb = h - corn - pad, f = 0.07;
     G.quad([0, y1, f], [x0, y1, f], [x0, h - corn, f], [0, h - corn, f]); G.quad([x1, y1, f], [W, y1, f], [W, h - corn, f], [x1, h - corn, f]); if (pad > 0.001) { G.quad([x0, y1, f], [x1, y1, f], [x1, ya, f], [x0, ya, f]); G.quad([x0, yb, f], [x1, yb, f], [x1, h - corn, f], [x0, h - corn, f]); }
     mat([1, 1, 1], st === 'classic' ? 0.42 : 0.4, 0, KIND.SIGN); G.quad([x0, ya, f], [x1, ya, f], [x1, yb, f], [x0, yb, f], uv); }
   setFrame(); if (st === 'stone') mat([0.42, 0.39, 0.34], 0.6);
@@ -183,16 +186,16 @@ export function buildFront(U, G, A, C) {
   }
 
   // ---- how the front is divided ----
-  const fancy = lobby || st === 'stone', dw = fancy || (U.room || U.kind) === 'market' || (U.room || U.kind) === 'market_b' ? 1.9 : 1.02, bulk = { modern: 0.1, classic: 0.56, bright: 0.46, stone: 0.5, diner: 0.66, lobby: 0.1 }[st], dh = Math.min(2.38, y1 - Y - 0.3), place = rnd(), xa = e0, xb = W - e0;
+  const fancy = lobby || st === 'stone', dw = U.big ? 2.3 : fancy || (U.room || U.kind) === 'market' || (U.room || U.kind) === 'market_b' ? 1.9 : 1.02, bulk = { modern: 0.1, classic: 0.56, bright: 0.46, stone: 0.5, diner: 0.66, lobby: 0.1 }[st], dh = Math.min(2.38, y1 - Y - 0.3), place = rnd(), xa = e0, xb = W - e0;
   let dx = U.side ? -1 : lobby ? W / 2 - dw / 2 : place < 0.4 ? xb - dw - 0.05 : place < 0.65 ? xa + 0.05 : W / 2 - dw / 2; if (W < 5.5 && !U.side) dx = place < 0.6 ? xb - dw - 0.05 : xa + 0.05;
-  const spans = U.side ? [[xa, xb]] : [[xa, dx - 0.05], [dx + dw + 0.05, xb]], maxP = st === 'classic' ? 1.55 : st === 'lobby' ? 1.75 : 2.3, F = 0.052;
+  const spans = U.side ? [[xa, xb]] : [[xa, dx - 0.05], [dx + dw + 0.05, xb]], maxP = U.big ? 3.1 : st === 'classic' ? 1.55 : st === 'lobby' ? 1.75 : 2.3, F = 0.052;
   U.door = U.side ? null : { x0: dx, x1: dx + dw, y1: Y + dh, leaves: dw > 1.5 ? 2 : 1 }; U.y1 = y1; U.bulk = bulk; { const c = U.door ? (U.door.x0 + U.door.x1) / 2 - W / 2 : 0; U.mir = U.var ? (c < -0.5 ? 1 : c > 0.5 ? 0 : U.var.mir) : 0; }
   const PW = (U.mir ? 4096 : 0) + washOf(U);          /* for the picture of the room seen from afar: mirrored like the room, washed with its colours */
   const room = { rq: [cellOf((U.room || U.kind)), id, U.D, U.seed], rn: [nearOf(U)[0], nearOf(U)[1], W, h - 0.05] }, pane = (x0, x1, ya, yb, k) => {
     const p = { x0, x1, y0: ya, y1: yb, k }; U.panes.push(p); const v = (x, y) => ({ rp: [x - W / 2, y - Y, k, PW] }); A.set(room); A.quad([x0, ya, g0], [x1, ya, g0], [x1, yb, g0], [x0, yb, g0], [[x0, ya], [x1, ya], [x1, yb], [x0, yb]], [v(x0, ya), v(x1, ya), v(x1, yb), v(x0, yb)]);
     if (!U.side) { C.set({ rq: [k, id, x1 - x0, yb - ya] }); C.quad([x0, ya, g0], [x1, ya, g0], [x1, yb, g0], [x0, yb, g0], [[0, 0], [x1 - x0, 0], [x1 - x0, yb - ya], [0, yb - ya]]); } return p;
   };
-  let k = 0; const tr = y1 - Y - dh > 0.42 && st !== 'diner';                                              // a row of small panes above door height
+  let k = 0; const tr = y1 - Y - dh > 0.42 && st !== 'diner' && !U.big;                                              // a row of small panes above door height
   for (const [a, b] of spans) {
     if (b - a < 0.3) { if (b > a) { setFrame(); G.box(a, b, Y, y1, z0, z1, 'tu'); } continue; } const n = Math.max(1, Math.ceil((b - a) / maxP)), w = (b - a) / n, yb = Y + bulk;
     // stall riser
@@ -242,7 +245,7 @@ export function buildFront(U, G, A, C) {
       }
     }
     // lamps reaching over the board
-    if ((st === 'classic' || (st === 'bright' && rnd() < 0.4)) && !U.side) { const n = Math.max(2, Math.round(W / 2.1)); for (let i = 0; i < n; i++) { const x = (i + 0.5) * W / n, y = h - 0.02; metal(st === 'classic' ? 'black' : 'alu'); G.tube([[x, y - 0.06, 0.18], [x, y + 0.1, 0.3], [x, y + 0.13, 0.46], [x, y + 0.06, 0.58], [x, y + 0.0, 0.6]], 0.011, 5); G.tube([[x, y + 0.02, 0.6], [x, y - 0.03, 0.6], [x, y - 0.1, 0.6]], [0.025, 0.05, 0.105], 10); mat([1, 0.86, 0.62], 0.4, 0, KIND.LAMP, 2.2); G.quad([x - 0.06, y - 0.085, 0.54], [x + 0.06, y - 0.085, 0.54], [x + 0.06, y - 0.085, 0.66], [x - 0.06, y - 0.085, 0.66]); } }
+    if ((st === 'classic' || (st === 'bright' && rnd() < 0.4)) && !U.side && !U.big) { const n = Math.max(2, Math.round(W / 2.1)); for (let i = 0; i < n; i++) { const x = (i + 0.5) * W / n, y = h - 0.02; metal(st === 'classic' ? 'black' : 'alu'); G.tube([[x, y - 0.06, 0.18], [x, y + 0.1, 0.3], [x, y + 0.13, 0.46], [x, y + 0.06, 0.58], [x, y + 0.0, 0.6]], 0.011, 5); G.tube([[x, y + 0.02, 0.6], [x, y - 0.03, 0.6], [x, y - 0.1, 0.6]], [0.025, 0.05, 0.105], 10); mat([1, 0.86, 0.62], 0.4, 0, KIND.LAMP, 2.2); G.quad([x - 0.06, y - 0.085, 0.54], [x + 0.06, y - 0.085, 0.54], [x + 0.06, y - 0.085, 0.66], [x - 0.06, y - 0.085, 0.66]); } }
     // a sign hanging out over the sidewalk
     if (!U.side && rnd() < 0.52 && !(s.awn && U.gap < 6 && rnd() < 0.5)) {
       const x = rnd() < 0.5 ? 0.16 : W - 0.16, R = 0.36, yc = h + 0.32, zc = 0.62, r = decalUV(bladeCell((U.room || U.kind))), seg = 20, disc = st !== 'modern' && st !== 'bright', T = 0.035; metal('black'); G.box(x - 0.03, x + 0.03, yc + R - 0.05, yc + R + 0.17, 0, 0.02); G.tube([[x, yc + R + 0.06, 0], [x, yc + R + 0.06, zc + R]], 0.014, 6); for (const z of [zc - 0.2, zc + 0.2]) G.tube([[x, yc + R + 0.06, z], [x, yc + R - 0.06, z]], 0.006, 4);
@@ -266,6 +269,8 @@ export function buildRoom(U, R) {
   set(L.ceil === 'dark' ? [0.03, 0.03, 0.032] : [0.7, 0.7, 0.68], 0.9, L.ceil === 'panel' ? 9 : 10); q([0, H, zb], [W, H, zb], [W, H, zf], [0, H, zf], [[0, D], [W, D], [W, 0], [0, 0]]);
   // skirting, back door
   set([0.1, 0.1, 0.1], 0.5, 10); const b = (x0, x1, y0, y1, z0, z1, skip) => { const own = R.quad; R.quad = (a, c, d, e, uv) => own.call(R, a, c, d, e, uv, [a, c, d, e].map(rp)); R.box(x0, x1, y0, y1, z0, z1, skip); R.quad = own; };
+  /* a lid wider than the room, so that no sunlight comes in over the top of its walls */
+  if (U.big) b(-0.7, W + 0.7, H + 0.03, H + 0.046, zb - 0.9, zf, 'u');
   b(0, W, Y, Y + 0.11, zb, zb + 0.018, 'bulr'); b(0, 0.018, Y, Y + 0.11, zb, zf, 'bulf'); b(W - 0.018, W, Y, Y + 0.11, zb, zf, 'burf');
   if (L.ceil === 'dark') { set([0.4, 0.41, 0.42], 0.35, 10, 0.8); const own = R.vert; R.vert = (p, n, uv) => own.call(R, p, n, uv, { rp: [W * 0.3, H - 0.5, D / 2] }); R.tube([[W * 0.3, H - 0.34, zf - 0.1], [W * 0.3, H - 0.34, zb]], 0.19, 12); R.vert = own; }
   for (const l of lamps((U.room || U.kind), W, D, H, th)) {

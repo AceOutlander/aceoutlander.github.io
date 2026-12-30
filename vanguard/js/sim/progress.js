@@ -32,7 +32,7 @@ export class Progress {
     app.log.on(e => this._event(e)); app.news.on(i => this._page(i));
     addEventListener('pagehide', () => this.save()); addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
   }
-  _apply() { for (const k in POWERS) this.k[k] = POWERS[k].steps[this.lv[k]]; }
+  _apply() { for (const k in POWERS) this.k[k] = POWERS[k].steps[this.lv[k]] * (this.app.mods?.mul(k) ?? 1); }
 
   _load() {
     let d; try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return false; } if (!d || d.v !== 1) return false;

@@ -100,6 +100,10 @@ export class Traffic {
     return c;
   }
 
+  _lots() {
+    if (this.lots) return this.lots; const L = [], bays = this.app.city.mall?.bays || []; for (const y of this.app.city.yards) { if (y.kind !== 'parking') continue; for (let r = 0; y.z0 + r * 16.5 + 5 < y.z1; r++) for (const q of [2.7, 7.7]) { const z = y.z0 + r * 16.5 + q; if (z + 2.6 > y.z1) continue; for (let k = 1; y.x0 + k * 2.6 + 1.4 < y.x1; k++) { const x = y.x0 + k * 2.6, h = hash(x * 1.31, z * 0.77); if (h > 0.55 || bays.some(b => Math.abs(b[0] - x) < 4.2 && Math.abs(b[1] - z) < 5)) continue; const u = hash(z, x); L.push({ x, z, yaw: u < 0.5 ? 0 : Math.PI, type: pickW(PARKMIX, u, 1)[0], r: hash(x, z + 3), car: null, gone: false, lot: true }); } } }
+    return this.lots = L;
+  }
   _park(all) {
     const p = this.app.player.pos, R = this.parkR; let n = 0, made = 0;
     for (const c of this.cars) if (c.slot) { if (c.mode === M.PARKED && Math.hypot(c.x - p.x, c.z - p.z) > R + 30) { c._out = true; } else n++; }
@@ -107,6 +111,9 @@ export class Traffic {
     const L = this._near || (this._near = []); L.length = 0;
     for (const l of this.net.linksNear(p.x, p.z, R + 45, this._pl || (this._pl = new Set()))) if (l.slots.length) { const d = Math.hypot(l.cx - p.x, l.cz - p.z); if (d < R + 45) { l._d = d; L.push(l); } }
     L.sort((a, b) => a._d - b._d);
+    /* the car parks he is near: bays as the paint on the ground has them (world/yards.js), more than half of them taken */
+    let lot = 0; for (const s of this._lots()) if (s.car) lot++; const top = Math.floor(this.maxParked * 0.5); for (const s of this._lots()) { if (s.car || s.gone || lot >= top || n >= this.maxParked || (!all && made > 24)) continue; if (Math.hypot(s.x - p.x, s.z - p.z) > Math.min(R, 170)) continue;
+      const c = this.make(s.type, s.r); if (!c) return; c.slot = s; s.car = c; n++; made++; lot++; c.yaw = s.yaw + (hash(s.r, 8) - 0.5) * 0.07; c.x = c.px = s.x; c.z = c.pz = s.z; c.y = c.py = 0.18; c.q.setFromAxisAngle(B.set(0, 1, 0), c.yaw); c.pq.copy(c.q); }
     for (const l of L) for (const s of l.slots) {
       if (s.car || s.gone) continue; if (n >= this.maxParked || (!all && made > 24)) return;
       const lat = l.half - 1.16 - hash(s.r, 3) * 0.12; this.net.point(l, s.s, lat, A);

@@ -11,6 +11,7 @@ import { dressBuildings } from './dress.js';
 import { buildLandmarks } from './landmarks.js';
 import { OUT, BRIDGE, DISTRICTS } from './city.js';
 import { North } from './northside.js';
+import { buildMall } from './mall.js';
 import { dice } from './north.js';
 import { zAt } from './northland.js';
 
@@ -31,16 +32,23 @@ class Strip {
   }
 }
 
+// the paving of a yard, less the floors of the shops that stand on it (it lies a little higher than they do)
+const clearOf = y => {
+  let L = [[y.x0, y.z0, y.x1, y.z1]]; for (const b of y.blk?.lots || []) for (const u of b.units || []) { if (!u.open) continue; const c = (x, d) => [u.ox + u.tx * x - u.nx * d, u.oz + u.tz * x - u.nz * d], [ax, az] = c(0, 0.02), [bx, bz] = c(u.W, u.D + 0.16), r = [Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)], out = [];
+    for (const q of L) { const x0 = Math.max(q[0], r[0]), z0 = Math.max(q[1], r[1]), x1 = Math.min(q[2], r[2]), z1 = Math.min(q[3], r[3]); if (x1 - x0 < 0.02 || z1 - z0 < 0.02) { out.push(q); continue; } if (z0 > q[1]) out.push([q[0], q[1], q[2], z0]); if (z1 < q[3]) out.push([q[0], z1, q[2], q[3]]); if (x0 > q[0]) out.push([q[0], z0, x0, z1]); if (x1 < q[2]) out.push([x1, z0, q[2], z1]); } L = out; }
+  return L;
+};
 export class Outland {
   constructor(app, rng) { this.app = app; this.rng = rng; this.queue = []; this.strips = []; this.add = (type, x, y, z, yaw, o) => { this.queue.push([type, x, y, z, yaw, o]); return true; }; }
 
   build(scene) {
     const { app, rng, add } = this, { city, env, land, buildings } = app, mat = this.mat = kitMaterial(env), yards = yardMesher();
-    for (const y of city.yards) yards.quad(y.kind, y.x0, y.z0, y.x1, y.z1, 0.15 + 0.03 + y.lift);
+    for (const y of city.yards) for (const [x0, z0, x1, z1] of clearOf(y)) yards.quad(y.kind, x0, z0, x1, z1, 0.15 + 0.03 + y.lift);
     this._hills(city, land, buildings, rng);
     this.places = buildLandmarks(city, rng, scene, mat); if (this.places.pitch) yards.quad('pitch', ...this.places.pitch, 0.22);
     buildHouses(city, rng, mat, scene, yards, add);
     this.north.build(scene, mat, env, land, add, yards); dressBuildings(city, rng, scene, mat, this.places.solids);
+    this.mall = buildMall(app, scene, mat, add, (...a) => this.north.box(...a), yards); if (this.mall) for (const [x, , z] of this.mall.lamps) this.north.glow.push([x, z, 15, 7, 6, 4.4]);
     this.bridge = buildBridge(city, scene, mat); this.airport = buildAirport(city, land, scene, mat, env, add);
     for (const [x, y, z, yaw] of this.bridge.lamps) add('street_light', x, y, z, yaw);
     scene.add(this.yards = yards.mesh(yardMaterial(env), 'yards'));

@@ -137,6 +137,24 @@
    "bytes": 344410,
    "srgb": false
   },
+  "props_big_c.webp": {
+   "width": 4096,
+   "height": 4096,
+   "bytes": 1399250,
+   "srgb": true
+  },
+  "props_big_orm.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 472266,
+   "srgb": false
+  },
+  "props_big_n.webp": {
+   "width": 2048,
+   "height": 2048,
+   "bytes": 342146,
+   "srgb": false
+  },
   "props_deco_c.webp": {
    "width": 2048,
    "height": 2048,
@@ -4435,6 +4453,612 @@
    "cull_m": 130
   },
   {
+   "id": "produce_island",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Greengrocer's island: a wooden table with eight slanted crates of fruit and vegetables, a banana tree in the middle.",
+   "nodes": [
+    "produce_island_LOD0",
+    "produce_island_LOD1"
+   ],
+   "tris": [
+    5569,
+    734
+   ],
+   "size_m": [
+    2.24,
+    1.58,
+    1.545
+   ],
+   "bbox_min": [
+    -1.12,
+    0.04,
+    -0.772
+   ],
+   "bbox_max": [
+    1.12,
+    1.62,
+    0.772
+   ],
+   "materials": [
+    "props_big"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 90
+  },
+  {
+   "id": "produce_wall",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Chilled vegetable wall: three steps of greens under a mirror and a light, mist pipes over them.",
+   "nodes": [
+    "produce_wall_LOD0",
+    "produce_wall_LOD1"
+   ],
+   "tris": [
+    5222,
+    338
+   ],
+   "size_m": [
+    2.4,
+    2.05,
+    0.86
+   ],
+   "bbox_min": [
+    -1.2,
+    0,
+    0
+   ],
+   "bbox_max": [
+    1.2,
+    2.05,
+    0.86
+   ],
+   "materials": [
+    "lamp",
+    "props_big"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 90
+  },
+  {
+   "id": "deli_counter",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Delicatessen counter: hams, cheeses and salads behind a tall sloping glass, scales on top.",
+   "nodes": [
+    "deli_counter_LOD0",
+    "deli_counter_LOD1"
+   ],
+   "tris": [
+    1154,
+    458
+   ],
+   "size_m": [
+    2.4,
+    1.59,
+    0.955
+   ],
+   "bbox_min": [
+    -1.2,
+    0,
+    -0.48
+   ],
+   "bbox_max": [
+    1.2,
+    1.59,
+    0.475
+   ],
+   "materials": [
+    "glass",
+    "lamp",
+    "props_big"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 90
+  },
+  {
+   "id": "freezer_island",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Double freezer chest with sliding glass lids, full of frozen boxes.",
+   "nodes": [
+    "freezer_island_LOD0",
+    "freezer_island_LOD1"
+   ],
+   "tris": [
+    532,
+    444
+   ],
+   "size_m": [
+    2.5,
+    0.995,
+    1.712
+   ],
+   "bbox_min": [
+    -1.25,
+    0,
+    -0.856
+   ],
+   "bbox_max": [
+    1.25,
+    0.995,
+    0.856
+   ],
+   "materials": [
+    "glass",
+    "props_big"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 90
+  },
+  {
+   "id": "till_lane",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Supermarket checkout: long belt with groceries, scanner, screen, bagging end, a lit number on a pole.",
+   "nodes": [
+    "till_lane_LOD0",
+    "till_lane_LOD1"
+   ],
+   "tris": [
+    412,
+    157
+   ],
+   "size_m": [
+    2.7,
+    2.54,
+    0.63
+   ],
+   "bbox_min": [
+    -1.35,
+    0,
+    -0.31
+   ],
+   "bbox_max": [
+    1.35,
+    2.54,
+    0.32
+   ],
+   "materials": [
+    "lamp",
+    "props_big",
+    "screen"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 90
+  },
+  {
+   "id": "trolley",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Shopping trolley with a few things in it.",
+   "nodes": [
+    "trolley_LOD0",
+    "trolley_LOD1"
+   ],
+   "tris": [
+    1074,
+    496
+   ],
+   "size_m": [
+    0.57,
+    1.046,
+    0.983
+   ],
+   "bbox_min": [
+    -0.285,
+    0,
+    -0.435
+   ],
+   "bbox_max": [
+    0.285,
+    1.046,
+    0.548
+   ],
+   "materials": [
+    "props_big"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    10
+   ],
+   "cull_m": 60
+  },
+  {
+   "id": "trolley_row",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Five shopping trolleys pushed into one another, between two rails.",
+   "nodes": [
+    "trolley_row_LOD0",
+    "trolley_row_LOD1"
+   ],
+   "tris": [
+    5236,
+    1836
+   ],
+   "size_m": [
+    0.755,
+    1.046,
+    2.068
+   ],
+   "bbox_min": [
+    -0.377,
+    0,
+    -1.02
+   ],
+   "bbox_max": [
+    0.377,
+    1.046,
+    1.048
+   ],
+   "materials": [
+    "props_big"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    10
+   ],
+   "cull_m": 70
+  },
+  {
+   "id": "cinema_seats",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Four cinema seats in a row: high padded backs, tipped seats, cup holders. Red plush.",
+   "nodes": [
+    "cinema_seats_LOD0",
+    "cinema_seats_LOD1"
+   ],
+   "tris": [
+    1258,
+    294
+   ],
+   "size_m": [
+    2.58,
+    1.217,
+    0.696
+   ],
+   "bbox_min": [
+    -1.29,
+    0,
+    -0.346
+   ],
+   "bbox_max": [
+    1.29,
+    1.217,
+    0.35
+   ],
+   "materials": [
+    "props_big",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 90
+  },
+  {
+   "id": "popcorn_stand",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Cinema snack bar: glowing popcorn machine, tubs, drinks tower on a counter with a lit front.",
+   "nodes": [
+    "popcorn_stand_LOD0",
+    "popcorn_stand_LOD1"
+   ],
+   "tris": [
+    959,
+    306
+   ],
+   "size_m": [
+    2.66,
+    1.96,
+    0.82
+   ],
+   "bbox_min": [
+    -1.33,
+    0,
+    -0.41
+   ],
+   "bbox_max": [
+    1.33,
+    1.96,
+    0.41
+   ],
+   "materials": [
+    "glass",
+    "lamp",
+    "props_big"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 90
+  },
+  {
+   "id": "tool_wall",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Pegboard full of tools: hammers, saws, spanners, drills, tape.",
+   "nodes": [
+    "tool_wall_LOD0",
+    "tool_wall_LOD1"
+   ],
+   "tris": [
+    1563,
+    468
+   ],
+   "size_m": [
+    2.4,
+    2.52,
+    0.44
+   ],
+   "bbox_min": [
+    -1.2,
+    0,
+    0
+   ],
+   "bbox_max": [
+    1.2,
+    2.52,
+    0.44
+   ],
+   "materials": [
+    "props_big"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 90
+  },
+  {
+   "id": "paint_rack",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Two-sided rack of paint tins with a fan of colour cards on the end.",
+   "nodes": [
+    "paint_rack_LOD0",
+    "paint_rack_LOD1"
+   ],
+   "tris": [
+    5334,
+    730
+   ],
+   "size_m": [
+    2,
+    2.02,
+    0.9
+   ],
+   "bbox_min": [
+    -1,
+    0,
+    -0.45
+   ],
+   "bbox_max": [
+    1,
+    2.02,
+    0.45
+   ],
+   "materials": [
+    "props_big"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 90
+  },
+  {
+   "id": "timber_rack",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Cantilever rack with planks, boards and pipes, open to both sides.",
+   "nodes": [
+    "timber_rack_LOD0",
+    "timber_rack_LOD1"
+   ],
+   "tris": [
+    970,
+    702
+   ],
+   "size_m": [
+    3.035,
+    2.6,
+    1.1
+   ],
+   "bbox_min": [
+    -1.526,
+    0,
+    -0.55
+   ],
+   "bbox_max": [
+    1.508,
+    2.6,
+    0.55
+   ],
+   "materials": [
+    "props_big"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 90
+  },
+  {
+   "id": "vault_door",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Round bank vault door standing open a hand's width in a steel wall frame.",
+   "nodes": [
+    "vault_door_LOD0",
+    "vault_door_LOD1"
+   ],
+   "tris": [
+    1080,
+    633
+   ],
+   "size_m": [
+    3.4,
+    3.1,
+    0.81
+   ],
+   "bbox_min": [
+    -1.7,
+    0,
+    0
+   ],
+   "bbox_max": [
+    1.7,
+    3.1,
+    0.81
+   ],
+   "materials": [
+    "props_big"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 90
+  },
+  {
+   "id": "food_stall",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Food hall stall: tiled counter with hot dishes under a glass, a hood with lamps and a menu over it.",
+   "nodes": [
+    "food_stall_LOD0",
+    "food_stall_LOD1"
+   ],
+   "tris": [
+    824,
+    332
+   ],
+   "size_m": [
+    3.1,
+    3.12,
+    1
+   ],
+   "bbox_min": [
+    -1.55,
+    0,
+    -0.4
+   ],
+   "bbox_max": [
+    1.55,
+    3.12,
+    0.6
+   ],
+   "materials": [
+    "glass",
+    "lamp",
+    "props_big",
+    "tint"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 90
+  },
+  {
+   "id": "perfume_counter",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Department store island: glass case with bottles, a lit back piece with a mirror.",
+   "nodes": [
+    "perfume_counter_LOD0",
+    "perfume_counter_LOD1"
+   ],
+   "tris": [
+    818,
+    294
+   ],
+   "size_m": [
+    2,
+    1.485,
+    0.7
+   ],
+   "bbox_min": [
+    -1,
+    0,
+    -0.35
+   ],
+   "bbox_max": [
+    1,
+    1.485,
+    0.35
+   ],
+   "materials": [
+    "glass",
+    "lamp",
+    "props_big"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 90
+  },
+  {
+   "id": "pallet_stack",
+   "kind": "prop",
+   "file": "props_big.glb",
+   "about": "Promotion pallet: boxes stacked in a stepped pile with a price sign on a post.",
+   "nodes": [
+    "pallet_stack_LOD0",
+    "pallet_stack_LOD1"
+   ],
+   "tris": [
+    1155,
+    449
+   ],
+   "size_m": [
+    1.2,
+    2.02,
+    1
+   ],
+   "bbox_min": [
+    -0.6,
+    0,
+    -0.5
+   ],
+   "bbox_max": [
+    0.6,
+    2.02,
+    0.5
+   ],
+   "materials": [
+    "props_big"
+   ],
+   "pivot": "base centre, y = 0",
+   "lod_switch_m": [
+    18
+   ],
+   "cull_m": 90
+  },
+  {
    "id": "barrier_concrete",
    "kind": "prop",
    "file": "barrier_concrete.glb",
@@ -7478,9 +8102,10 @@
    "cull_m": 130
   }
  ],
- "total_bytes": 26479386,
+ "total_bytes": 29462452,
  "file_bytes": {
   "barrier_concrete.glb": 21568,
+  "props_big.glb": 769404,
   "props_deco.glb": 231264,
   "props_roof.glb": 168916,
   "props_rooms.glb": 622868,

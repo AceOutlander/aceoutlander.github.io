@@ -6,6 +6,7 @@ import { layout, fit, mirror, onWall, tintFor, FINISH } from '../world/rooms.js'
 import { tintOf } from '../gfx/props.js';
 import { shopMaterials, UNIT_ROW } from '../gfx/shopmat.js';
 import { signTexture } from '../gfx/shopsigns.js';
+import { BIG } from '../world/bigrooms.js';
 import { EV } from '../core/events.js';
 import { Gfx } from '../gfx/renderer.js';
 
@@ -15,7 +16,7 @@ const CLERK = { market: ['checkout', 0.75], market_b: ['checkout', 0.75], cafe: 
 export class Shops {
   constructor(app, units) {
     this.app = app; this.units = units; this.real = new Set(); this.stats = { panes: 0 }; this._t = 0; this._scan = 0;
-    const rows = Math.ceil(units.length / UNIT_ROW); this.data = new Float32Array(UNIT_ROW * rows * 4); this.tex = new THREE.DataTexture(this.data, UNIT_ROW, rows, THREE.RGBAFormat, THREE.FloatType); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.tex.generateMipmaps = false; this.tex.needsUpdate = true;
+    const rows = Math.ceil((units.reduce((m, u) => Math.max(m, u.id), 0) + 1) / UNIT_ROW); this.data = new Float32Array(UNIT_ROW * rows * 4); this.tex = new THREE.DataTexture(this.data, UNIT_ROW, rows, THREE.RGBAFormat, THREE.FloatType); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.tex.generateMipmaps = false; this.tex.needsUpdate = true;
     this.grid = new Map(); for (const u of units) { const k = this._key(u.x, u.z); let c = this.grid.get(k); if (!c) this.grid.set(k, c = []); c.push(u); }
   }
   _key(x, z) { return Math.floor(x / 32) * 4096 + Math.floor(z / 32); }
@@ -68,8 +69,15 @@ export class Shops {
       const V = u.var || { fin: 0, cs: 0 }, L = this.plan(u, rng), wash = V.fin ? tintOf(FINISH[V.fin]) + 32768 : 0;
       u.items = L.map(o => { const [x, z] = this.at(u, o.x, -GLASS + o.z), c = tintFor(o.id, V.cs, rng); return { id: o.id, x, y: FY + 0.012 + o.y, z, yaw: u.yaw + o.yaw, on: o.y > 0.5, b: c ? tintOf(c) : /plant|flower/.test(o.id) ? 0 : wash, a: /^arcade_cabinet/.test(o.id) ? 1 : 0, lens: o.id === 'pharm_cabinet' ? 36 : 32 }; });
     }
-    u.props = []; for (const o of u.items) { o.out = false; if (!this.app.propGfx.types[o.id]) continue; const p = P.add(o.id, o.x, o.y, o.z, o.yaw, { seed: rng(), indoor: 1, lens: o.lens ?? 32, a: o.a || 0, b: o.b || 0 }); if (!p) continue; o.out = true; p.item = o; p.room = u; if (o.q) P.restore(p, o); u.props.push(p); }
+    u.props = []; this._rng = null; if (u.big) { u.todo = 0; u.dice = rng; for (const o of u.items) o.out = false; this._more(u, 60); return; }
+    for (const o of u.items) { o.out = false; if (!this.app.propGfx.types[o.id]) continue; const p = P.add(o.id, o.x, o.y, o.z, o.yaw, { seed: rng(), indoor: 1, lens: o.lens ?? 32, a: o.a || 0, b: o.b || 0 }); if (!p) continue; o.out = true; p.item = o; p.room = u; if (o.q) P.restore(p, o); u.props.push(p); }
     if (!u.wrecked) this._people(u, rng);
+  }
+  // a big store has hundreds of pieces: a few dozen a frame, the front of the room first, then its people
+  _more(u, n) {
+    const P = this.app.props, T = this.app.propGfx.types; if (!u.sorted) { u.sorted = true; const d = o => (o.x - u.x) * u.nx + (o.z - u.z) * u.nz; u.items.sort((a, b) => d(b) - d(a)); }
+    for (; u.todo < u.items.length && n > 0; u.todo++, n--) { const o = u.items[u.todo]; if (o.out || !T[o.id]) continue; const p = P.add(o.id, o.x, o.y, o.z, o.yaw, { seed: u.dice(), indoor: 1, lens: o.lens ?? 32, a: o.a || 0, b: o.b || 0 }); if (!p) continue; o.out = true; p.item = o; p.room = u; if (o.q) P.restore(p, o); u.props.push(p); }
+    if (u.todo >= u.items.length) { u.todo = -1; if (!u.wrecked) this._people(u, u.dice); this.app.stores?.opened?.(u); }
   }
   // what stands where in this shop, in room space: its own layout, mirrored if its door is on the left, made to fit the room and to leave the way in free
   plan(u, rng = (k => () => (k = (k * 16807) % 2147483647) / 2147483647)(7 + u.id * 7919)) {
@@ -78,7 +86,7 @@ export class Shops {
   }
   unfurnish(u) {
     const P = this.app.props; u.items = u.items.filter(o => !o.out); for (const p of u.props) { if (p.dead) continue; if (p.st === 3) { p.room = null; continue; } u.items.push({ id: p.type, x: p.x, y: p.y, z: p.z, yaw: p.yaw, q: p.st === 0 ? null : [p.q.x, p.q.y, p.q.z, p.q.w], burn: p.burn, noGlass: p.noGlass }); P.remove(p); }
-    u.props = null; u.state = 0; this.real.delete(u); this._set(u, 0, u.wrecked ? 1 : 0);
+    if (u.big) { u.todo = -1; u.sorted = false; this.app.stores?.closed?.(u); } u.props = null; u.state = 0; this.real.delete(u); this._set(u, 0, u.wrecked ? 1 : 0);
     if (u.folk) { for (const ag of u.folk) if (ag.shop === u && ag.state !== 7) this.app.crowd.remove(ag); u.folk = null; }
   }
 
@@ -90,11 +98,11 @@ export class Shops {
   }
 
   _people(u, rng) {
-    const C = this.app.crowd; if (!C || u.closed || u.fam || C.list.length > (C.limit || 400)) return; u.folk = []; const spot = CLERK[u.kind];
+    const C = this.app.crowd; if (!C || u.closed || u.fam || C.list.length > (C.limit || 400)) return; u.folk = []; const B = BIG[u.kind], spots = B ? B.staff : CLERK[u.kind] ? [CLERK[u.kind]] : [];
     const put = (x, z, yaw, act, clerk) => { const [wx, wz] = this.at(u, x, -GLASS + z), civ = C.civ, seen = u.folk.map(a => a.char); let char = 0; for (let t = 0; t < 8; t++) { char = civ[Math.floor(Math.random() * civ.length)]; if (!seen.includes(char)) break; } const ag = C._add(u.blk, wx, wz, yaw + u.yaw, C.S.INDOOR, { act, char }); if (!ag) return; ag.char = char; ag.shop = u; ag.clerk = clerk; ag.y = FY + 0.012; ag.hx = wx; ag.hz = wz; u.folk.push(ag); };
-    if (spot) { const it = u.items.find(o => o.id === spot[0]); if (it) { const [lx, lo] = this.local(u, it.x, it.z), a = it.yaw - u.yaw, q = spot[1]; put(lx + Math.sin(a) * q, lo + GLASS + Math.cos(a) * q, q < 0 ? a : a + Math.PI, 'idle_a', true); } }
+    for (const spot of spots) { let nth = 0; for (const it of B ? u.items.filter(o => o.id === spot[0]) : u.items.filter(o => o.id === spot[0]).slice(0, 1)) { if (B && nth++ > 4) break; const [lx, lo] = this.local(u, it.x, it.z), a = it.yaw - u.yaw, q = spot[1]; put(lx + Math.sin(a) * q, lo + GLASS + Math.cos(a) * q, q < 0 ? a : a + Math.PI, 'idle_a', true); } }
     // customers stand where nothing else does
-    const n = Math.floor(rng() * 3.4), taken = u.props.map(p => { const [x, o] = this.local(u, p.x, p.z); return [x, o + GLASS, p.rad]; }); for (let k = 0, tries = 0; k < n && tries < 40; tries++) { const x = 0.7 + rng() * (u.W - 1.4), z = -0.9 - rng() * (u.D - 2.6); if (taken.some(t => Math.hypot(t[0] - x, t[1] - z) < t[2] * 0.8 + 0.32)) continue; taken.push([x, z, 0.5]); put(x, z, rng() * 6.283, ['idle_look', 'idle_a', 'phone_text'][k % 3], false); k++; }
+    const n = B ? Math.min(20, Math.round(u.W * u.D / B.crowd * (0.75 + rng() * 0.5))) : Math.floor(rng() * 3.4), taken = u.props.map(p => { const [x, o] = this.local(u, p.x, p.z); return [x, o + GLASS, p.rad]; }); for (let k = 0, tries = 0; k < n && tries < (B ? 300 : 40); tries++) { const x = 0.7 + rng() * (u.W - 1.4), z = -0.9 - rng() * (u.D - 2.6); if (taken.some(t => Math.hypot(t[0] - x, t[1] - z) < t[2] * 0.8 + 0.32)) continue; taken.push([x, z, 0.5]); put(x, z, rng() * 6.283, (B ? ['idle_look', 'phone_text', 'talk_a', 'listen', 'idle_a', 'idle_look_b', 'nod', 'phone_talk'][k % 8] : ['idle_look', 'idle_a', 'phone_text'][k % 3]), false); k++; }
   }
 
   // places on the floor of a furnished room where nothing stands: [{ x, z, lx, lz }], the deepest first
@@ -139,7 +147,7 @@ export class Shops {
       // which meshes are worth drawing
       for (const s of this.sets) { if (s.wait) continue; const d = Math.hypot(s.x - c.x, s.z - c.z) - s.r, any = s.list.some(u => u.state || u.wrecked); if (s.front) { s.front.visible = d < 420; s.front.castShadow = d < 70; } if (s.glass) s.glass.visible = any; if (s.room) s.room.visible = any; }
     }
-    this.stream(c.x, c.z); this._traffic(dt);
+    this.stream(c.x, c.z); this._traffic(dt); for (const u of this.real) if (u.todo >= 0) { this._more(u, 26); break; }
     if (this.queue && this.queue.length) this.furnish(this.queue.shift());
     // soft shadows under furniture and people
     const K = app.contact; if (K) {

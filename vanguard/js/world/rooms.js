@@ -8,6 +8,7 @@
 // No two shops are furnished alike: every shop has a style (th: its colours, floor, wallpaper and lamps), a layout
 // (v: 0, 1 or 2) and may be mirrored. Layouts are written for a door on the right or in the middle of the front; a shop
 // with its door on the left is mirrored. fit() then keeps the way in free and everything inside the walls.
+import { BIG, bigLayout } from './bigrooms.js';
 const H = Math.PI / 2, PI = Math.PI;
 
 export const CELLS = ['market', 'cafe', 'clothes', 'tech', 'bank', 'diner', 'books', 'florist', 'barber', 'laundry', 'shoes', 'lobby', 'bakery', 'market_b', 'clothes_b', 'lobby_b',
@@ -15,6 +16,7 @@ export const CELLS = ['market', 'cafe', 'clothes', 'tech', 'bank', 'diner', 'boo
   'gym', 'arcade', 'pharmacy', 'records', 'hotel', '', '', ''];
 export const CELL_COLS = 8, CELL_ROWS = 5;
 const FARAS = { casino: 'bank', club: 'clothes_b' };          /* rooms without a picture of their own */
+for (const k in BIG) FARAS[k] = BIG[k].far; export const plainKind = k => BIG[k] ? BIG[k].far : k;
 export const cellOf = k => Math.max(0, CELLS.indexOf(FARAS[k] || k));
 
 // floor: wood | tile | check | carpet | stone | concrete | confetti (patterned carpet) | herring (herringbone wood) | rubber (gym tiles) | terrazzo.
@@ -70,6 +72,7 @@ const STY = {
   records: [{}, { floor: 'concrete', fc: [0.3, 0.3, 0.31], wall: [0.1, 0.1, 0.11], back: [0.6, 0.46, 0.06], ceil: 'spots', lamp: [1, 0.9, 0.76] }, { floor: 'check', fc: [0.56, 0.5, 0.36], wall: [0.56, 0.3, 0.2], back: [0.1, 0.2, 0.24], ceil: 'globe', wk: 12 }, { floor: 'carpet', fc: [0.2, 0.07, 0.1], wall: [0.44, 0.46, 0.4], back: [0.24, 0.16, 0.09], bk: 8, wk: 13 }],
   hotel: [{}, { floor: 'check', fc: [0.56, 0.54, 0.5], wall: [0.3, 0.38, 0.36], back: [0.22, 0.13, 0.08], wk: 14, lamp: [1, 0.84, 0.62] }, { floor: 'carpet', fc: [0.3, 0.05, 0.06], wall: [0.66, 0.6, 0.48], back: [0.3, 0.2, 0.11], wk: 13, ceil: 'globe' }, { floor: 'herring', fc: [0.32, 0.2, 0.1], wall: [0.7, 0.68, 0.64], back: [0.1, 0.16, 0.26], bk: 0, wk: 12, ceil: 'spots', lamp: [1, 0.9, 0.76] }],
 };
+for (const k in BIG) { LOOK[k] = BIG[k].look; STY[k] = BIG[k].sty; }
 export const stylesOf = k => (STY[k] || STY[k.replace(/_b$/, '')] || [{}]).length;
 export const lookOf = (k, th = 0) => { const L = LOOK[k] || LOOK.office, S = th ? STY[k] || STY[k.replace(/_b$/, '')] : null; return S ? { ...L, ...S[th % S.length] } : L; };
 export const layoutsOf = k => /^(market|cafe|clothes|tech|bank|diner|florist|laundry|shoes|lobby)/.test(k) ? 2 : /^(barber|gym|arcade|books|bakery|pharmacy|records|hotel)$/.test(k) ? 3 : 1;
@@ -78,8 +81,9 @@ export const layoutsOf = k => /^(market|cafe|clothes|tech|bank|diner|florist|lau
 const TINT = {
   barber_bench: ['#7a1f24', '#1f4a4a', '#26262a', '#8a5a2a', '#2a3a5a'], gym_bench: ['#1c1c1e', '#a8281e', '#1f3f7a', '#2a2a2e'], punch_bag: ['#a8281e', '#1c1c1e', '#1f3f7a', '#c8a020', '#3a3a3e'], gym_lockers: ['#3a6a8a', '#a84a2a', '#5a6a3a', '#8a8a8e', '#c8a83a'],
   arcade_cabinet: ['#c8281e', '#1f4fb0', '#e8b820', '#1c1c20', '#7a2ab0', '#1f9a6a', '#e86a1e'], arcade_cabinet_b: ['#1f9a6a', '#e83a8a', '#1f4fb0', '#e8b820', '#c8281e', '#3ac8d8'], claw_machine: ['#e83a8a', '#3a8ae8', '#e8b820', '#c8281e'], pinball: ['#1c1c20', '#7a1f24', '#1f3f7a', '#3a2a1a'],
+  cinema_seats: ['#8a1018', '#7a1420', '#16265a', '#8a1018'], food_stall: ['#b8321e', '#1f6a5a', '#d89a1a', '#2a4a8a', '#3a3a3e', '#8a4a7a'],
   listening_booth: ['#8a2a24', '#2a4a5a', '#c8a83a', '#3a3a3e', '#5a6a3a'], hotel_sofa: ['#6a1f24', '#1f3a34', '#2a3a5a', '#8a6a3a', '#3a3034', '#a89a80'], luggage_trolley: ['#7a1f24', '#1f3a5a', '#2a4a34'],
-}, EACH = /^(arcade_cabinet|pinball|claw_machine|punch_bag)/;
+}, EACH = /^(food_stall|arcade_cabinet|pinball|claw_machine|punch_bag)/;
 export const tintFor = (id, shop, rng) => { const T = TINT[id]; return T ? T[Math.floor((EACH.test(id) ? rng() : shop) * T.length) % T.length] : null; };
 // a wash over the older furniture of a shop, so two shops with the same pieces are not the same colour ('' leaves it as it is)
 export const FINISH = ['', '#e2d2ba', '#bcc6d2', '#aaa49e', '#d6d6d6', '#d8c0b0'];
@@ -97,6 +101,7 @@ export function layout(kind, W, D, rng = Math.random, v = 0) {
   const back = (id, x, w = 0) => { if (x - w / 2 >= 0.02 && x + w / 2 <= W - 0.02) put(id, x, -D); }, left = (id, z) => put(id, 0, z, H), right = (id, z) => put(id, W, z, -H);
   const along = (n0, step, fn) => { const n = Math.max(0, n0); for (let k = 0; k < n; k++) fn(k, k * step); };
   const table = (x, z, n = 2, chair = 'cafe_chair', t = 'cafe_table', r = 0.62) => { put(t, x, z, j(0.4)); const a0 = j(1.6); for (let k = 0; k < n; k++) { const a = a0 + k * 2 * PI / n + j(0.2); put(chair, x + Math.sin(a) * r, z + Math.cos(a) * r, a + PI + j(0.25)); } };
+  if (bigLayout[kind]) { bigLayout[kind](W, D, rng, { put, back, left, right, out, v }); return out; }
   const fl = Math.floor, mx = Math.max, mn = Math.min;
   switch (kind) {
     case 'market': case 'market_b': {
@@ -343,7 +348,7 @@ export function walkable(boxes, W, D, door, skip = -1) {
   const st = [s]; G[s] = 2; let n = 0, deep = 0; while (st.length) { const c = st.pop(), i = c % nx, q = (c - i) / nx; n++; if (q > deep) deep = q; if (i + 1 < nx && !G[c + 1]) { G[c + 1] = 2; st.push(c + 1); } if (i > 0 && !G[c - 1]) { G[c - 1] = 2; st.push(c - 1); } if (q + 1 < nz && !G[c + nx]) { G[c + nx] = 2; st.push(c + nx); } if (q > 0 && !G[c - nx]) { G[c - nx] = 2; st.push(c - nx); } }
   return { share: n / Math.max(1, free), deep: (deep + 4) / nz };
 }
-const KEYP = /checkout|counter|bakery_case|hotel_desk|reception_desk/, SOFT = /chair|stool|rug|plant_small|booth|ladder|coffee_table/;
+const KEYP = /checkout|counter|till_lane|popcorn|food_stall|bakery_case|hotel_desk|reception_desk/, SOFT = /chair|stool|rug|plant_small|booth|ladder|coffee_table/;
 // Makes a layout safe for the room it is in. size(id) gives [x0, x1, z0, z1, hangs on the wall] of a piece (the model list knows).
 // Pieces are pushed back inside the walls or left out if they do not fit; no two stand in each other; nothing stands in the way in
 // (door: [x0, x1] of the door along the front) and the floor can be walked from the door to the back, or pieces go until it can;
@@ -352,7 +357,8 @@ export function fit(items, W, D, door, size, rng = Math.random, kind = '', extra
   const boxOf = o => { const s = size(o.id); if (!s) return null; const c = Math.cos(o.yaw), n = Math.sin(o.yaw); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const lx of [s[0], s[1]]) for (const lz of [s[2], s[3]]) { const x = o.x + lx * c + lz * n, z = o.z + lz * c - lx * n; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return [x0, x1, z0, z1]; };
   const inDoor = b => door && b[1] > door[0] - 0.3 && b[0] < door[1] + 0.3 && b[3] > -2.35, hits = (b, q, m) => b[1] > q[0] + m && b[0] < q[1] - m && b[3] > q[2] + m && b[2] < q[3] - m;
   let out = [], boxes = [], who = []; const top = [], flat = [];
-  for (const o of [...items.filter(o => KEYP.test(o.id)), ...items.filter(o => !KEYP.test(o.id))]) {
+  for (const o of items) if (o.big) out.push(o);          /* the cinema's screen hangs where it was put */
+  for (const o of [...items.filter(o => !o.big && KEYP.test(o.id)), ...items.filter(o => !o.big && !KEYP.test(o.id))]) {
     const b = boxOf(o); if (!b) continue; const s = size(o.id);
     if (o.y > 0.5) { if (s[4]) { if (b[0] > 0 && b[1] < W) out.push(o); } else top.push(o); continue; }
     const dx = b[0] < 0.012 ? 0.012 - b[0] : b[1] > W - 0.012 ? W - 0.012 - b[1] : 0, dz = b[2] < -D + 0.004 ? -D + 0.004 - b[2] : b[3] > -0.09 ? -0.09 - b[3] : 0;
@@ -364,9 +370,9 @@ export function fit(items, W, D, door, size, rng = Math.random, kind = '', extra
   }
   /* can the floor be walked from the door? if not, take out what is most in the way. Behind a counter is the clerk's side: what the counters alone cut off does not count */
   const w0 = door ? walkable(boxes.filter((b, k) => KEYP.test(who[k].id)), W, D, door) : null, needS = w0 ? Math.min(0.86, w0.share - 0.03) : 0, needD = w0 ? Math.min(0.72, w0.deep - 0.03) : 0;
-  if (door) for (let pass = 0; pass < 40; pass++) {
+  const huge = W * D > 240; if (door) for (let pass = 0; pass < (huge ? 10 : 40); pass++) {
     const w = walkable(boxes, W, D, door); if (w.share > needS && w.deep > needD) break; let best = -1, bs = w.share + w.deep * 0.5;
-    for (let k = 0; k < boxes.length; k++) { if (KEYP.test(who[k].id)) continue; const t = walkable(boxes, W, D, door, k), sc = t.share + t.deep * 0.5; if (sc > bs + 0.004) { bs = sc; best = k; } }
+    if (!huge) for (let k = 0; k < boxes.length; k++) { if (KEYP.test(who[k].id)) continue; const t = walkable(boxes, W, D, door, k), sc = t.share + t.deep * 0.5; if (sc > bs + 0.004) { bs = sc; best = k; } }
     if (best < 0) { let bd = 1e9; const cx = (door[0] + door[1]) / 2; for (let k = 0; k < boxes.length; k++) { if (KEYP.test(who[k].id)) continue; const b = boxes[k], d = Math.hypot(Math.max(b[0] - cx, 0, cx - b[1]), b[3]); if (d < bd) { bd = d; best = k; } } }
     if (best < 0) break; const gone = who[best]; out = out.filter(o => o !== gone); boxes.splice(best, 1); who.splice(best, 1);
   }
@@ -384,7 +390,7 @@ export function fit(items, W, D, door, size, rng = Math.random, kind = '', extra
   return out;
 }
 // pieces that hang on a wall or lean on one: they may not be taken for free-standing
-export const onWall = id => /^(barber_station|gym_lockers|bread_rack|oven_wall|pharm_shelf|pharm_cabinet|record_wall|key_wall|book_ladder)$/.test(id);
+export const onWall = id => /^(tool_wall|produce_wall|vault_door|barber_station|gym_lockers|bread_rack|oven_wall|pharm_shelf|pharm_cabinet|record_wall|key_wall|book_ladder)$/.test(id);
 // the same room seen in a mirror
 export const mirror = (items, W) => { for (const o of items) { o.x = W - o.x; o.yaw = -o.yaw; } return items; };
 
