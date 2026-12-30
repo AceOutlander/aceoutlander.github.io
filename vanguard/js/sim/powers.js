@@ -382,6 +382,22 @@ export class Powers {
     }
   }
 
+  // The small landing: everybody near stumbles, nobody is hurt, nothing breaks.
+  stomp(x, y, z) {
+    const app = this.app, R = 8; for (const ag of app.crowd.around(x, z, R).slice()) { if (this.held && this.held.ag === ag || ag.state === 5 || Math.abs(ag.y - y) > 2.5) continue; app.crowd.stagger(ag, x, z); }
+    app.fx.ring(x, y, z, R);
+  }
+  // Who a shockwave landing at (x, y, z) would knock down or kill: the same test as shockwave() below.
+  slamWho(x, y, z, power = 1) {
+    const app = this.app, R = 15 * power, o = { hit: 0, civ: 0, kill: 0 };
+    for (const ag of app.crowd.around(x, z, R)) {
+      if (this.held && this.held.ag === ag || ag.state === 5 || ag.dead) continue; const d = Math.hypot(ag.x - x, ag.z - z) || 0.01;
+      if (Math.abs(ag.y - y) > 2.5 || d >= R * 0.55 || (d > 1.5 && !app.solids.clear(x, y + 1.1, z, ag.x, ag.y + 1.2, ag.z))) continue;
+      o.hit++; if (d < R * 0.3) o.kill++; if (!['thug', 'cuffed'].includes(ag.kind) && !ag.armed) o.civ++;
+    }
+    return o;
+  }
+
   // A shockwave landing at (x, y, z): power 1 is an ordinary slam.
   shockwave(x, y, z, power = 1) {
     const app = this.app, crowd = app.crowd;

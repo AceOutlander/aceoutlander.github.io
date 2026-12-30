@@ -206,3 +206,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .hud-stare.bad i { border-color: #e9b24a; filter: drop-shadow(0 0 6px rgba(233,178,74,.7)); } .hud-stare.bad b { border-left-color: #e9b24a; color: #ffeec9; }
 .meter.crim { grid-template-columns: 132px 1fr 34px; font-size: 10px; letter-spacing: .1em; color: #c9c2d8; margin-top: 7px; }
 .meter.crim .bar { height: 4px; } .meter.crim .fill { background: linear-gradient(90deg, #4a3d7a, #9d8cf0); width: 0; }
+
+/* the line under the crosshair while a shockwave landing is charged */
+.hud-slam { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); padding: 7px 16px; border-radius: 8px; background: rgba(8, 12, 18, 0.72); color: #cfe9ff; font: 600 14px/1.2 system-ui, sans-serif; letter-spacing: 0.04em; white-space: nowrap; opacity: 0; transition: opacity 0.12s; pointer-events: none; border: 1px solid rgba(159, 216, 255, 0.35); }
+.hud-slam.on { opacity: 1; }
+.hud-slam.full { color: #fff; border-color: #9fd8ff; }
+.hud-slam.red { color: #fff; background: rgba(120, 12, 8, 0.82); border-color: #ff3b30; }

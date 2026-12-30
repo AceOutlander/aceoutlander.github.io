@@ -187,8 +187,8 @@ export class Hud {
     else if (app.bigs?.reach(p.pos.x, p.pos.y + 1.2, p.pos.z)) hints = [['grab', 'Take hold of it']];
     else if (pw.held) hints = [['grab', 'Put down'], ['punch', pw.held.kind === 'person' ? 'Tap: toss · Hold: throw' : 'Throw'], ['ascend', 'Take them up']];
     else if (p.slam) hints = [];
-    else if (app.rival?.fighting && app.rival.state !== 'arrive') hints = [['punch', 'Punch'], ['heat', 'Heat vision'], ['block', app.guard.broken ? 'Guard broken' : 'Block', app.guard.tell && !app.guard.broken], ['boost', 'Boost'], p.mode === 'air' ? ['slam', 'Shockwave landing'] : ['ascend', 'Fly']];
-    else if (p.mode === 'air') hints = [['boost', 'Boost'], ['slam', 'Shockwave landing'], ['heat', 'Heat vision'], ['stare', 'Stare'], ['descend', 'Down']];
+    else if (app.rival?.fighting && app.rival.state !== 'arrive') hints = [['punch', 'Punch'], ['heat', 'Heat vision'], ['block', app.guard.broken ? 'Guard broken' : 'Block', app.guard.tell && !app.guard.broken], ['boost', 'Boost'], p.mode === 'air' ? ['slam', 'Tap: soft landing · hold: shockwave'] : ['ascend', 'Fly']];
+    else if (p.mode === 'air') hints = [['boost', 'Boost'], ['slam', 'Tap: soft landing · hold: shockwave'], ['heat', 'Heat vision'], ['stare', 'Stare'], ['descend', 'Down']];
     else {
       const near = app.crowd.nearest(p.pos.x, p.pos.y + 1, p.pos.z, 2.4);
       hints = near ? [['grab', 'Grab'], ['punch', 'Punch'], ['stare', 'Stare'], ['heat', 'Heat vision']] : [['ascend', 'Fly'], ['boost', 'Super speed'], ['punch', 'Punch'], ['heat', 'Heat vision'], ['stare', 'Stare'], ['speak', 'Speak']];

@@ -43,7 +43,7 @@ export class Player {
   get centre() { return this._tmp.set(this.pos.x, this.pos.y + HALF_H, this.pos.z); }
   get mach() { return this.speed / MACH1; }
 
-  teleport(x, y, z) { this.pos.set(x, y, z); this.prev.copy(this.pos); this.view.copy(this.pos); this.vel.set(0, 0, 0); this.mode = y > 0.2 ? 'air' : 'ground'; this.inside = null; this.slam = null; }
+  teleport(x, y, z) { this.pos.set(x, y, z); this.prev.copy(this.pos); this.view.copy(this.pos); this.vel.set(0, 0, 0); this.mode = y > 0.2 ? 'air' : 'ground'; this.inside = null; this.slam = null; this.charge = null; }
 
   // alpha: how far the current frame is between the last two simulation steps
   interpolate(alpha) { this.view.lerpVectors(this.prev, this.pos, alpha); }
@@ -78,11 +78,12 @@ export class Player {
     } else {
       // ---- flight ----
       const up = (input.down('ascend') ? 1 : 0) - (input.down('descend') ? 1 : 0);
+      if (this.slam && this.slam.big && (input.pressed('block') || input.pressed('cancel'))) { this.slam = null; this.vel.y *= 0.2; this.emit('slamCancel', { dive: true }); }          /* he pulls out of the dive */
       if (this.slam) {
         // dive for a shockwave landing: straight down, faster and faster
         this.slam.t += dt;
         this.vel.x = damp(this.vel.x, 0, 3, dt); this.vel.z = damp(this.vel.z, 0, 3, dt);
-        this.vel.y = Math.max(this.vel.y - 260 * dt, -230);
+        this.vel.y = Math.max(this.vel.y - 260 * dt, this.slam.big ? -230 : -120);
       } else {
         // throttle builds while boost is held and he is pushing forward; it bleeds off otherwise
         const pushing = boost && move.y > 0.3;
@@ -99,7 +100,7 @@ export class Player {
         // quick to respond when slow, heavier when fast
         const k = this.stagger > 0 ? 0.4 : (this.speed > 150 ? 1.6 : (boost ? 2.4 : 4.5));
         this.vel.x = damp(this.vel.x, w.x, k, dt); this.vel.y = damp(this.vel.y, w.y, k, dt); this.vel.z = damp(this.vel.z, w.z, k, dt);
-        if (input.pressed('slam') && this.altitude > 6) { this.slam = { t: 0, from: this.pos.y }; this.emit('slamStart', {}); }
+        this._slamKey(dt, input);
       }
       // body attitude: lean into the direction of travel, bank in turns
       const hs = Math.hypot(this.vel.x, this.vel.z);
@@ -202,15 +203,25 @@ export class Player {
     if (this.mode === 'air' && sp > 3) this.fwd.copy(this.vel).multiplyScalar(1 / sp);
   }
 
+  // The landing key. A tap is the small, safe landing: people stumble and nobody is hurt. Held for half a second it charges the
+  // shockwave, and letting go drops him; Block (or Backspace) calls it off.
+  _slamKey(dt, input) {
+    const c = this.charge;
+    if (!c) { if (input.pressed('slam') && this.altitude > 6) this.charge = { t: 0 }; return; }
+    if (input.pressed('block') || input.pressed('cancel')) { this.charge = null; this.emit('slamCancel', {}); return; }
+    c.t += dt; if (input.down('slam')) return;
+    const big = c.t >= 0.5; this.charge = null; if (this.altitude > 6) { this.slam = { t: 0, from: this.pos.y, big }; this.emit('slamStart', { big }); }
+  }
+
   _land(impact, box) {
     const slam = this.slam;
-    this.slam = null;
+    this.slam = null; this.charge = null;
     this.mode = 'ground'; this.onGround = true;
     this.throttle = 0;
-    const hard = slam ? Math.max(impact, 60) : impact;
+    const hard = slam ? (slam.big ? Math.max(impact, 60) : Math.min(Math.max(impact, 18), 24)) : impact;
     this.vel.set(slam ? 0 : this.vel.x * 0.4, 0, slam ? 0 : this.vel.z * 0.4);
     this.landTimer = hard > 25 ? 0.7 : 0.25;
-    this.emit('land', { x: this.pos.x, y: this.pos.y, z: this.pos.z, impact: hard, slam: !!slam, box });
+    this.emit('land', { x: this.pos.x, y: this.pos.y, z: this.pos.z, impact: hard, slam: !!slam, big: !!(slam && slam.big), box });
   }
 }
 
