@@ -31,9 +31,11 @@ html[data-design="diamonds"] .soon-cover{
 }
 
 /* star fall: theme.js draws the sky on a canvas behind the page. No blur over it: re-blurring every frame is slow. */
-html[data-design="stars"] body::before{display:none}
+html[data-design="stars"] body::before,html[data-scene] body::before{display:none}
+/* aurora, tide, black hole (backgrounds.js) set data-scene once they are running; until then the grid stays */
 .sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
-html[data-design="stars"] :is(.game,.soon,.card,.head-pill,.store-btn){-webkit-backdrop-filter:none;backdrop-filter:none}
+html:is([data-design="stars"],[data-scene]) :is(.game,.soon,.card,.head-pill,.store-btn){-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-scene]{--glass:color-mix(in srgb,var(--deep) 88%,transparent)}
 html[data-design="stars"] .soon-cover{background:var(--deep)}
 
 /* the picker: only there when theme.js runs */
@@ -53,7 +55,10 @@ html[data-theme] .look{display:flex}
 .look-btns svg{flex:none;width:16px;height:16px}
 @media (max-width:480px){
   .look{gap:10px} .look-set{width:100%} .look-btns{flex:1}
+  .look-designs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .look-designs button{padding:0 3px;gap:5px;font-size:13px} .look-designs svg{width:14px;height:14px}
   .look-btns button{flex:1 1 auto;padding:0 8px;gap:6px;font-size:14px}
 }
+@media (max-width:370px){ .look-designs svg{display:none} }
 @media (max-width:350px){ .look-name{width:46px;font-size:13px} .look-set{gap:6px} .look-btns{gap:4px} .look-btns button{padding:0 5px;font-size:13px;gap:4px} }
 @media (prefers-reduced-motion:reduce){ .look-btns button{transition:none} }

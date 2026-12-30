@@ -1,8 +1,9 @@
 /* The site's look. Runs in the page head, before anything is drawn, so a saved choice never flashes the default first.
-   Colours: blue (default), red, orange. Designs: grid (default), stars, diamonds. Kept in this browser as "site.look". */
+   Colours: blue (default), red, orange. Designs: grid (default), stars, diamonds, and the
+   three in backgrounds.js: aurora, tide, hole. Kept in this browser as "site.look". */
 (function () {
   'use strict';
-  var THEMES = ['blue', 'red', 'orange'], DESIGNS = ['grid', 'stars', 'diamonds'], KEY = 'site.look';
+  var THEMES = ['blue', 'red', 'orange'], SCENE = ['aurora', 'tide', 'hole'], DESIGNS = ['grid', 'stars', 'diamonds'].concat(SCENE), KEY = 'site.look';
   var BAR = { blue: '#04070b', red: '#070303', orange: '#090603' };
   var ICON = { blue: ['%236cc0ff', '%2304121f'], red: ['%23b80f1f', '%23ffffff'], orange: ['%23ff8c2e', '%231f0f02'] };
   var root = document.documentElement, look = { theme: 'blue', design: 'grid' };
@@ -24,7 +25,7 @@
       var on = b.hasAttribute('data-set-theme') ? b.getAttribute('data-set-theme') === look.theme : b.getAttribute('data-set-design') === look.design;
       b.setAttribute('aria-pressed', String(on));
     });
-    if (document.body) sky();
+    if (document.body) { sky(); scene(); }
   }
   function choose(what, value) {
     look[what] = value; apply();
@@ -38,6 +39,15 @@
       if (b.hasAttribute('data-set-theme')) choose('theme', b.getAttribute('data-set-theme')); else choose('design', b.getAttribute('data-set-design'));
     });
   });
+
+  /* ---------- aurora, tide, black hole: fetched the first time one is picked ---------- */
+  var asked = false;
+  function scene() {
+    var want = SCENE.indexOf(look.design) >= 0 && !document.body.hasAttribute('data-no-sky');
+    if (window.SCENES) { if (want) window.SCENES.start(look.design, look.theme); else window.SCENES.stop(); return; }
+    if (!want || asked) return;
+    asked = true; var s = document.createElement('script'); s.src = '/assets/backgrounds.js?v=1'; s.onload = scene; s.onerror = function () { asked = false; }; document.head.appendChild(s);
+  }
 
   /* ---------- star fall ---------- */
   var still = window.matchMedia('(prefers-reduced-motion: reduce)');
