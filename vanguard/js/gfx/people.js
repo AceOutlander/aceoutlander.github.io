@@ -25,7 +25,7 @@ export class People {
   constructor(env, max = 400) {
     this.env = env;
     this.max = max;
-    this.kits = uniformArray(Array.from({ length: 13 }, () => new THREE.Vector3(0.5, 0.5, 0.5)), 'vec3');          // shirts: 1 to 4 a team's strip, 5 to 12 a supporter's
+    this.kits = uniformArray(Array.from({ length: 14 }, (_, i) => i === 13 ? new THREE.Vector3(0.42, 0.02, 0.015) : new THREE.Vector3(0.5, 0.5, 0.5)), 'vec3');          // shirts: 1 to 4 a team's strip, 5 to 12 a supporter's, 13 Ironvale's red
     this.chars = [];              // { id, sex, skel (0 male, 1 female), tags, height, layer, lods: [mesh x3] }
     this.byId = {};
     this.clips = [{}, {}];        // per skeleton: name -> { row, frames, dur, loop, speed, travel }

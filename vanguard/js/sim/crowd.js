@@ -558,7 +558,7 @@ export class Crowd {
           break;
         }
       }
-      if (ag.shop || P.indoor[ag.id] > 0) { const v = ag.shop && this.app.shops._inside(ag.shop, ag.x, ag.y, ag.z) ? 1 : 0; P.indoor[ag.id] += Math.sign(v - P.indoor[ag.id]) * Math.min(Math.abs(v - P.indoor[ag.id]), dt * 5); }
+      if (ag.kit) P.indoor[ag.id] = ag.kit + 1; else if (ag.shop || P.indoor[ag.id] > 0) { const v = ag.shop && this.app.shops._inside(ag.shop, ag.x, ag.y, ag.z) ? 1 : 0; P.indoor[ag.id] += Math.sign(v - P.indoor[ag.id]) * Math.min(Math.abs(v - P.indoor[ag.id]), dt * 5); }
       P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw);
     }
     alarms.length = 0;

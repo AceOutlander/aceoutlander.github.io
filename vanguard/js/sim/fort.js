@@ -2,28 +2,30 @@
 // saved with the game.
 import { Fortress, TIERS, HALF } from '../world/fortress.js';
 import { DISTRICTS } from '../world/city.js';
+import * as THREE from 'three/webgpu';
 
-export const SITES = { cliffs: ['Under the sea cliffs', 'A rock in the bay, the sea all round.'], mountain: ['On the mountain', 'The highest ground outside the city.'], sky: ['Above the clouds', 'A rock that hangs over the bay.'] };
+export const SITES = { cliffs: ['Under the sea cliffs', 'South of the city, with a wall of rock behind it.'], mountain: ['On the mountain', 'The highest ground outside the city.'], sky: ['Above the clouds', 'A rock that hangs over the bay.'] };
 export { TIERS };
-const WHO = { guard: ['soldier_m_01', 'soldier_m_02'], armorer: ['fire_m_01'], trainer: ['civ_m_track'], analyst: ['biz_f_black'], scientist: ['biz_f_red', 'biz_m_check'], prisoner: ['thug_m_beanie', 'thug_m_hood', 'thug_m_hoodie'], patient: ['civ_m_shirt', 'civ_f_tee'], medic: ['medic_f_01'], pilot: ['soldier_m_03'] };
-const DOES = { gate: 'Back to the city', record: 'Read the record', armory: 'Change suit', arena: 'Train', map: 'Look at the crime map', lab: 'Run an experiment', prison: 'Look at the cells', medbay: 'Ask about the patients', throne: 'Hold court', hangar: 'Take off' };
+const WHO = { guard: ['soldier_m_01', 'soldier_m_02'], armorer: ['fire_m_01'], trainer: ['civ_m_track'], analyst: ['biz_f_black'], scientist: ['biz_f_red', 'biz_m_check'], prisoner: ['thug_m_beanie', 'thug_m_hood', 'thug_m_hoodie'], patient: ['civ_m_shirt', 'civ_f_tee'], medic: ['medic_f_01'], petitioner: ['civ_f_skirt', 'civ_m_blazer', 'civ_f_purple', 'civ_m_denim', 'biz_m_navy'], pilot: ['soldier_m_03'] };
+const DOES = { gate: 'Back to the city', record: 'Read the record', armory: 'Change suit', arena: 'Train', map: 'Look at the crime map', lab: 'Run an experiment', prison: 'Talk to the prisoners', medbay: 'See the patients', throne: 'Hold court', hangar: 'Take off' };
+const pickOne = L => L[Math.floor(Math.random() * L.length)];
 const dollars = n => '$' + Math.round(n).toLocaleString('en-US');
 
 export class Fort {
   constructor(app) { this.app = app; this.s = { tier: 0, site: '', spent: 0, jailed: 0, healed: 0 }; this.F = new Fortress(app); this.t = 0; this.built = ''; this.staff = []; this.near = null; this.cd = {}; this.stands = []; }
-  data() { return { ...this.s }; }
-  load(d) { const s = this.s, n = v => Math.max(0, Math.round(+v || 0)); s.tier = Math.min(TIERS.length - 1, n(d?.tier)); s.site = SITES[d?.site] ? d.site : s.tier ? 'sky' : ''; s.spent = n(d?.spent); s.jailed = n(d?.jailed); s.healed = n(d?.healed); this.built = ''; }
+  data() { return { ...this.s, v: 2 }; }
+  load(d) { this.old = d?.tier && d.site === 'cliffs' && d.v !== 2; const s = this.s, n = v => Math.max(0, Math.round(+v || 0)); s.tier = Math.min(TIERS.length - 1, n(d?.tier)); s.site = SITES[d?.site] ? d.site : s.tier ? 'sky' : ''; s.spent = n(d?.spent); s.jailed = n(d?.jailed); s.healed = n(d?.healed); this.built = ''; }
   get owned() { return this.s.tier > 0; }
   get next() { return TIERS[this.s.tier + 1] || null; }
   // where a site is: the courtyard floor
   place(site) {
     const app = this.app, C = app.city, S = app.solids, b = C.bounds, cz = (b.z0 + b.z1) / 2;
     if (site === 'sky') return { x: C.shoreX - 520, y: 950, z: cz, base: 'float' };
-    if (site === 'cliffs') return { x: C.shoreX - 900, y: 26, z: cz + 500, base: 'rock' };
+    if (site === 'cliffs') return { x: -480, y: 26, z: 4620, base: 'rock' };          /* open water in front, 230 m of cliff behind */
     let best = null; for (let x = b.x0 - 5000; x <= b.x1 + 5000; x += 250) for (let z = b.z0 - 5000; z <= b.z1 + 5000; z += 250) { if (x > b.x0 - 400 && x < b.x1 + 400 && z > b.z0 - 400 && z < b.z1 + 400) continue; const y = S.terrain ? S.terrain(x, z) : 0; if (!best || y > best.y) best = { x, y, z }; }
     let top = best.y; for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) top = Math.max(top, S.terrain ? S.terrain(best.x + i * HALF, best.z + k * HALF) : 0); return { x: best.x, y: top + 5, z: best.z, base: 'rock' };
   }
-  _build() { const s = this.s, key = s.tier + s.site; if (this.built === key) return; this.built = key; this._leave(); if (!s.tier) { this.F.clear(); return; } const p = this.place(s.site); this.F.build(s.tier, p, p.base); this.app.decor?.addPlace('fort', 'Fortress', (x, y, z) => this.F.has(x, y, z)); }
+  _build() { const s = this.s, key = s.tier + s.site; if (this.built === key) return; this.built = key; this._leave(); if (!s.tier) { this.F.clear(); return; } const p = this.place(s.site); if (this.old) { this.old = false; const b = this.app.city.bounds, D = this.app.decor, ox = this.app.city.shoreX - 900, oz = (b.z0 + b.z1) / 2 + 500; /* it used to stand on a rock in the bay: what he had put in it moves along */ if (D) D.load({ items: D.data().items.map(i => i.p === 'fort' ? { ...i, x: i.x - ox + p.x, z: i.z - oz + p.z } : i) }); } this.F.build(s.tier, p, p.base); this.app.decor?.addPlace('fort', 'Fortress', (x, y, z) => this.F.has(x, y, z)); }
   get os() { return this.app.phone?.os; }
   /* an engineer of his own gets it built for less */
   cost(T) { return Math.round(T.cost * (1 - 0.1 * (this.app.staff?.k('engineer') || 0))); }
@@ -38,11 +40,22 @@ export class Fort {
 
   // ---------------------------------------------------------------- the people in it: there while he is
   _char(who, i) { const L = WHO[who], id = L[i % L.length], P = this.app.people, k = P.byId[id]?.layer ?? P.chars.findIndex(c => c.id === id); return k < 0 ? undefined : k; }
-  _put(q, i, char) { const C = this.app.crowd, P = this.app.people, ag = C._add(null, q.x, q.z, q.yaw, C.S.SCRIPT, { act: q.act, char: char ?? this._char(q.who, i) }); if (!ag) return null; ag.y = q.y; ag.kind = q.who === 'prisoner' ? 'cuffed' : 'staff'; ag.fort = q; P.play(ag.id, P.hasClip(ag.id, q.act) ? q.act : 'idle_a', 0, { time: 'random' }); P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); this.staff.push(ag); return ag; }
+  _put(q, i, char) { const C = this.app.crowd, P = this.app.people, ag = C._add(null, q.x, q.z, q.yaw, C.S.SCRIPT, { act: q.act, char: char ?? this._char(q.who, i) }); if (!ag) return null; ag.y = q.y + (q.up || 0); ag.kind = q.who === 'prisoner' ? 'cuffed' : 'staff'; ag.fort = q; this._pose(ag, 0); P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); this.staff.push(ag); return ag; }
+  _pose(ag, fade = 0.3) { const P = this.app.people, act = ag.fort.act; if (act === 'lie') P.play(ag.id, 'fall_back', fade, { time: 99 }); else P.play(ag.id, P.hasClip(ag.id, act) ? act : 'idle_a', fade, { time: 'random' }); }
+  // the fortress is attacked: everybody who does not carry a rifle gets down. calm: back to what they were doing
+  alarm(on) { const P = this.app.people, S = this.app.crowd.S; for (const ag of this.staff) if (ag.state === S.SCRIPT && ag.fort?.who !== 'patient' && !(on && ag.fort?.who === 'guard') && !ag.dead) { if (on) P.play(ag.id, Math.random() < 0.5 ? 'cower' : 'crouch_idle', 0.3, { time: 'random' }); else this._pose(ag); } this.alert = on; }
+  // the people who came to see him: they kneel, talk, or go home
+  _court(act, s, go) { const L = this.staff.filter(a => a.fort?.who === 'petitioner'), P = this.app.people; for (const a of L) P.play(a.id, act, 0.3, { restart: true }); this.court = { L, t: s, go }; }
+  // red lights on the crime map: what is happening now, where it is in the city
+  _pins() {
+    const T = this.F.table, app = this.app, b = app.city.bounds; if (!T) { if (this.pins) this.pins.visible = false; return; } if (!this.pins) { this.pins = new THREE.Group(); const g = new THREE.SphereGeometry(0.075, 12, 8).translate(0, 0.62, 0), s = new THREE.CylinderGeometry(0.008, 0.008, 0.6, 5).translate(0, 0.3, 0), r = new THREE.MeshBasicMaterial({ color: 0xff2a18 }); r.color.multiplyScalar(2.2); for (let i = 0; i < 6; i++) { const o = new THREE.Group(); o.add(new THREE.Mesh(g, r), new THREE.Mesh(s, r)); this.pins.add(o); } app.gfx.scene.add(this.pins); }
+    this.pins.visible = this.here; const L = this.calls(); this.pins.position.set(T.x, T.y, T.z); this.pins.children.forEach((o, i) => { const c = L[i]; o.visible = !!c; if (c) { let x = ((c.x - b.x0) / (b.x1 - b.x0) - 0.5) * 4.2, z = ((c.z - b.z0) / (b.z1 - b.z0) - 0.5) * 4.2; const l = Math.hypot(x, z); if (l > 2.4) { x *= 2.4 / l; z *= 2.4 / l; } o.position.set(x, 0, z); } });
+  }
+  calls() { const app = this.app, L = app.crimes.active.map(c => ({ x: c.x, z: c.z, what: c.what || { mugging: 'A mugging' }[c.kind] || 'Trouble', place: this.os?.place(c) || c.place || 'The city' })); for (const m of app.missions.live()) if (m.pos && !L.some(l => Math.hypot(l.x - m.pos.x, l.z - m.pos.z) < 40) && !String(m.id).startsWith('siege')) L.unshift({ x: m.pos.x, z: m.pos.z, y: m.pos.y, what: m.what, place: m.place || 'The city' }); return L; }
   _arrive() { const n = {}; let cell = 0, bed = 0; for (const q of this.F.posts) { if (q.who === 'prisoner' && cell++ >= this.s.jailed) continue; if (q.who === 'patient' && bed++ >= Math.max(1, this.s.healed)) continue; const i = n[q.who] = (n[q.who] ?? -1) + 1; this._put(q, i); } this.here = true; }
   _leave() { for (const ag of this.staff) if (this.app.crowd.list.includes(ag)) this.app.crowd.remove(ag); this.staff = []; this.here = false; for (const o of this.stands) this.app.gfx.scene.remove(o); this.stands = []; }
   // the suits from his home, on the pedestals of the armory
-  _suits() { const L = this.app.home?.stands, Q = this.F.suits, a = this.F.at; if (!L?.length || !Q?.length || this.stands.length) return; for (const [i, q] of Q.entries()) { const s = L[i % L.length]; if (!s) continue; const o = s.o.clone(); o.visible = true; o.position.set(a.x + q[0], a.y + q[1], a.z + q[2]); o.rotation.y = 0; this.app.gfx.scene.add(o); this.stands.push(o); } }
+  _suits() { const L = this.app.home?.stands, Q = this.F.suits, a = this.F.at; if (!L?.length || !Q?.length || this.stands.length) return; for (const [i, q] of Q.entries()) { const s = L[i % L.length]; if (!s) continue; const o = s.o.clone(); o.visible = true; o.position.set(a.x + q[0], a.y + q[1], a.z + q[2]); o.rotation.y = Math.PI; this.app.gfx.scene.add(o); this.stands.push(o); } }
 
   // ---------------------------------------------------------------- what he can do in its rooms
   get at() { const p = this.app.player.pos; return this.owned && this.F.has(p.x, p.y, p.z); }
@@ -55,7 +68,7 @@ export class Fort {
   }
   // before his powers: E in front of a station belongs to the station
   keys(input) {
-    const app = this.app, p = app.player.pos; this.near = null; if (!this.at || app.decor?.on || app.home.asleep || app.saga?.panel || app.player.mode !== 'ground' || p.y > this.F.at.y + 3.5) return; const ag = this._hands(); if (app.powers.held && !ag) return;
+    const app = this.app, p = app.player.pos; this.near = null; if (!this.at || app.siege?.on || app.decor?.on || app.home.asleep || app.saga?.panel || app.player.mode !== 'ground' || p.y > this.F.at.y + 3.5) return; const ag = this._hands(); if (app.powers.held && !ag) return;
     let best = 1; for (const s of this.F.stations) { if (ag && s.id !== 'prison' && s.id !== 'medbay') continue; const d = Math.hypot(s.x - p.x, s.z - p.z) / s.r; if (d < best) { best = d; this.near = s; } }
     if (this.near && input.pressed('grab')) { input.state.grab.pressed = false; if (ag) this._hand(this.near.id, ag); else this.use(this.near.id); }
   }
@@ -72,21 +85,29 @@ export class Fort {
     const app = this.app, S = app.saga, ask = (who, text, a, pick) => S.ask({ who, text, css: '#9bd2ff', t: 25, def: a.length - 1, a, pick });
     if (id === 'armory') app.menu.page('suits'); else if (id === 'arena') app.menu.page('training'); else if (id === 'record') app.menu.page('record');
     else if (id === 'gate') this._go('city');
-    else if (id === 'map') { const L = app.crimes.active.slice(0, 3); if (!L.length) { app.hud.toast('Crime map', 'The map is quiet. Nothing is burning, for once.'); return; } ask('Crime map', `${L.length === 1 ? 'One red light' : L.length + ' red lights'} on the map. Which one?`, [...L.map(c => [this.os?.place(c) || c.place || 'The city', (c.what || { mugging: 'A mugging' }[c.kind] || 'Trouble') + '. Go there now']), ['None', 'Let the police have it']], i => { const c = L[i]; if (c) this._go('at', c.x, c.z); }); }
+    else if (id === 'map') { const L = this.calls().slice(0, 3); if (!L.length) { app.hud.toast('Crime map', 'The map is quiet. Nothing is burning, for once.'); return; } ask('Crime map', `${L.length === 1 ? 'One red light' : L.length + ' red lights'} on the map. Which one?`, [...L.map(c => [c.place, c.what + '. Go there now']), ['None', 'Let the police have it']], i => { const c = L[i]; if (c) this._go('at', c.x, c.z, c.y > 200 ? c.y + 20 : 160); }); }
     else if (id === 'lab') { const cost = 250000; ask('Laboratory', `We learn something about you every time, and so do you. One run costs ${dollars(cost)}.`, [['Run it', '60 experience'], ['Not now', 'Leave them to their glassware']], i => { if (i !== 0) return; if (!this._ready('lab', 300)) return; if (!this.os?.spend(cost, 'Fortress laboratory')) { this.cd.lab = 0; app.hud.toast('Laboratory', 'There is not enough money for that.'); return; } app.progress.gain?.(60); app.hud.toast('Laboratory', 'The numbers came out strange. That is good news.'); }); }
-    else if (id === 'prison') app.hud.toast('Prison', this.s.jailed ? `${this.s.jailed} brought in so far. Carry somebody here to lock them up.` : 'The cells are empty. Carry a criminal here to fill one.');
-    else if (id === 'medbay') app.hud.toast('Medical bay', this.s.healed ? `${this.s.healed} treated so far. Carry somebody hurt here and the medics take over.` : 'The beds are made. Carry somebody hurt here and the medics take over.');
+    else if (id === 'prison') {
+      const L = this.staff.filter(a => a.fort?.who === 'prisoner' && !a.dead); if (!L.length) { app.hud.toast('Prison', 'The cells are empty. Carry a criminal here to fill one.'); return; }
+      ask('Prison', `${L.length} behind bars. They have all stopped talking.`, [['Ask what they know', 'Quietly'], ['Frighten them', 'They will tell the others'], ['Let one go', 'With a warning'], ['Leave', 'Another day']], i => {
+        if (i > 2) return; if (i === 2) { const a = L[L.length - 1]; app.crowd.remove(a); this.staff.splice(this.staff.indexOf(a), 1); this.s.jailed = Math.max(0, this.s.jailed - 1); app.rep.nudge(1.2, -1, 'let a prisoner go with a warning'); app.hud.toast('Prison', '"I am done with it," he says at the gate. Perhaps he means it.'); app.progress.save(); return; }
+        if (!this._ready('prison', 300)) return; for (const a of L) app.people.play(a.id, i ? 'cower' : 'talk_a', 0.3); if (i) { app.rep.nudge(-1, 2.5, 'frightened the people in his cells'); app.hud.toast('Prison', 'You do not raise your voice. You do not need to.'); } else { app.progress.gain?.(30); app.hud.toast('Prison', 'A name, a warehouse, a day of the week. It is something. 30 experience.'); } app.conductor?.later?.(9, () => { for (const a of L) if (this.staff.includes(a) && !this.alert) this._pose(a); }); });
+    }
+    else if (id === 'medbay') ask('Medical bay', `${this.s.healed ? this.s.healed + ' treated so far. ' : ''}Bring anybody who is hurt, and the medics take over.`, [['Sit with them a while', 'They would like that'], ['Send flowers and pay', '$20,000 for the families'], ['Leave them to rest', 'Quietly']], i => { if (i > 1) return; if (i === 1) { if (!this._ready('flowers', 600)) return; if (!this.os?.spend(20000, 'Medical bay: help for the families')) { this.cd.flowers = 0; app.hud.toast('Medical bay', 'There is not enough money for that.'); return; } app.rep.nudge(2, 0, 'paid for the families of his patients'); app.hud.toast('Medical bay', 'Every table has flowers on it by the evening.'); return; } if (!this._ready('medbay', 300)) return; app.rep.nudge(1.5, 0, 'sat with the patients in his medical bay'); app.hud.toast('Medical bay', pickOne(['"Is it true you can hear a heart from here? How is mine?" It is fine.', '"My daughter will not believe this. Can you wave?" You wave.', '"I dreamt about the flight. In the dream I was not screaming."'])); });
     else if (id === 'hangar') { const D = this._towns(); ask('Hangar', 'She is fuelled. Where to?', [...D.map(d => [d.name, 'Drop out over it']), ['Stay', 'Not today']], i => { const d = D[i]; if (d) this._go('at', d.x, d.z, 420); }); }
-    else if (id === 'throne') ask('The great hall', 'People have come a long way to stand in front of you.', [['Hear them out', 'Kindness travels'], ['Let them kneel', 'So does fear'], ['Send them home', 'Another day']], i => { if (i > 1) return; if (!this._ready('throne', 420)) return; if (i === 0) { app.rep.nudge(3, -0.5, 'heard people out in his great hall'); app.hud.toast('The great hall', 'You listen until the last of them has spoken.'); } else { app.rep.nudge(-2, 4, 'made people kneel in his great hall'); app.hud.toast('The great hall', 'Nobody says a word. They will talk about it for years.'); } });
+    else if (id === 'throne') ask('The great hall', this.staff.some(a => a.fort?.who === 'petitioner') ? 'People have come a long way to stand in front of you.' : 'Word goes out: the Fortress is open to anybody who wants to ask.', [['Hear them out', 'Kindness travels'], ['Let them kneel', 'So does fear'], ['Send them home', 'Another day']], i => { if (i > 1) { this._court('wave', 2.5, true); return; } if (!this._ready('throne', 420)) return; this._court(i ? 'kneel' : 'talk_a', i ? 14 : 11, true); if (i === 0) { app.rep.nudge(3, -0.5, 'heard people out in his great hall'); app.hud.toast('The great hall', 'You listen until the last of them has spoken.'); } else { app.rep.nudge(-2, 4, 'made people kneel in his great hall'); app.hud.toast('The great hall', 'Nobody says a word. They will talk about it for years.'); } });
   }
+  // out of the hall by the south door, one behind the other
+  _walk(g) { const P = this.app.people; P.play(g.id, 'walk', 0.25, { time: 'random' }); (this.walkers = this.walkers || []).push(g); g.wx = this.F.at.x + (Math.random() - 0.5) * 2.4; }
+  _steps(dt) { const P = this.app.people; this.walkers = this.walkers.filter(g => this.staff.includes(g) && !g.dead && g.state === this.app.crowd.S.SCRIPT); for (const g of this.walkers) { const dx = g.wx - g.x, w = Math.atan2(dx * 0.5, 1); g.yaw += Math.atan2(Math.sin(w - g.yaw), Math.cos(w - g.yaw)) * Math.min(1, dt * 5); g.x += Math.sin(g.yaw) * 1.35 * dt; g.z += Math.cos(g.yaw) * 1.35 * dt; P.place(g.id, g.x, g.y, g.z, g.yaw); } }
   // three far apart parts of the city to be dropped over
   _towns() { if (this.towns) return this.towns; const C = this.app.city, b = C.bounds, S = {}; for (let i = 1; i < 24; i++) for (let k = 1; k < 24; k++) { const x = b.x0 + (b.x1 - b.x0) * i / 24, z = b.z0 + (b.z1 - b.z0) * k / 24, d = C.districtOf(x, z); if (!d || !DISTRICTS[d]) continue; const s = S[d] || (S[d] = { name: DISTRICTS[d].name, x: 0, z: 0, n: 0 }); s.x += x; s.z += z; s.n++; } const L = Object.values(S).map(s => ({ name: s.name, x: s.x / s.n, z: s.z / s.n, n: s.n })).sort((p, q) => q.n - p.n), out = [L[0]]; while (out.length < Math.min(3, L.length)) out.push(L.filter(l => !out.includes(l)).sort((p, q) => Math.min(...out.map(o => Math.hypot(q.x - o.x, q.z - o.z))) - Math.min(...out.map(o => Math.hypot(p.x - o.x, p.z - o.z))))[0]); return this.towns = out; }
   _go(kind, x, z, h = 160) { const app = this.app; if (kind === 'city') { x = app.home.pos.x; z = app.home.pos.z + 30; h = 140; } app.home.dark(() => { app.player.teleport(x, Math.max(h, app.solids.groundAt(x, z) + h), z); app.player.mode = 'air'; app.player.vel.set(0, 0, 0); app.cam.pitch = -0.35; }, 350); }
 
   step(dt) {
-    if ((this.t -= dt) > 0) return; this.t = 1; const app = this.app; if (!app.city || !app.playing) return; this._build(); if (!this.owned) return;
+    if (this.walkers?.length) this._steps(dt); if ((this.t -= dt) > 0) return; this.t = 1; const app = this.app; if (!app.city || !app.playing) return; this._build(); if (!this.owned) return;
     const r = app.rep, a = this.F.at, p = app.player.pos, d = Math.hypot(p.x - a.x, p.y - a.y, p.z - a.z); this.F.paint(r.fear > r.love + 10 || r.fear > 60 ? 'tyrant' : 'hero');
-    if (d < 190 && !this.here) this._arrive(); else if (d > 260 && this.here) this._leave(); if (this.here) this._suits();
+    if (d < 190 && !this.here) this._arrive(); else if (d > 260 && this.here) this._leave(); if (this.here) this._suits(); this._pins(); if (this.here && !!app.siege?.on !== !!this.alert) this.alarm(!!app.siege?.on); const c = this.court; if (c && (c.t -= 1) <= 0) { this.court = null; if (c.go) { for (const g of c.L) if (this.staff.includes(g)) { g.out = 1; } } } for (const g of this.staff.filter(g => g.out)) if (Math.hypot(g.x - p.x, g.z - p.z) > 26 || g.out++ > 22) { app.crowd.remove(g); this.staff.splice(this.staff.indexOf(g), 1); } else if (g.out === 2) this._walk(g);
   }
 }
 export { HALF };
