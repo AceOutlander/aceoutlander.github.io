@@ -7,6 +7,7 @@ import { Sky } from './gfx/sky.js';
 import { Textures } from './gfx/textures.js';
 import { buildCity, SIDEWALK } from './world/city.js';
 import { Outland } from './world/outland.js';
+import { Locals } from './sim/locals.js';
 import { Penthouse } from './world/penthouse.js';
 import { makeRng } from './core/rng.js';
 import { Debug } from './core/debug.js';
@@ -166,7 +167,7 @@ class App {
     await this.propGfx.load(p => progress(0.62 + p * 0.08, 'Planting the trees'));
     this.people = new People(this.env, gfx.preset.crowd + 80);
     await this.people.load(p => progress(0.70 + p * 0.28, 'Gathering the crowd'));
-    this.crowd = new Crowd(this, this.people, makeRng(params.seed + 7));
+    this.crowd = new Crowd(this, this.people, makeRng(params.seed + 7)); this.locals = new Locals(this);
     this.crowd.populate(gfx.preset.crowd);
     this.ragdolls = new Ragdolls(this, this.people, this.physics, gfx.presetName === 'low' ? 8 : 14);
     this.ragdolls.onRest = id => { const ag = this.crowd.byPerson.get(id); if (ag && ag.dead && !ag.burned) this.decals.add(DECAL.BLOOD, this.people.px[id] + (Math.random() - 0.5) * 0.3, this.people.pz[id] + (Math.random() - 0.5) * 0.3, 0.55 + Math.random() * 0.35, 0.9); };
@@ -281,7 +282,7 @@ class App {
     if (this.input.pressed('map')) this.phone.toggle(this.phone.isOpen && !this.phone.os.front && this.phone.ui.tab === 'map' ? null : 'map');
     if (!this._ts && this.audio?.around) { this._ts = true; this.audio.around.sources.push((W, cp) => this.troubles.sounds(W, cp)); }
     if (this.input.pressed('photo')) this.photo.open();
-    this.beat.step(dt); this.helmets.step(dt); this.slamRing.step(dt); this.decor.step(dt); this.fort.step(dt); this.sponsorWorld.step(dt); if (!this._stOff) try { this.statue.step(dt); } catch (e) { this._stOff = true; console.error(e); } this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.bigs.step(dt); this.snipers.step(); this.family.step(dt); this.conductor.step(dt); this.rewards.step(dt); this.sun.step(dt); this.custody.step(dt);
+    this.beat.step(dt); this.locals.step(dt); this.outland.north.update(dt, this.gfx.camera.position); this.helmets.step(dt); this.slamRing.step(dt); this.decor.step(dt); this.fort.step(dt); this.sponsorWorld.step(dt); if (!this._stOff) try { this.statue.step(dt); } catch (e) { this._stOff = true; console.error(e); } this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.bigs.step(dt); this.snipers.step(); this.family.step(dt); this.conductor.step(dt); this.rewards.step(dt); this.sun.step(dt); this.custody.step(dt);
     this.missions.step(); this.rival.step(dt, this.input); this.saga.step(dt, this.input); this.appearances.step(dt, this.input);
     this.escalation.step(dt);
     this.news.update(dt); this.broadcast.update(dt);

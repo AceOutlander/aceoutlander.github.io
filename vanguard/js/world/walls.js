@@ -54,6 +54,9 @@ const lin = h => new THREE.Color(h).toArray();
 export const districtOf = (app, b) => b.district || (b._dist !== undefined ? b._dist : (b._dist = app.city.districtOf(b.x, b.z) || ''));
 const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
 
+/* the north borrows its habits from the old town */
+for (const T of [WMIX, RMIX, MURALS, SPRAY, CLOTH, NEON]) { T.calder = T.calder || T.downtown; T.strand = T.strand || T.lantern || T.downtown; T.saltmarket = T.saltmarket || T.ostler || T.downtown; }
+
 // ---- what dress.js has bolted on: where it stands on the ground floor (g, quarter metres along the wall) and which window bays it fills (c) ----
 function occupancy(list) {
   const geos = new Map(); for (const b of list) for (const [g, s, n] of b.parts || []) { if (!g || !g.index || !g.attributes) continue; let o = geos.get(g); if (!o) geos.set(g, o = []); o.push([s, s + n, b]); }

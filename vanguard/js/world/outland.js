@@ -10,6 +10,9 @@ import { buildAirport } from './airport.js';
 import { dressBuildings } from './dress.js';
 import { buildLandmarks } from './landmarks.js';
 import { OUT, BRIDGE, DISTRICTS } from './city.js';
+import { North } from './northside.js';
+import { dice } from './north.js';
+import { zAt } from './northland.js';
 
 // A road laid over the land: a ribbon that follows the ground, cut into the slope on the high side.
 class Strip {
@@ -37,7 +40,7 @@ export class Outland {
     this._hills(city, land, buildings, rng);
     this.places = buildLandmarks(city, rng, scene, mat); if (this.places.pitch) yards.quad('pitch', ...this.places.pitch, 0.22);
     buildHouses(city, rng, mat, scene, yards, add);
-    dressBuildings(city, rng, scene, mat, this.places.solids);
+    this.north.build(scene, mat, env, land, add, yards); dressBuildings(city, rng, scene, mat, this.places.solids);
     this.bridge = buildBridge(city, scene, mat); this.airport = buildAirport(city, land, scene, mat, env, add);
     for (const [x, y, z, yaw] of this.bridge.lamps) add('street_light', x, y, z, yaw);
     scene.add(this.yards = yards.mesh(yardMaterial(env), 'yards'));
@@ -54,9 +57,12 @@ export class Outland {
       [x, z, a] = best; pts.push([x, z]); if (++run > 22) { run = 0; side = -side; } if (land.meshAt(x, z) > 235) break;
     }
     const S = new Strip(pts, 4.2, land); this.strips.push(S); this.hillTop = { x, z, y: S.p[S.p.length - 1].y };
-    for (const i of OUT.n) { const p = [], X = city.xs[i], s = i * 1.7; for (let t = 0; t <= 150; t++) p.push([X + (1 - Math.cos(t / 40)) * 60 * Math.sin(s + 1) + Math.sin(t / 17 + s) * Math.min(40, t * 0.5), b.z0 - 415 - t * 13]); this.strips.push(new Strip(p, 5, land)); }
+    { const go = L => { const p = []; for (let i = 0; i < L.length - 1; i++) { const [ax, az] = L[i], [bx, bz] = L[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 12); for (let k = i ? 1 : 0; k <= n; k++) p.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); } for (let r = 0; r < 5; r++) for (let i = 1; i < p.length - 1; i++) { p[i][0] = (p[i - 1][0] + p[i][0] * 2 + p[i + 1][0]) / 4; p[i][1] = (p[i - 1][1] + p[i][1] * 2 + p[i + 1][1]) / 4; } this.strips.push(new Strip(p, 5, land)); };
+      const X0 = city.xs[OUT.n[0]], X1 = city.xs[OUT.n[1]], e = b.z0 - 415; go([[X0, e], [X0 + 4, e - 30], [X0 + 70, e - 78], [city.xs[3] - 90, e - 112], [city.xs[3] - 4, e - 138], [city.xs[3], -1438]]);          /* the coast road */
+      go([[X1, e], [X1, -1420], [X1 + 14, -1600], [X1 - 6, zAt(-12) + 60], [X1, zAt(-12)], [X1 + 4, -1960], [X1 - 8, zAt(-16)], [X1, -2380], [X1 - 30, -2540], [X1 - 110, -2660], [798, -2700]]); }          /* the farm road, on to the back gate of the base */
     for (const j of [OUT.e[0], OUT.e[2]]) { const p = []; for (let t = 0; t <= 60; t++) p.push([b.x1 + 145 + t * 11, city.zs[j] + Math.sin(t / 12) * t * (j === OUT.e[0] ? -1.6 : 1.6)]); this.strips.push(new Strip(p, 4.2, land)); }
     { const p = []; const xe = b.x0 + 16 - BRIDGE.len; for (let t = 0; t <= 46; t++) p.push([xe + 6 - t * 11, city.zs[BRIDGE.row] + Math.sin(t / 9) * t * 2.1]); const H = new Strip(p, 5, land); this.strips.push(H); H.p[0].y = Math.max(H.p[0].y, BRIDGE.end); }
+    this.north = new North(this.app); this.north.village(land, B, pts => { const S2 = new Strip(pts, 3.8, land); this.strips.push(S2); return S2; });
     // houses beside it, dug into the slope on a footing
     let last = 0; for (let i = 8; i < S.p.length - 6; i++) for (const s of [-1, 1]) {
       const q = S.p[i], off = 17 + rng() * 5, hx = q.x + q.nx * s * off, hz = q.z + q.nz * s * off; if (rng() < 0.42 || city.houses.some(h => Math.hypot(h.b.x - hx, h.b.z - hz) < 24) || S.at(hx, hz, 13) !== null) continue;
@@ -82,14 +88,20 @@ export class Outland {
   _woods(land) {
     const { app, rng } = this, { city } = app, b = city.bounds, pick = a => a[Math.floor(rng() * a.length)], A = b.z1, out = this.woods = [], hash = new Set(), hw = city.houses.filter(h => h.hill);
     const n2 = (x, z) => Math.sin(x * 0.0061 + 1.3) + Math.cos(z * 0.0073) + 0.8 * Math.sin((x - z) * 0.0113) + 0.6 * Math.cos(x * 0.019 + z * 0.023);
-    const fits = (x, z) => { const h = land.meshAt(x, z); if (h < 0.15 && x < land.coastX(z) + 30) return null; if (h < 1 && x < land.coastX(z) + 12) return null; if (h < -0.5 || h > 330) return null; if (z > A + 280 && z < A + 830 && x < 1220) return null; if (z > A && z < A + 300 && Math.abs(x - city.xs[10]) < 16) return null; for (const i of OUT.n) if (z < b.z0 && z > b.z0 - 430 && Math.abs(x - city.xs[i]) < 14) return null; for (const j of OUT.e) if (x < b.x1 + 170 && Math.abs(z - city.zs[j]) < 10) return null; for (const s of this.strips) if (s.at(x, z, s.half + 4.5) !== null) return null; return h; };
+    const fits = (x, z) => { const h = land.meshAt(x, z); if (h < 0.15 && x < land.coastX(z) + 30) return null; if (h < 1 && x < land.coastX(z) + 12) return null; if (h < -0.5 || h > 330) return null; if (z > A + 280 && z < A + 830 && x < 1220) return null; if (z > A && z < A + 300 && Math.abs(x - city.xs[10]) < 16) return null; if (this.north.blocked(x, z)) return null; for (const i of [...OUT.n, 6, 9]) if (z < b.z0 && z > b.z0 - 430 && Math.abs(x - city.xs[i]) < 14) return null; for (const j of OUT.e) if (x < b.x1 + 170 && Math.abs(z - city.zs[j]) < 10) return null; for (const s of this.strips) if (s.at(x, z, s.half + 4.5) !== null) return null; return h; };
     const max = { low: 2500, medium: 5000, high: 9000, ultra: 14000 }[app.gfx.presetName] || 7000; let t = 0;
     while (out.length < max && t++ < max * 14) {
       let x, z; const k = rng(); if (k < 0.34) { x = b.x0 - 30 + rng() * 2300; z = b.z0 - 12 - rng() ** 1.4 * 1300; } else if (k < 0.72) { x = b.x1 + 14 + rng() ** 1.3 * 1500; z = -1500 + rng() * 2700; } else if (k < 0.86) { x = b.x0 + rng() * 2600; z = A + 14 + rng() * 270; } else { x = -3150 + rng() * 1200; z = -1450 + rng() * 1850; }
       if (x > b.x0 && x < b.x1 + 8 && z > b.z0 - 8 && z < b.z1 + 8) continue; const g = n2(x, z); if (g < 0.1 && rng() < 0.93) continue; const key = Math.floor(x / 5.4) * 8192 + Math.floor(z / 5.4); if (hash.has(key)) continue; const h = fits(x, z); if (h === null || hw.some(q => Math.abs(q.b.x - x) < 13 && Math.abs(q.b.z - z) < 11)) continue; hash.add(key);
-      out.push(['tree_' + (rng() < 0.5 ? 'park' : 'street') + '_' + pick(['a', 'b', 'c']), x, h - 0.1, z, rng() * 6.283, 0.75 + rng() * 0.65]);
+      if (z < b.z0 - 420 && x < -40 && rng() < 0.6) continue; out.push(['tree_' + (rng() < 0.5 ? 'park' : 'street') + '_' + pick(['a', 'b', 'c']), x, h - 0.1, z, rng() * 6.283, 0.75 + rng() * 0.65]);
     }
+    /* woods of the north: on the ridges round the farms, the village and the base, in clumps, with their own dice */
+    { const R = dice(8181), more = Math.round(max * 0.34), key2 = new Set(); let n = 0, k = 0; while (n < more && k++ < more * 14) {
+      const w = R(), x = w < 0.5 ? 1295 + R() ** 1.2 * 1250 : w < 0.62 ? 830 + R() * 500 : -330 + R() * 2100, z = w < 0.5 ? -1480 - R() * 1500 : w < 0.62 ? -2400 - R() * 700 : R() < 0.35 ? -2400 - R() * 150 : -3135 - R() ** 1.3 * 620; if (n2(x, z) + n2(z * 0.7, x * 1.3) * 0.5 < 0.35 && R() < 0.95) continue; const q = Math.floor(x / 5.2) * 8192 + Math.floor(z / 5.2); if (key2.has(q) || hash.has(q)) continue; const h = fits(x, z); if (h === null || h > 240) continue; key2.add(q); n++;
+      out.push(['tree_' + (R() < 0.6 ? 'park' : 'street') + '_' + 'abc'[Math.floor(R() * 3)], x, h - 0.1, z, R() * 6.283, 0.75 + R() * 0.7]); } }
   }
+
+  mapNorth(g) { this.north.map(g); }
 
   // the trees, lamps and benches asked for above become real props once the models are loaded
   furnish(sim) { for (const [type, x, y, z, yaw, o] of this.queue) sim.add(type, x, y, z, yaw, { ...o }); for (const [type, x, y, z, yaw, s] of this.woods) sim.add(type, x, y, z, yaw, { scale: s, wood: true }); this.queue.length = 0; this.woods.length = 0; }
@@ -108,7 +120,7 @@ export class Outland {
   addSolids(solids) {
     const put = (l, type) => { for (const s of l) solids.add(...s, { type }); }; put(this.places.solids, 'place'); put(this.airport.solids, 'place'); put(this.bridge.solids, 'bridge');
     for (const h of this.app.city.houses) if (h.gbox) { const [x, z, w, d] = h.gbox; solids.add(x - w / 2, 0, z - d / 2, x + w / 2, 2.9, z + d / 2, { type: 'place' }); }
-    this.park.addSolids(solids); const base = solids.terrain, strips = this.strips; solids.terrain = (x, z) => { let y = base(x, z); if (y > -0.5) for (const s of strips) { const h = s.at(x, z); if (h !== null && h > y) y = h; } return y; };
+    this.north.addSolids(solids); this.park.addSolids(solids); const base = solids.terrain, strips = this.strips; solids.terrain = (x, z) => { let y = base(x, z); if (y > -0.5) for (const s of strips) { const h = s.at(x, z); if (h !== null && h > y) y = h; } return y; };
   }
 }
 void THREE;

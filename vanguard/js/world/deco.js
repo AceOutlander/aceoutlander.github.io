@@ -27,6 +27,8 @@ const PAL = {
   ostler: ['#c0392b', '#d19a1f', '#2f7d4f', '#2a5d9f', '#d9652a'], lantern: ['#c2185b', '#0e8fa8', '#f0b400', '#6a3fb5', '#e03a2f'], east: ['#1f7a78', '#7a5230', '#c9651f', '#4a6076'],
   docks: ['#d9652a', '#e0b020', '#2a4f8f'], works: ['#d9652a', '#e0b020', '#2a4f8f'], suburb: ['#4f7fa3', '#b5553c', '#2e6b3a'],
 };
+for (const T of [MIX, PAL]) { T.calder = T.downtown; T.strand = Array.isArray(T.lantern) ? T.lantern : { ...T.lantern }; T.saltmarket = T.ostler; }          /* the north borrows its habits from the old town */
+if (MIX.strand.cart) { MIX.strand.cart = 0.34; MIX.strand.scooter = 0.4; }
 const PAINT = ['#e8e6df', '#1c1c1f', '#b3261e', '#8fc9b5', '#e0b020', '#2a5d9f', '#d9652a', '#5a6b3a'];      // scooters
 const TARP = ['#2a4f8f', '#2f6b4a', '#d9652a', '#e6e2d6', '#3a3d42'];
 const HARD = new Set(['concrete', 'asphalt', 'gravel', 'parking', 'cobbles', 'plaza']);

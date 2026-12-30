@@ -7,6 +7,7 @@ import {
 } from 'three/tsl';
 import { untile, untileNormal } from '../gfx/textures.js';
 import { CURB_H } from './ground.js';
+import { northCoast, northBed, northHeight, northDist, streets, WALL_X } from './northland.js';
 
 export const WATER_Y = -1.6;
 const PROM = 16;                 // width of the waterfront promenade
@@ -32,14 +33,14 @@ export class Land {
   // coast line: straight along the seawall beside the city, wandering away from it north and south
   coastX(z) {
     const b = this.city.bounds, out = Math.max(0, Math.max(b.z0 - z, z - b.z1));
-    const x = this.city.shoreX + sstep(0, 900, out) * (fbm(z / 700, 3.7, 3) - 0.35) * 900, a = z - b.z1;
+    let x = this.city.shoreX + sstep(0, 900, out) * (fbm(z / 700, 3.7, 3) - 0.35) * 900; const a = z - b.z1; if (z < -1040) x = northCoast(z, x);
     return x + (-930 - x) * sstep(330, 520, a) * sstep(1060, 900, a);                 // the runway stands on made ground in the bay
   }
 
   // Height of the ground as it is drawn: between the corners of the terrain mesh, so feet and trees stand on what is seen.
   meshAt(x, z) {
-    const A = this._ax; if (!A) return this.heightAt(x, z); const n = A.length - 1, H = this._hh; if (x <= A[0] || x >= A[n] || z <= A[0] || z >= A[n]) return this.heightAt(x, z);
-    const f = v => { let a = 0, b = n; while (b - a > 1) { const m = (a + b) >> 1; if (A[m] <= v) a = m; else b = m; } return a; }, i = f(x), j = f(z), u = (x - A[i]) / (A[i + 1] - A[i]), v = (z - A[j]) / (A[j + 1] - A[j]), w = n + 1;
+    const A = this._ax, Z = this._az; if (!A) return this.heightAt(x, z); const n = A.length - 1, m = Z.length - 1, H = this._hh; if (x <= A[0] || x >= A[n] || z <= Z[0] || z >= Z[m]) return this.heightAt(x, z);
+    const f = (L, v, b) => { let a = 0; while (b - a > 1) { const m = (a + b) >> 1; if (L[m] <= v) a = m; else b = m; } return a; }, i = f(A, x, n), j = f(Z, z, m), u = (x - A[i]) / (A[i + 1] - A[i]), v = (z - Z[j]) / (Z[j + 1] - Z[j]), w = n + 1;
     const a = H[j * w + i], b = H[j * w + i + 1], c = H[(j + 1) * w + i], d = H[(j + 1) * w + i + 1];
     return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
   }
@@ -54,10 +55,14 @@ export class Land {
       const farShore = sstep(3600, 5200, d + (fbm(z / 1300, 9.1, 3) - 0.5) * 1500);
       const bed = -4 - Math.min(14, d * 0.05);
       const rx = (x + 2560) / 620, rz = (z + 533) / 980, r = Math.hypot(rx, rz) + (fbm(x / 420, z / 420, 3) - 0.5) * 0.5, head = sstep(1.0, 0.86, r) * 30 + sstep(0.86, 0.1, r) * (60 + fbm(x / 300 + 9, z / 300, 4) * 190);        // Wren Head, where the bridge lands
-      return Math.max(bed + farShore * (22 + fbm(x / 1100, z / 1100, 5) * 620 * sstep(3600, 6500, d)), bed + head * 1.12);
+      const sea = Math.max(bed + farShore * (22 + fbm(x / 1100, z / 1100, 5) * 620 * sstep(3600, 6500, d)), bed + head * 1.12); return z < -1290 ? Math.max(sea, northBed(x, z, d, bed + farShore * 0, fbm)) : sea;
     }
     if (x <= f.x1 && z >= f.z0 && z <= f.z1) return 0;
-    const dx = Math.max(0, x - f.x1), dz = Math.max(0, Math.max(f.z0 - z, z - f.z1)), d = Math.hypot(dx, dz);
+    const c = this._country(x, z, cx); if (z < f.z0) { const n = northHeight(x, z, cx, c, fbm); if (n !== null) return n; } return c;
+  }
+  _country(x, z, cx) {
+    const f = this.flat;
+    const dx = Math.max(0, x - f.x1), dz = Math.max(0, Math.max(f.z0 - z, z - f.z1)), d = z < f.z0 ? northDist(x, z, Math.hypot(dx, dz)) : Math.hypot(dx, dz);
     const shore = sstep(0, 160, x - cx);                                               // land comes down to the water at the coast
     const roll = sstep(0, 500, d) * (fbm(x / 260, z / 260, 4) - 0.4) * 26;
     const hills = sstep(500, 3200, d) * Math.pow(fbm(x / 1500 + 4.2, z / 1500 - 1.7, 5), 1.6) * 900;
@@ -69,14 +74,15 @@ export class Land {
     const { tex, sky, sunIrradiance, skyAmbient } = this.env, city = this.city, b = city.bounds;
     // ---- terrain: one big height field, finer near the city ----
     const N = 400, half = 9000;
-    const g = new THREE.PlaneGeometry(1, 1, N, N); g.rotateX(-Math.PI / 2);
-    const pos = g.attributes.position;
     // warp the regular grid so cells are small near the middle and large far out
     const warp = t => { const s = t * 2; return Math.sign(s) * (0.3 * Math.abs(s) + 0.7 * Math.pow(Math.abs(s), 3.6)) * half; };
-    this._ax = Float64Array.from({ length: N + 1 }, (_, i) => warp(i / N - 0.5)); this._hh = new Float32Array((N + 1) * (N + 1));
+    /* the lines of the old grid stay where they are; extra ones go in between for the beach, the islands and the hill of the north */
+    const lines = more => { const L = Array.from({ length: N + 1 }, (_, i) => warp(i / N - 0.5)); for (const [a, e, s] of more) for (let i = 0; i < L.length - 1; i++) { const p = L[i], q = L[i + 1]; if (q <= a || p >= e || q - p < s * 1.5) continue; const n = Math.round((q - p) / s), add = []; for (let k = 1; k < n; k++) add.push(p + (q - p) * k / n); L.splice(i + 1, 0, ...add); i += add.length; } return Float64Array.from(L); };
+    const X = this._ax = lines([[-290, -56, 9], [-1420, -780, 15]]), Z = this._az = lines([[-2580, -2010, 14], [-3140, -2580, 26]]); this._hh = new Float32Array(X.length * Z.length);
+    const g = new THREE.PlaneGeometry(1, 1, X.length - 1, Z.length - 1); g.rotateX(-Math.PI / 2); const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
-      const x = warp(pos.getX(i)), z = warp(pos.getZ(i));
-      const inCity = x > b.x0 - 30 && x < b.x1 + 2 && z > b.z0 - 2 && z < b.z1 + 2;
+      const x = X[i % X.length], z = Z[Math.floor(i / X.length)];
+      const inCity = x > b.x0 - 30 && x < b.x1 + 2 && z > b.z0 - 2 && z < b.z1 + 2 || streets(x, z);
       let h = this.heightAt(x, z);
       if (inCity) h = x < city.shoreX + 70 ? -7 : -0.3;                                // under the streets, and the bed under the promenade
       else if (h === 0) h = -0.06;
@@ -97,6 +103,10 @@ export class Land {
     col = mix(col, dry.mul(mix(0.7, 1.2, mid.r)), smoothstep(0.4, 0.75, macro.r).mul(0.5));
     col = mix(col, vec3(0.07, 0.11, 0.05).mul(mix(0.6, 1.3, mid.g)), smoothstep(0.5, 0.72, macro.b).mul(smoothstep(30, 200, positionWorld.y)).mul(0.8));   // woods on the hills
     col = mix(col, rock, smoothstep(0.16, 0.34, slope));
+    /* the beach and the shores of the islands: dry sand down to the wet sand of the waterline */
+    { const bk = smoothstep(-1300, -1430, wp.y).mul(smoothstep(-2620, -2450, wp.y)).mul(smoothstep(WALL_X + 3, WALL_X - 3, wp.x)).mul(step(-420, wp.x)), ik = smoothstep(-600, -700, wp.x).mul(smoothstep(-1480, -1540, wp.y)).mul(smoothstep(-2500, -2440, wp.y)).mul(smoothstep(-1560, -1500, wp.x)).mul(smoothstep(2.2, 0.9, positionWorld.y.add(mid.r.sub(0.5).mul(2))));
+      const rip = sin(wp.x.mul(2.1).add(texture(noise, wp.mul(0.03)).r.mul(9))).mul(0.5).add(0.5), dry2 = vec3(0.55, 0.46, 0.32).mul(mix(0.86, 1.1, mid.g)).mul(mix(1, 0.93, rip.mul(smoothstep(60, 15, dist)))).mul(mix(0.94, 1.05, texture(noise, wp.mul(0.7)).r)), wetS = vec3(0.24, 0.19, 0.125);
+      col = mix(col, mix(wetS, dry2, smoothstep(-1.5, -1.12, positionWorld.y)), max(bk, ik)); }
     if (false) {
       const gx = abs(fract(wp.x.sub(city.xs[0]).div(city.blockW).add(0.5)).sub(0.5)).mul(city.blockW), gz = abs(fract(wp.y.sub(city.zs[0]).div(city.blockD).add(0.5)).sub(0.5)).mul(city.blockD);
       const road = max(smoothstep(7.6, 7.0, gx), smoothstep(5.2, 4.6, gz));
@@ -149,8 +159,9 @@ export class Land {
       const body = vec3(0.016, 0.04, 0.045).mul(skyAmbient.mul(1.2).add(sunIrradiance.mul(0.12)));
       this._water = { wm, body, fres, glitter, Nw };
       this._setWaterColor();
+      wm.polygonOffset = true; wm.polygonOffsetUnits = 7; wm.polygonOffsetFactor = 0.5;          /* from high up the flat beach wins over the sea, not the other way round */
       const water = this.water = new THREE.Mesh(wg, wm);
-      water.scale.set(18000, 1, 18000); water.position.set(city.shoreX - 9000 + 80, WATER_Y, 0);
+      water.scale.set(18300, 1, 18000); water.position.set(city.shoreX - 9000 + 230, WATER_Y, 0);          /* as far as the beach in the north; under the city it lies below the streets */
       water.frustumCulled = false; water.name = 'water'; water.renderOrder = 2;
       scene.add(water);
     }

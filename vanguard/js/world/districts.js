@@ -10,7 +10,7 @@ export function fillDistrict(city, blk, rng) {
   const c = new Lot(city, blk, rng), f = FILL[blk.kind] || FILL[blk.district]; f(c, rng);
 }
 
-class Lot {
+export class Lot {
   constructor(city, blk, rng) {
     this.city = city; this.blk = blk; this.rng = rng; this.x0 = blk.x0 + SIDEWALK; this.x1 = blk.x1 - SIDEWALK; this.z0 = blk.z0 + SIDEWALK; this.z1 = blk.z1 - SIDEWALK; this.W = this.x1 - this.x0; this.D = this.z1 - this.z0; this.cx = blk.cx; this.cz = blk.cz;
   }
@@ -22,7 +22,7 @@ class Lot {
   spot(kind, x, z, yaw = 0, o = {}) { this.city.spots.push({ kind, x, z, yaw, blk: this.blk, ...o }); }
 }
 
-const FILL = {
+export const FILL = {
   // ---- Northgate: apartment houses round a garden court, a few towers by the water and the park ----
   north(c, rng) {
     const { x0, x1, z0, z1, W, D, cx, cz } = c, water = c.blk.i === 0, byPark = c.blk.i >= 1 && c.blk.i <= 6 && c.blk.j >= 1;

@@ -20,7 +20,7 @@ export function planShops(city, rng) {
   };
   const nameFor = kind => { const L = SHOPS.map((s, i) => [s, i]).filter(([s]) => s.kind === kind); used[kind] = (used[kind] ?? Math.floor(rng() * 7)) + 1; return L[used[kind] % L.length][1]; };
   // nearest blocks to the start first, so all the trades are there from the first corner on
-  for (const blk of city.blocks.filter(b => !b.park).sort((a, b) => Math.hypot(a.cx, a.cz) - Math.hypot(b.cx, b.cz))) for (const b of blk.lots) {
+  for (const blk of city.blocks.filter(b => !b.park).sort((a, b) => (a.north ? 1e6 : 0) - (b.north ? 1e6 : 0) || Math.hypot(a.cx, a.cz) - Math.hypot(b.cx, b.cz))) for (const b of blk.lots) {
     if (!b.noShops && (b.style === 'tenement' && rng() < 0.42 || blk.district === 'north' && rng() < 0.35)) b.noShops = true; if (b.noShops) continue;       // homes all the way down
     const vol = b.volumes[0], hw = vol.w / 2, hd = vol.d / 2, tower = b.style === 'glassTower' || b.style === 'graniteTower';
     const gaps = [blk.z1 - (b.z + hd), blk.x1 - (b.x + hw), (b.z - hd) - blk.z0, (b.x - hw) - blk.x0], street = b.open ? [0, 1, 2, 3].map(f => b.open.includes(f)) : gaps.map((g, f) => g < 15 && (b.nH[f] === 0 || b.nD[f] > g + 10));
@@ -52,7 +52,7 @@ export function planShops(city, rng) {
       fill(f, a, z);
     }
   }
-  frontUnits(units, city); if (MIXED) mixShops(units); return units;
+  frontUnits(units, city); if (MIXED) { mixShops(units.filter(u => !u.blk.north)); mixShops(units.filter(u => u.blk.north)); } return units;          /* the old town first: nothing there changes when the north grows */
 }
 // ?noshopmix: the shops as the street plan first hands them out: no barber, gym, arcade ... mixed in, every shop of a kind furnished and coloured alike. For comparing.
 const MIXED = !(typeof location !== 'undefined' && /[?&]noshopmix\b/.test(location.search));
@@ -60,7 +60,7 @@ const MIXED = !(typeof location !== 'undefined' && /[?&]noshopmix\b/.test(locati
 // a bookshop or a bakery (how many depends on the district), and some lobbies of tall houses a hotel. Then every shop gets its own layout
 // and style (var), so that no two of a kind in one block are alike. Its own dice: the city's are not rolled here.
 const MIX = { gym: 0.034, arcade: 0.03, pharmacy: 0.045, records: 0.034, barber: 0.016, books: 0.016, bakery: 0.024 };
-const LOCAL = { lantern: { arcade: 0.1, records: 0.085 }, north: { books: 0.07, bakery: 0.075 }, downtown: { pharmacy: 0.085, gym: 0.045 }, ostler: { records: 0.05, barber: 0.04 }, east: { gym: 0.05, pharmacy: 0.055 }, suburb: { pharmacy: 0.06, bakery: 0.05 }, docks: { gym: 0.05 }, park: { books: 0.04, bakery: 0.05 } };
+const LOCAL = { calder: { gym: 0.05, books: 0.03 }, strand: { arcade: 0.11, records: 0.05, bakery: 0.06 }, saltmarket: { records: 0.06, barber: 0.05, bakery: 0.05 }, lantern: { arcade: 0.1, records: 0.085 }, north: { books: 0.07, bakery: 0.075 }, downtown: { pharmacy: 0.085, gym: 0.045 }, ostler: { records: 0.05, barber: 0.04 }, east: { gym: 0.05, pharmacy: 0.055 }, suburb: { pharmacy: 0.06, bakery: 0.05 }, docks: { gym: 0.05 }, park: { books: 0.04, bakery: 0.05 } };
 function mixShops(units) {
   let k = 90210 + units.length * 7; const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647, names = {}, used = {};
   SHOPS.forEach((s, i) => (names[s.kind] = names[s.kind] || []).push(i));

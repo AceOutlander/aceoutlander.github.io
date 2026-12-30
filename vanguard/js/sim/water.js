@@ -61,7 +61,7 @@ export class Water {
     for (let q = Math.min(n, 1 + Math.ceil(n / 10)); q > 0; q--) {          /* a tenth of them each step */
       const ag = L[this._i = (this._i + 1) % n]; if (!ag || ag.swim || ag.raft || ag.aboard) continue;
       if (ag.state === S.DOWN) { if (ag.dead || ag.rising) continue; const w = this.at(P.px[ag.id], P.pz[ag.id], P.py[ag.id]); if (w && w.y - w.bed > 0.9 && P.py[ag.id] < w.y + 0.3) { ag.floatT = (ag.floatT || 0) + dt * 10; if (ag.floatT > 1.6) { ag.floatT = 0; if (!app.ragdolls.end(ag.id)) app.ragdolls.release(ag.id); ag.x = P.px[ag.id]; ag.z = P.pz[ag.id]; ag.y = w.y - CHEST; ag.lie = 0; ag.flung = null; ag.afloat = false; this.fall(ag, w); } } continue; }
-      if (ag.state === S.HELD || ag.state === S.ARRESTED || ag.y > 3) continue; const w = this.at(ag.x, ag.z, ag.y); if (!w) { ag.shoreN = 0; continue; }
+      if (ag.state === S.HELD || ag.state === S.ARRESTED || ag.y > 0.7) continue; const w = this.at(ag.x, ag.z, ag.y); if (!w) { ag.shoreN = 0; continue; }
       if (w.y - w.bed > 1.05) this.fall(ag, w); else if (w.y - w.bed > 0.1 && (ag.state === S.WALK || ag.state === S.FLEE)) ag.shoreN = 14;
     }
     for (const ag of L) if (ag.shoreN > 0 && !ag.swim) { ag.shoreN--; const g = this._out(ag.x, ag.z); if (g) { const v = Math.max(1.2, ag.speed || 0) * 1.35 * dt; ag.x += g[0] * v; ag.z += g[1] * v; } }

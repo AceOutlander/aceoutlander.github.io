@@ -55,15 +55,16 @@ export class Crowd {
   _recycle(dt) {
     this._recT = (this._recT || 0) - dt; if (this._recT > 0) return; this._recT = 0.2;
     const app = this.app, p = app.player.pos, list = this.list, rng = this.rng, P = this.people, cam = app.env.gfx.camera;
-    const near = this._nearBlocks(170); if (!near.length || !list.length) return;
+    const near = this._nearBlocks(170); if (!list.length) return;
     const e = cam.matrixWorld.elements, fx = -e[8], fz = -e[10];
-    let moved = 0; const trail = this._trails(p), onTrail = trail.length ? Math.min(0.45, trail.length / (trail.length + near.length * 9)) : 0;
+    let moved = 0, tries = 0; const trail = this._trails(p), onTrail = !near.length ? 1 : trail.length ? Math.min(0.45, trail.length / (trail.length + near.length * 9)) : 0;
     for (let k = 0; k < 60 && moved < 14; k++) {
       const ag = list[this._recI = ((this._recI || 0) + 1) % list.length];
-      if (ag.kind || ag.victim || ag.crossing || (ag.state !== S.WALK && ag.state !== S.STAND)) continue;
+      if (ag.kind || ag.victim || ag.crossing || ag.local || (ag.state !== S.WALK && ag.state !== S.STAND)) continue;
+      if (!near.length && (!trail.length || tries++ > 5)) return;          /* open country: only the paths there, and few of them */
       { const gx = ag.x - p.x, gz = ag.z - p.z, g = Math.hypot(gx, gz); if (g < (gx * fx + gz * fz < 0 ? 105 : p.y > 60 ? 230 : 165)) continue; }          /* behind him they are needed ahead sooner */
       if (ag.trail) { ag.trail = null; ag.gait = null; ag.pace = 0; }
-      if (rng() < onTrail) { if (this._stroll(ag, trail, p, fx, fz, cam)) moved++; continue; }
+      if (rng() < onTrail) { if (this._stroll(ag, trail, p, fx, fz, cam)) moved++; continue; } if (!near.length) return;
       for (let t = 0; t < 7; t++) {
         const b = near[Math.floor(rng() * near.length)];
         const dir = rng() < 0.5 ? 1 : -1, stand = rng() < 0.25, lat = stand ? 1.25 + rng() * 0.5 : this._lat(dir), side = Math.floor(rng() * 4), tt = 0.05 + rng() * 0.9;
@@ -83,14 +84,14 @@ export class Crowd {
 
   // Where people stroll and jog away from the streets: the paths of the big park and the promenade. Points within reach of him.
   _trails(p) {
-    if (!this.trails) { const L = this.app.land.promRect, z = []; for (let q = L.z0 + 12; q < L.z1 - 8; q += 22) z.push([(L.x0 + L.x1) / 2, q]); this.trails = [...this.app.outland.park.paths.map(([q, w]) => ({ p: q, w: w * 0.36 })), { p: z, w: 5 }]; }
+    if (!this.trails) { const L = this.app.land.promRect, z = []; for (let q = L.z0 + 12; q < L.z1 - 8; q += 22) z.push([(L.x0 + L.x1) / 2, q]); this.trails = [...this.app.outland.park.paths.map(([q, w]) => ({ p: q, w: w * 0.36 })), { p: z, w: 5 }, ...(this.app.locals?.trails || [])]; }
     const out = []; for (const T of this.trails) for (let i = 0; i < T.p.length; i++) if (Math.hypot(T.p[i][0] - p.x, T.p[i][1] - p.z) < 200) out.push([T, i]); return out;
   }
   _aimTrail(ag) { const T = ag.trail, q = T.p[ag.ti], o = T.p[Math.max(0, Math.min(T.p.length - 1, ag.ti - ag.td))], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1; ag.tx = q[0] - (q[1] - o[1]) / l * ag.toff * ag.td; ag.tz = q[1] + (q[0] - o[0]) / l * ag.toff * ag.td; }
   _along(ag) { const n = ag.trail.p.length; ag.ti += ag.td; if (ag.ti < 0 || ag.ti >= n) { const a = ag.trail.p[0], b = ag.trail.p[n - 1]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 6) ag.ti = ag.td > 0 ? 1 : n - 2; else { ag.td = -ag.td; ag.ti = Math.max(0, Math.min(n - 1, ag.ti + ag.td * 2)); } } this._aimTrail(ag); }
   _stroll(ag, trail, p, fx, fz, cam) {
     const rng = this.rng, [T, i] = trail[Math.floor(rng() * trail.length)], q = T.p[i], d = Math.hypot(q[0] - p.x, q[1] - p.z), ahead = (q[0] - cam.position.x) * fx + (q[1] - cam.position.z) * fz > 0; if (d < 30 || (d < 110 && ahead && p.y < 60)) return false;
-    ag.trail = T; ag.td = rng() < 0.5 ? 1 : -1; ag.ti = i; ag.toff = 0.25 + rng() * T.w; ag.b = this.app.city.blocks.find(b => b.common) || ag.b; ag.crossing = false; ag.alarm = 0; ag.filming = false; ag.x = q[0]; ag.z = q[1]; this._along(ag); ag.y = this.app.solids.groundAt(ag.x, ag.z); ag.yaw = Math.atan2(ag.tx - ag.x, ag.tz - ag.z);
+    ag.trail = T; ag.td = rng() < 0.5 ? 1 : -1; ag.ti = i; ag.toff = 0.25 + rng() * T.w; ag.b = this.app.city.blocks.find(b => b.common) || ag.b; ag.crossing = false; ag.alarm = 0; ag.filming = false; ag.x = q[0]; ag.z = q[1]; this._along(ag); ag.y = T.y ? T.y(ag.x, ag.z) : this.app.solids.groundAt(ag.x, ag.z); ag.yaw = Math.atan2(ag.tx - ag.x, ag.tz - ag.z);
     ag.state = S.WALK; ag.lat = 0; ag.gait = rng() < 0.24 ? 'jog' : rng() < 0.6 ? 'stroll' : 'walk'; ag.pace = 0; this._gait(ag); this.people.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); return true;
   }
 
@@ -682,7 +683,7 @@ export class Crowd {
     const target = ag.want * slow;
     ag.speed += (target - ag.speed) * Math.min(1, dt * 3);
     ag.x += Math.sin(ag.yaw) * ag.speed * dt; ag.z += Math.cos(ag.yaw) * ag.speed * dt;
-    const gy = this.app.solids.groundAt(ag.x, ag.z);
+    const gy = ag.trail?.y ? ag.trail.y(ag.x, ag.z) : this.app.solids.groundAt(ag.x, ag.z);
     ag.y += (gy - ag.y) * Math.min(1, dt * 12);
     // feet follow the real speed
     const clip = this.people.c1[ag.id];

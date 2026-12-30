@@ -29,7 +29,7 @@ function packChannels(images, w = 160, h = 256) {
 }
 
 export class Props {
-  constructor(env, max = 49152) {
+  constructor(env, max = 65536) {
     this.env = env; this.max = Math.ceil(max / PER_ROW) * PER_ROW;
     this.data = new Float32Array(this.max * TX * 4);
     this.tex = new THREE.DataTexture(this.data, ROW, this.max / PER_ROW, THREE.RGBAFormat, THREE.FloatType);

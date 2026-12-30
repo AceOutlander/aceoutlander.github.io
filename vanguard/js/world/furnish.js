@@ -10,6 +10,7 @@ import { dressWalls, decoRoof } from './walls.js';
 const PI = Math.PI;
 
 export function furnish(sim, app, rng) {
+  const base = rng, north = decoRng(5150), dice = z => { rng = z < -1400 ? north : base; };          /* the north rolls its own dice: the old streets keep their furniture where it was */
   const { city, land, buildings } = app, net = app.traffic.net, pick = a => a[Math.floor(rng() * a.length)], j = k => (rng() - 0.5) * 2 * k;
   const add = (type, x, y, z, yaw, o) => sim.add(type, x, y, z, yaw, o);
   const H = 0.15, signals = [], DECO = !(typeof location !== 'undefined' && /[?&]nodeco\b/.test(location.search));      /* ?nodeco: the city without its street decorations, for comparing */
@@ -17,6 +18,7 @@ export function furnish(sim, app, rng) {
 
   // ---- crossings ----
   for (const n of net.nodes) {
+    dice(n.z);
     const near = 1.55;
     for (const [dx, dz] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) {
       // mast-arm signal on the far right corner for traffic heading (dx, dz)
@@ -33,7 +35,8 @@ export function furnish(sim, app, rng) {
 
   // ---- block edges ----
   for (const b of city.blocks) {
-    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, core = Math.max(0, 1 - Math.hypot(cx, cz) / 380), K = USE[b.district] || USE.downtown, leafy = b.district === 'suburb'; b.stops = [];
+    dice(b.cz);
+    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, core = Math.max(0, 1 - Math.hypot(cx - (b.north ? 348 : 0), cz + (b.north ? 1970 : 0)) / 380), K = USE[b.district] || USE.downtown, leafy = b.district === 'suburb'; b.stops = [];
     const edges = [
       { x: b.x0, z: b.z0, dx: 1, dz: 0, ox: 0, oz: -1, L: b.x1 - b.x0, ave: false }, { x: b.x1, z: b.z0, dx: 0, dz: 1, ox: 1, oz: 0, L: b.z1 - b.z0, ave: true },
       { x: b.x1, z: b.z1, dx: -1, dz: 0, ox: 0, oz: 1, L: b.x1 - b.x0, ave: false }, { x: b.x0, z: b.z1, dx: 0, dz: -1, ox: -1, oz: 0, L: b.z1 - b.z0, ave: true },
@@ -91,6 +94,7 @@ export function furnish(sim, app, rng) {
   }
 
   // ---- the waterfront ----
+  dice(0);
   { const r = { ...land.promRect, z1: city.dockZ - 6 }, bridge = z => Math.abs(z - city.zs[4]) < 14, x = r.x0, w = r.x1 - r.x0; for (let z = r.z0 + 12; z < r.z1 - 8; z += 13 + rng() * 9) { if (bridge(z)) continue; const k = rng(); if (k < 0.55) { add('bench', x + 2.2, r.h, z, -PI / 2 + j(0.03)); if (rng() < 0.5) add('bench', x + 2.2, r.h, z + 2.3, -PI / 2 + j(0.03)); if (rng() < 0.5) add('litter_bin', x + 2.1, r.h, z - 1.6, 0); } else if (k < 0.8) { add('planter', x + w * 0.45, r.h, z, PI / 2); sim.shrub(x + w * 0.45, r.h + 0.5, z, rng, PI / 2); } }
     for (let z = r.z0 + 7; z < r.z1 - 6; z += 24 + j(2)) if (!bridge(z)) add('street_light', x + 0.9, r.h, z + j(0.6), PI / 2, { scale: 0.72 });
     for (let z = r.z0 + 10; z < r.z1 - 6; z += 9 + rng() * 5) if (rng() < 0.72 && !bridge(z)) { add('tree_grate', x + w - 3.4, r.h, z, 0); add('tree_street_' + pick(['a', 'b', 'c']), x + w - 3.4, r.h, z, rng() * 6.283, { scale: 0.6 + rng() * 0.25 }); } }
@@ -98,6 +102,7 @@ export function furnish(sim, app, rng) {
   // ---- roofs ----
   let boards = 0;
   for (const b of buildings.list) {
+    dice(b.z);
     if (b.spec.roof || b.style === 'shed') continue; const brick = b.style === 'brickBlock' || b.style === 'tenement' || b.style === 'warehouse';
     b.volumes.forEach((vol, vi) => {
       const top = b.volumes[vi + 1], y = b.base + vol.y1 - (vol.last ? b.parapet - 0.25 : 0), hw = vol.w / 2 - 1.2, hd = vol.d / 2 - 1.2, taken = top ? [[0, 0, top.w / 2 + 0.6, top.d / 2 + 0.6]] : [];
@@ -106,7 +111,7 @@ export function furnish(sim, app, rng) {
       if (!vol.last) { if (rng() < 0.4) seat('roof_vent_stack', 0.8, 0.3); return; }
       const area = vol.w * vol.d, q = () => Math.floor(rng() * 4) * PI / 2;
       // a billboard on some of the middling roofs, over an avenue
-      if (b.floors >= 4 && b.floors <= 15 && vol.d > 18 && vol.w > 12 && rng() < 0.34 && boards < 60) { const s = b.x > blockCentre(city, b.x) ? 1 : -1; const x = s * (hw - 1.6); taken.push([x - s * 1.5, 0, 3, 8]); add('billboard_roof', b.x + x, y, b.z + j(1), s * PI / 2, { on: b, lens: LENS.LAMP }); boards++; }
+      if (b.floors >= 4 && b.floors <= 15 && vol.d > 18 && vol.w > 12 && rng() < 0.34 && (boards < 60 || b.z < -1400)) { const s = b.x > blockCentre(city, b.x) ? 1 : -1; const x = s * (hw - 1.6); taken.push([x - s * 1.5, 0, 3, 8]); add('billboard_roof', b.x + x, y, b.z + j(1), s * PI / 2, { on: b, lens: LENS.LAMP }); if (b.z > -1400) boards++; }
       if (b.floors > 0) seat('roof_hut', 1.8, 2.4, q());
       if (brick && b.floors < 15 && rng() < 0.75) seat('roof_water_tank', 2.3, 2.3, q());
       if (b.floors > 16) { const n = rng() < 0.4 ? 2 : 1; for (let k = 0; k < n; k++) seat('roof_cooling_tower', 2.4, 2.2, q()); }
@@ -119,7 +124,7 @@ export function furnish(sim, app, rng) {
       if (WALLS) decoRoof(sim, app, b, y, { taken, fits, hw, hd });      /* what the roof is used for: a garden, a pool, a bar... (world/walls.js) */
     });
     // big screens on the walls of a few towers
-    for (let n = b.spec.screens ? b.spec.screens * 2 : b.floors >= 7 && Math.hypot(b.x, b.z) < 260 && rng() < 0.34 ? 1 : 0; n > 0; n--) if (b.spec.screens) {
+    for (let n = b.spec.screens ? b.spec.screens * 2 : b.floors >= 7 && Math.min(Math.hypot(b.x, b.z), Math.hypot(b.x - 348, b.z + 1970)) < 260 && rng() < 0.34 ? 1 : 0; n > 0; n--) if (b.spec.screens) {
       const f = (n * 2 + 1 + b.index) % 4, a = [0, Math.PI / 2, Math.PI, -Math.PI / 2][f], nx = Math.round(Math.sin(a)), nz = Math.round(Math.cos(a)), v = b.volumes[0], L = f % 2 ? v.d : v.w, y = b.base + b.groundH + b.floorH * (0.2 + rng()) ; if (L > 11 && y + 5 < b.base + v.y1) add('screen_wall', b.x + nx * (v.w / 2 + 0.02) + nz * j(Math.max(0, L / 2 - 6)), y, b.z + nz * (v.d / 2 + 0.02) + nx * j(Math.max(0, L / 2 - 6)), a, { on: b, lens: LENS.LAMP });
     } else { const s = b.x > blockCentre(city, b.x) ? 1 : -1, y = b.base + b.groundH + b.floorH * (1 + Math.floor(rng() * 3)) + 0.2, v = b.volumes[0]; if (v.d > 11 && y + 5 < b.base + v.y1) add('screen_wall', b.x + s * (v.w / 2 + 0.02), y, b.z + j(Math.max(0, v.d / 2 - 6)), s * PI / 2, { on: b, lens: LENS.LAMP }); }
   }
@@ -129,6 +134,6 @@ export function furnish(sim, app, rng) {
 
 const inBlock = (city, x, z) => { const b = city.blockAt(x, z); return !!b && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1; };
 // how busy the pavements of each district are
-const USE = { downtown: { bus: 1, busy: 1, trees: 1 }, north: { bus: 0.9, busy: 0.7, trees: 1.15 }, park: { bus: 0.6, busy: 0.5, trees: 1.2 }, ostler: { bus: 0.6, busy: 0.8, trees: 0.45 }, lantern: { bus: 1, busy: 1.3, trees: 0.7 }, suburb: { bus: 0.25, busy: 0.05, trees: 1.3 }, east: { bus: 0.7, busy: 0.5, trees: 0.5 }, docks: { bus: 0.2, busy: 0.1, trees: 0.05 }, works: { bus: 0.4, busy: 0.15, trees: 0.15 } };
+const USE = { calder: { bus: 1, busy: 1.1, trees: 0.9 }, strand: { bus: 1, busy: 1.3, trees: 0.35 }, saltmarket: { bus: 0.7, busy: 0.9, trees: 0.7 }, downtown: { bus: 1, busy: 1, trees: 1 }, north: { bus: 0.9, busy: 0.7, trees: 1.15 }, park: { bus: 0.6, busy: 0.5, trees: 1.2 }, ostler: { bus: 0.6, busy: 0.8, trees: 0.45 }, lantern: { bus: 1, busy: 1.3, trees: 0.7 }, suburb: { bus: 0.25, busy: 0.05, trees: 1.3 }, east: { bus: 0.7, busy: 0.5, trees: 0.5 }, docks: { bus: 0.2, busy: 0.1, trees: 0.05 }, works: { bus: 0.4, busy: 0.15, trees: 0.15 } };
 const blockCentre = (city, x) => (Math.floor((x - city.xs[0]) / city.blockW) + 0.5) * city.blockW + city.xs[0];
 export { SIDEWALK };

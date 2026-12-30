@@ -27,7 +27,7 @@ export class RoadNet {
     for (const r of city.roads) {
       const d = r.axis ? (r.x1 > r.x0 ? 'e' : 'w') : (r.z1 > r.z0 ? 's' : 'n');
       if (r.h) { this.ramp = r; const [l, m] = both(d, nd(r.a), nd(r.b), r.x0, r.z0, r.x1, r.z1, r.half, r.lanes, false, true); l.h = r.h; m.h = s => r.h(l.len - s); l.v = m.v = 20; continue; }
-      both(d, nd(r.a), nd(r.b), r.x0, r.z0, r.x1, r.z1, r.axis ? ST_HALF : AVE_HALF, r.axis ? 1 : 2, !r.outer, !!r.outer);
+      const L2 = both(d, nd(r.a), nd(r.b), r.x0, r.z0, r.x1, r.z1, r.axis ? ST_HALF : AVE_HALF, r.axis ? 1 : 2, !r.outer && !r.through, !!r.outer); if (r.through) for (const l of L2) l.v = 21;
     }
     // links by place, for whoever needs the ones near him
     this.cells = new Map(); for (const l of this.links) for (let t = 0; t <= 1; t += 60 / Math.max(60, l.len)) { const k = this._key(l.x0 + l.dx * l.len * t, l.z0 + l.dz * l.len * t); let c = this.cells.get(k); if (!c) this.cells.set(k, c = new Set()); c.add(l); }

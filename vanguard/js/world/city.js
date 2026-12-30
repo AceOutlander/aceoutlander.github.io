@@ -6,6 +6,8 @@
 import { Ground } from './ground.js';
 import { Buildings } from './buildings.js';
 import { fillDistrict } from './districts.js';
+import { planNorth, northRoads } from './north.js';
+import { zAt } from './northland.js';
 
 export const AVE_HALF = 9;      // half the kerb-to-kerb width of an avenue
 export const ST_HALF = 5.5;     // ... of a street
@@ -23,6 +25,7 @@ export function districtAt(i, j) {
 export const DISTRICTS = {
   downtown: { name: 'Downtown', map: '#262a33', bed: 'downtown' }, north: { name: 'Northgate', map: '#2b2c33', bed: 'quiet' }, park: { name: 'Harrow Common', map: '#2f5a35', bed: 'park' }, ostler: { name: 'Ostler Quarter', map: '#38292a', bed: 'quiet' },
   lantern: { name: 'Lantern Row', map: '#332b38', bed: 'shopping' }, suburb: { name: 'Ashby Fields', map: '#29342a', bed: 'suburb' }, east: { name: 'Eastmarket', map: '#2d2f2c', bed: 'quiet' }, docks: { name: 'Cormorant Docks', map: '#25313a', bed: 'harbour' }, works: { name: 'Brandt Works', map: '#322f2a', bed: 'industrial' },
+  calder: { name: 'Port Calder', map: '#232c38', bed: 'downtown' }, strand: { name: 'The Strand', map: '#3b3530', bed: 'shopping' }, saltmarket: { name: 'Saltmarket', map: '#302b34', bed: 'quiet' },
 };
 // Cells joined into one block: [first column, first row, last column, last row, what stands there].
 const JOINED = [
@@ -30,7 +33,7 @@ const JOINED = [
   [2, 18, 4, 18, 'railyard'], [10, 16, 11, 17, 'mall'], [10, 0, 11, 0, 'houses'], [10, 2, 11, 2, 'houses'], [11, 4, 12, 4, 'houses'], [10, 6, 11, 6, 'houses'], [11, 8, 12, 8, 'houses'], [11, 1, 12, 1, 'school'],
 ];
 // Roads that lead out of town: which avenues go on to the north and south, which streets to the east.
-export const OUT = { n: [0, 6, 12], s: [4, 10], e: [3, 9, 15] };
+export const OUT = { n: [0, 12], s: [4, 10], e: [3, 9, 15] };
 export const BRIDGE = { row: 4, len: 1600, half: 8.6, top: 38, end: 30, towers: [585, 1235], towerH: 158 };
 const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 export const bridgeHeight = s => BRIDGE.top * ease((s - 24) / 560) + (BRIDGE.end - BRIDGE.top) * ease((s - 1235) / 340);
@@ -59,15 +62,17 @@ export function buildCity(env, rng, rng2 = rng) {
   }
   // the bridge over the bay: it climbs from the waterfront drive
   { const z = zs[BRIDGE.row], r = { axis: 1, a: node(0, BRIDGE.row), b: null, x0: xs[0] - AVE_HALF, z0: z, x1: xs[0] - AVE_HALF - BRIDGE.len, z1: z, outer: true, half: BRIDGE.half, lanes: 2, h: bridgeHeight }; roads.push(r); }
-  for (const r of roads) if (!r.h) ground.addRoad(r.x0, r.z0, r.x1, r.z1, r.axis ? ST_HALF : AVE_HALF, r.axis ? 1 : 2, { ends: [true, !r.outer], parking: !r.outer });
-  const nodes = [...used].map(k => k.split(',').map(Number)).map(([i, j]) => ({ i, j, x: xs[i], z: zs[j] }));
+  /* the north: its streets on the same grid, two avenues that join it to the old town, lanes through the fields, the road to the base */
+  northRoads(roads, node, xs, zs);
+  for (const r of roads) if (!r.h) ground.addRoad(r.x0, r.z0, r.x1, r.z1, r.axis ? ST_HALF : AVE_HALF, r.axis ? 1 : 2, { ends: [true, !r.outer], parking: !r.outer && !r.through });
+  const nodes = [...used].map(k => k.split(',').map(Number)).map(([i, j]) => ({ i, j, x: xs[i], z: zAt(j) }));
   for (const n of nodes) ground.addIntersection(n.x, n.z, AVE_HALF, ST_HALF);
 
   // ---- blocks ----
   const blocks = [], cell = new Map(), done = new Set();
   const make = (i0, j0, i1, j1, kind) => {
-    const x0 = xs[i0] + AVE_HALF, x1 = xs[i1 + 1] - AVE_HALF, z0 = zs[j0] + ST_HALF, z1 = zs[j1 + 1] - ST_HALF, blk = ground.addBlock(x0, z0, x1, z1, 3, kind === 'park' ? SIDEWALK : 0);
-    Object.assign(blk, { i: i0, j: j0, i1, j1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, lots: [], district: kind === 'park' ? 'park' : districtAt(i0, j0), kind: kind || null, common: kind === 'park' });
+    const x0 = xs[i0] + AVE_HALF, x1 = xs[i1 + 1] - AVE_HALF, z0 = zAt(j0) + ST_HALF, z1 = zAt(j1 + 1) - ST_HALF, blk = ground.addBlock(x0, z0, x1, z1, 3, kind === 'park' ? SIDEWALK : 0);
+    Object.assign(blk, { i: i0, j: j0, i1, j1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, lots: [], district: kind === 'park' ? 'park' : j0 < 0 ? 'calder' : districtAt(i0, j0), kind: kind || null, common: kind === 'park' });
     blk.centre = Math.abs(blk.cx) < 1 && Math.abs(blk.cz) < 1; blk.park = POCKET_PARKS.some(p => p[0] === i0 && p[1] === j0);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) cell.set(i + ',' + j, blk);
     blocks.push(blk); return blk;
@@ -79,6 +84,7 @@ export function buildCity(env, rng, rng2 = rng) {
     if (done.has(i + ',' + j)) continue; const q = JOINED[join.get(i + ',' + j)]; if (q) for (let a = q[0]; a <= q[2]; a++) for (let b = q[1]; b <= q[3]; b++) done.add(a + ',' + b);
     const b = q ? make(...q) : make(i, j, i, j); if (!b.park && !b.common) fillDistrict(city, b, rng2);
   }
+  planNorth(city, { make });
   // who is across the road from each corner (0 NW, 1 NE, 2 SE, 3 SW): only where the corners face each other
   for (const b of blocks) {
     const at = (i, j, f) => { const o = cell.get(i + ',' + j); return o && f(o) ? o : null; };
