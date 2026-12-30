@@ -2,6 +2,7 @@
 // Skies (weather), Record (achievements and numbers) and Settings.
 import { C, SW, PAD, W, card, head, para, btn, chips, row, end, start, vis, money, lines } from './osui.js';
 import { ACH } from './ostext.js';
+import { effectOf } from '../sim/furnuse.js';
 import { BRANDS, brand, PERIOD, JOBS, STYLES, PRODUCTS, NAME_A, NAME_B, COLORS, BRAND_COST, REBRAND_COST, WEAR_TIME } from './sponsors.js';
 import { LINES } from './brandtext.js';
 import { CATALOG } from '../gfx/furniture.js';
@@ -31,7 +32,7 @@ const calder = {
         if (f && !f.owned) { y = para(H, `Your own stronghold: ${FORT[1].text} You choose where it stands. ${money(FORT[1].cost)}.`, PAD + 8, y - 6, 21, 400, C.dim) + 10; for (const k in SITES) y += row(H, y, SITES[k][0], SITES[k][1], 'Build', () => { if (!f.buy(k)) os.say('You cannot afford it yet.'); }, { rcol: C.gold, h: 84 }); }
         else if (f) { const T = f.next; y = para(H, `Tier ${f.s.tier} of 6: ${FORT[f.s.tier].name}. It stands ${SITES[f.s.site][0].toLowerCase()}. Pause the game to go there.`, PAD + 8, y - 6, 21, 400, C.dim) + 10; if (T) y += row(H, y, `Upgrade: ${T.name}`, T.text, money(T.cost), () => { if (!f.upgrade()) os.say('You cannot afford it yet.'); }, { rcol: C.gold, h: 110 }); else y += row(H, y, 'Fully built', 'There is nothing higher to build.', 'Max', null, { rcol: C.green, h: 84 }); for (const k in SITES) if (k !== f.s.site) y += row(H, y, `Move it: ${SITES[k][0].toLowerCase()}`, SITES[k][1], money(f.moveCost()), () => { if (!f.move(k)) os.say('You cannot afford it yet.'); }, { rcol: C.text, h: 84 }); } }
       y = head(H, 'For the penthouse', y + 14); y = para(H, 'Bought pieces go into storage. At home, press ' + os.app.input.label('slam') + ' to decorate.', PAD + 8, y - 6, 21, 400, C.dim) + 10;
-      for (const [id, name, price] of HOME) { const own = s.own['p_' + id]; y += row(H, y, name, own ? (os.app.decor?.items.some(i => i.id === id) ? 'Placed' : 'In storage') : '', own ? 'Owned' : money(price), own ? null : () => { if (os.spend(price, name)) { s.own['p_' + id] = 1; os.save(); os.say(`${name} delivered to storage.`); } }, { rcol: own ? C.green : C.gold, h: own ? 84 : 70 }); }
+      for (const [id, name, price] of HOME) { const own = s.own['p_' + id]; y += row(H, y, name, (own ? (os.app.decor?.items.some(i => i.id === id) ? 'Placed. ' : 'In storage. ') : '') + effectOf(id), own ? 'Owned' : money(price), own ? null : () => { if (os.spend(price, name)) { s.own['p_' + id] = 1; os.save(); os.say(`${name} delivered to storage.`); } }, { rcol: own ? C.green : C.gold, h: 84 }); }
       y = para(H, 'Phone cases and wallpapers are in Settings.', PAD + 8, y + 8, 21, 400, C.dim);
     } else {
       y = para(H, 'Give to the city. People notice, the first few times most of all.', PAD + 8, y, 22, 400, C.dim) + 12;

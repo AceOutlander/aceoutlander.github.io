@@ -24,13 +24,13 @@ export class Guard {
 
   // a blow meets the block. Says how much of it gets through (k), and whether it was caught at the last moment or broke the guard
   take(kind, dx, dy, dz) {
-    const app = this.app, p = app.player.pos, x = p.x - dx * 0.55, y = p.y + 1.35, z = p.z - dz * 0.55; this.jolt = 1;
+    const app = this.app, p = app.player.pos, x = p.x - dx * 0.55, y = p.y + 1.35, z = p.z - dz * 0.55; this.jolt = 1; app.perks?.blocked(x, y, z);
     if (this.fresh && this.t < PERFECT) { this.perfects++; this.power = Math.min(100, this.power + 20); app.particles.sparks(x, y, z, -dx, 0.5, -dz, 40, [1, 0.85, 0.5]); app.fx.ring(x, y, z, 12); app.audio?.play('hit_metal', x, y, z, { gain: 1, ref: 20 }); app.audio?.boom?.(x, y, z); app.cam.addShake(0.45); app.input.rumble?.(0.9, 160); return { k: 0, perfect: true }; }
-    this.power -= COST[kind] || 25; app.particles.sparks(x, y, z, -dx, 0.4, -dz, 18, [1, 0.75, 0.45]); app.audio?.play('hit_metal', x, y, z, { gain: 0.8, ref: 16 }); app.cam.addShake(0.4); app.input.rumble?.(0.6, 110);
+    this.power -= (COST[kind] || 25) * (app.perks?.guard || 1); app.particles.sparks(x, y, z, -dx, 0.4, -dz, 18, [1, 0.75, 0.45]); app.audio?.play('hit_metal', x, y, z, { gain: 0.8, ref: 16 }); app.cam.addShake(0.4); app.input.rumble?.(0.6, 110);
     if (this.power <= 0) { this._break(); return { k: 0.6, broke: true }; } this.blocks++; return { k: 0.18 };
   }
   // something that goes on (heat vision) or bursts (a shell): what share still reaches him
-  soak(cost) { if (!this.on) return 1; this.jolt = Math.max(this.jolt, 0.35); this.power -= cost; if (this.power <= 0) this._break(); return 0.25; }
+  soak(cost) { if (!this.on) return 1; this.jolt = Math.max(this.jolt, 0.35); this.power -= cost * (this.app.perks?.guard || 1); if (this.power <= 0) this._break(); return 0.25; }
   _break() { const p = this.app.player.pos; this.power = 0; this.broken = 2.4; this.on = false; this.breaks++; this.app.hero.once('stagger_back', 0.05, 1); this.app.audio?.play('energy_hit', p.x, p.y + 1, p.z, { gain: 0.8, ref: 16 }); }
   // is something on its way that he could block right now (for the hint on the screen)
   get tell() { const R = this.app.rival; return !!R?.fighting && (R.state === 'charge' || R.state === 'dive' || R.state === 'beam' || !!R.thrown); }

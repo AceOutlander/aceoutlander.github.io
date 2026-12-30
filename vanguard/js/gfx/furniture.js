@@ -1,110 +1,195 @@
-// Furniture he can buy and place at home: every piece is modelled here from boxes, cylinders and spheres, merged into a few
-// meshes per piece. A piece stands on its own origin: floor pieces on the floor at their centre, wall pieces with their
-// back on the wall (z = 0) looking along +z. Sizes are metres: w across, d deep, h high.
+// Furniture he can buy and place at home. The models are made in Blender (tools/vanguard/props/assets_home.py and
+// assets_homeb.py) and come in two files that are only fetched when a piece is needed. A piece stands on its own origin:
+// floor pieces on the floor at their centre, wall pieces with their back on the wall (z = 0), looking along +z, hung by
+// their middle. Sizes are metres: w across, d deep, h high. What he may colour is a part of its own in the model, baked pale.
 import * as THREE from 'three/webgpu';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-// a box with rounded edges: a subdivided box whose corners are pulled onto a radius
-function roundedBox(w, h, d, r) {
-  const n = r > 0.03 ? 6 : 2, g = new THREE.BoxGeometry(w, h, d, n, n, n), P = g.attributes.position, N = g.attributes.normal, hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r, v = new THREE.Vector3(), c = new THREE.Vector3();
-  /* move the inner rows out to where the rounding starts, so the curve gets the detail */
-  const edge = (p, half, in_) => { const a = Math.abs(p), k = half * (1 - 2 / n); return a >= half - 1e-6 ? p : a >= k - 1e-6 ? Math.sign(p) * in_ : p / k * in_; };
-  for (let i = 0; i < P.count; i++) { v.set(edge(P.getX(i), w / 2, hx), edge(P.getY(i), h / 2, hy), edge(P.getZ(i), d / 2, hz)); c.set(Math.max(-hx, Math.min(hx, v.x)), Math.max(-hy, Math.min(hy, v.y)), Math.max(-hz, Math.min(hz, v.z))); v.sub(c); if (v.lengthSq() < 1e-10) v.set(N.getX(i), N.getY(i), N.getZ(i)); v.normalize(); N.setXYZ(i, v.x, v.y, v.z); P.setXYZ(i, c.x + v.x * r, c.y + v.y * r, c.z + v.z * r); }
-  return g;
-}
-
-const PAL = { wood: 0x6b4a2f, oak: 0xb48a5a, dark: 0x1b1c20, metal: 0x8d939c, gold: 0xd9a938, brass: 0xb8893a, white: 0xf1efe9, cream: 0xe7dcc6, leaf: 0x2f6b3a, pot: 0x8c5a3c, stone: 0x9a9a96, glass: 0x9fd0e6, felt: 0x1f6b4a, red: 0xa32a2a, black: 0x0c0c0e, water: 0x2f8fb8 };
-const ROUGH = { metal: [0.35, 0.9], gold: [0.25, 1], brass: [0.3, 1], dark: [0.5, 0.3], glass: [0.08, 0], black: [0.4, 0.2], water: [0.1, 0] };
-// colours a piece can be given: [name, hex]
+// colours a piece can be given: [name, hex, 1 = made of metal]
 const FABRIC = [['Cream', 0xe7dcc6], ['Charcoal', 0x33363c], ['Navy', 0x22324f], ['Forest', 0x2c5340], ['Wine', 0x6e2433], ['Mustard', 0xc79a2b]];
+const LEATHERS = [['Cognac', 0x8a4a24], ['Black', 0x1c1c1f], ['Oxblood', 0x571c1e], ['Bottle green', 0x1f3d30], ['Cream', 0xe2d6bf]];
 const WOODS = [['Walnut', 0x6b4a2f], ['Oak', 0xb48a5a], ['Black', 0x1b1c20], ['White', 0xf1efe9]];
 const METALS = [['Brass', 0xb8893a], ['Steel', 0x8d939c], ['Black', 0x1b1c20], ['Gold', 0xd9a938]];
 const GLOW = [['Red', 0xff3b30], ['Gold', 0xffc04a], ['Blue', 0x4aa8ff], ['Pink', 0xff5fb0], ['Green', 0x59e08a], ['White', 0xffffff]];
 const ART = [['Dawn', 0xe08a3a], ['Harbour', 0x2f6f9f], ['Ember', 0xa32a2a], ['Moss', 0x3f7a4a], ['Ink', 0x22242a]];
 
-// parts: [shape, material, ...size, x, y, z, rx, ry, rz]; b: w h d · c: rTop rBottom h segments · s: r · t: torus R r
-const b = (m, w, h, d, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => ['b', m, [w, h, d], x, y, z, rx, ry, rz];
-const c = (m, rt, rb, h, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, seg = 20) => ['c', m, [rt, rb, h, seg], x, y, z, rx, ry, rz];
-const s = (m, r, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => ['s', m, [r, sx, sy, sz], x, y, z, 0, 0, 0];
-const t = (m, R, r, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => ['t', m, [R, r], x, y, z, rx, ry, rz];
-const legs = (m, w, d, h, r = 0.025) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => c(m, r, r * 0.8, h, i * (w / 2 - 0.05), h / 2, j * (d / 2 - 0.05)));
-const leaves = (n, R, y0, k = 1) => Array.from({ length: n }, (_, i) => { const a = i * 2.4, r = R * (0.35 + 0.65 * ((i * 7) % 5) / 5), y = y0 + (i / n) * R * 1.6 * k; return s('leaf', R * 0.34, Math.sin(a) * r, y, Math.cos(a) * r, 1.25, 0.5, 0.8); });
-
 export const CATALOG = [
   // ---- the eight he could already buy
-  { id: 'sofa', name: 'Cloud sofa', price: 1800, w: 2.4, d: 1.0, h: 0.85, cols: FABRIC, parts: () => [b('main', 2.4, 0.3, 1.0, 0, 0.27, 0), b('main', 2.4, 0.5, 0.24, 0, 0.62, -0.38), b('main', 0.26, 0.4, 1.0, -1.07, 0.52, 0), b('main', 0.26, 0.4, 1.0, 1.07, 0.52, 0), ...[-0.63, 0, 0.63].map(x => b('main', 0.6, 0.16, 0.66, x, 0.5, 0.08)), ...[-0.63, 0, 0.63].map(x => b('main', 0.56, 0.36, 0.14, x, 0.68, -0.22, -0.2)), b('dark', 2.3, 0.1, 0.9, 0, 0.07, 0)] },
-  { id: 'lamp', name: 'Arc floor lamp', price: 450, w: 0.5, d: 1.5, h: 2.0, cols: METALS, parts: () => [c('stone', 0.2, 0.22, 0.08, 0, 0.04, -0.6), c('main', 0.018, 0.018, 1.7, 0, 0.87, -0.6), s('main', 0.03, 0, 1.72, -0.6), c('main', 0.015, 0.015, 1.25, 0, 1.67, 0.02, 1.651, 0, 0), c('main', 0.09, 0.2, 0.2, 0, 1.52, 0.64), s('glow', 0.07, 0, 1.46, 0.64)], lamp: [0, 1.4, 0.64, 0xffe2b0] },
-  { id: 'plant', name: 'Fiddle-leaf fig', price: 220, w: 0.7, d: 0.7, h: 1.7, cols: [['Terracotta', 0x8c5a3c], ['White', 0xf1efe9], ['Black', 0x1b1c20], ['Brass', 0xb8893a]], parts: () => [c('main', 0.24, 0.18, 0.4, 0, 0.2, 0), c('black', 0.22, 0.22, 0.02, 0, 0.4, 0), c('wood', 0.025, 0.035, 1.0, 0, 0.9, 0), ...leaves(13, 0.42, 0.75)] },
-  { id: 'art', name: 'Large abstract canvas', price: 2600, w: 1.8, d: 0.06, h: 1.2, wall: true, cols: ART, canvas: 'abstract', parts: () => [b('black', 1.86, 1.26, 0.04, 0, 0, 0.02)] },
-  { id: 'rug', name: 'Wool rug', price: 900, w: 3.0, d: 2.0, h: 0.02, flat: true, cols: FABRIC.slice(1).concat([FABRIC[0]]), parts: () => [b('main', 3.0, 0.016, 2.0, 0, 0.008, 0), b('cream', 2.6, 0.018, 1.6, 0, 0.009, 0), b('main', 2.3, 0.02, 1.3, 0, 0.01, 0)] },
-  { id: 'scope', name: 'Brass telescope', price: 1500, w: 0.9, d: 0.9, h: 1.5, cols: METALS, parts: () => [...[0, 2.1, 4.2].map(a => c('wood', 0.018, 0.024, 1.2, Math.sin(a) * 0.175, 0.575, Math.cos(a) * 0.175, -Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3)), c('main', 0.05, 0.06, 0.1, 0, 1.18, 0), c('main', 0.045, 0.06, 0.95, 0, 1.33, 0.05, 1.2, 0, 0), c('main', 0.07, 0.07, 0.07, 0, 1.51, 0.52, 1.2, 0, 0), c('dark', 0.028, 0.028, 0.14, 0, 1.14, -0.44, 1.2, 0, 0)] },
-  { id: 'neon', name: 'Neon "V" sign', price: 1200, w: 0.9, d: 0.08, h: 0.9, wall: true, cols: GLOW, parts: () => [b('black', 0.9, 0.9, 0.02, 0, 0, 0.01), c('glow', 0.022, 0.022, 0.82, -0.19, 0, 0.05, 0, 0, 0.45), c('glow', 0.022, 0.022, 0.82, 0.19, 0, 0.05, 0, 0, -0.45), t('glow', 0.4, 0.012, 0, 0, 0.04)], lamp: [0, 0, 0.4, null] },
-  { id: 'case', name: 'Trophy cabinet', price: 2000, w: 1.4, d: 0.45, h: 2.0, cols: WOODS, parts: () => [b('main', 1.4, 0.5, 0.45, 0, 0.25, 0), b('main', 1.4, 0.06, 0.45, 0, 1.97, 0), b('main', 0.05, 1.45, 0.45, -0.675, 1.22, 0), b('main', 0.05, 1.45, 0.45, 0.675, 1.22, 0), b('main', 1.4, 1.45, 0.03, 0, 1.22, -0.21), ...[0.98, 1.46].map(y => b('glass', 1.3, 0.015, 0.4, 0, y, 0)), ...[[-0.4, 0.5], [0.05, 0.5], [0.42, 0.5], [-0.3, 0.99], [0.25, 0.99], [0, 1.47]].flatMap(([x, y]) => [c('gold', 0.05, 0.03, 0.05, x, y + 0.03, 0), c('gold', 0.012, 0.012, 0.09, x, y + 0.1, 0), c('gold', 0.06, 0.03, 0.11, x, y + 0.2, 0)])] },
+  { id: 'sofa', name: 'Cloud sofa', price: 1800, w: 2.4, d: 1.0, h: 0.85, cols: FABRIC },
+  { id: 'lamp', name: 'Arc floor lamp', price: 450, w: 0.5, d: 1.5, h: 2.0, cols: METALS },
+  { id: 'plant', name: 'Fiddle-leaf fig', price: 220, w: 0.7, d: 0.7, h: 1.7, cols: [['Terracotta', 0x8c5a3c], ['White', 0xf1efe9], ['Black', 0x1b1c20], ['Brass', 0xb8893a]] },
+  { id: 'art', name: 'Large abstract canvas', price: 2600, w: 1.8, d: 0.06, h: 1.2, wall: true, cols: ART, canvas: 'abstract' },
+  { id: 'rug', name: 'Wool rug', price: 900, w: 3.0, d: 2.0, h: 0.02, flat: true, cols: FABRIC.slice(1).concat([FABRIC[0]]) },
+  { id: 'scope', name: 'Brass telescope', price: 1500, w: 0.9, d: 0.9, h: 1.5, cols: METALS },
+  { id: 'neon', name: 'Neon "V" sign', price: 1200, w: 0.9, d: 0.08, h: 0.9, wall: true, cols: GLOW },
+  { id: 'case', name: 'Trophy cabinet', price: 2000, w: 1.4, d: 0.45, h: 2.0, cols: WOODS },
   // ---- seating and tables
-  { id: 'armchair', name: 'Wing armchair', price: 950, w: 0.95, d: 0.95, h: 1.05, cols: FABRIC, parts: () => [b('main', 0.95, 0.3, 0.9, 0, 0.3, 0), b('main', 0.95, 0.7, 0.2, 0, 0.72, -0.36, -0.12), b('main', 0.2, 0.36, 0.85, -0.38, 0.6, 0.02), b('main', 0.2, 0.36, 0.85, 0.38, 0.6, 0.02), b('main', 0.56, 0.14, 0.6, 0, 0.5, 0.08), ...legs('wood', 0.9, 0.85, 0.16, 0.03)] },
-  { id: 'coffee', name: 'Low coffee table', price: 700, w: 1.3, d: 0.7, h: 0.4, cols: WOODS, parts: () => [b('main', 1.3, 0.05, 0.7, 0, 0.38, 0), b('main', 1.1, 0.03, 0.5, 0, 0.14, 0), ...legs('metal', 1.26, 0.66, 0.36, 0.022), b('cream', 0.26, 0.03, 0.19, -0.3, 0.42, 0.05, 0, 0.3), b('red', 0.24, 0.025, 0.17, -0.3, 0.447, 0.05, 0, -0.1)] },
-  { id: 'dining', name: 'Dining table for six', price: 3200, w: 2.2, d: 1.0, h: 0.76, cols: WOODS, parts: () => [b('main', 2.2, 0.06, 1.0, 0, 0.73, 0), b('main', 0.12, 0.7, 0.7, -0.8, 0.35, 0), b('main', 0.12, 0.7, 0.7, 0.8, 0.35, 0), b('main', 1.6, 0.1, 0.08, 0, 0.3, 0), c('glass', 0.07, 0.05, 0.22, 0, 0.87, 0), s('leaf', 0.13, 0, 1.03, 0, 1, 0.8, 1)] },
-  { id: 'chair', name: 'Dining chair', price: 260, w: 0.48, d: 0.5, h: 0.92, cols: FABRIC, parts: () => [b('main', 0.46, 0.07, 0.46, 0, 0.47, 0), b('main', 0.44, 0.42, 0.05, 0, 0.72, -0.21, -0.08), ...legs('wood', 0.46, 0.46, 0.44, 0.02)] },
-  { id: 'stool', name: 'Bar stool', price: 180, w: 0.42, d: 0.42, h: 0.78, cols: FABRIC, parts: () => [c('main', 0.19, 0.19, 0.07, 0, 0.75, 0), c('metal', 0.02, 0.02, 0.7, 0, 0.36, 0), c('metal', 0.2, 0.22, 0.03, 0, 0.015, 0), t('metal', 0.15, 0.012, 0, 0.28, 0, Math.PI / 2)] },
-  { id: 'bench', name: 'Leather bench', price: 640, w: 1.5, d: 0.45, h: 0.46, cols: FABRIC, parts: () => [b('main', 1.5, 0.12, 0.45, 0, 0.4, 0), ...legs('metal', 1.44, 0.4, 0.34, 0.02)] },
-  { id: 'desk', name: 'Writing desk', price: 1400, w: 1.5, d: 0.7, h: 0.76, cols: WOODS, parts: () => [b('main', 1.5, 0.05, 0.7, 0, 0.74, 0), b('main', 0.4, 0.5, 0.64, 0.5, 0.46, 0), ...[0.6, 0.44, 0.28].map(y => b('brass', 0.12, 0.015, 0.02, 0.5, y, 0.33)), c('metal', 0.022, 0.022, 0.72, -0.68, 0.36, -0.28), c('metal', 0.022, 0.022, 0.72, -0.68, 0.36, 0.28), b('dark', 0.34, 0.02, 0.24, -0.2, 0.775, 0), c('brass', 0.07, 0.09, 0.03, 0.35, 0.78, -0.18), c('brass', 0.01, 0.01, 0.3, 0.35, 0.93, -0.18), c('glow', 0.09, 0.05, 0.1, 0.35, 1.1, -0.14)] },
-  { id: 'side', name: 'Side table', price: 320, w: 0.5, d: 0.5, h: 0.55, cols: WOODS, parts: () => [c('main', 0.25, 0.25, 0.04, 0, 0.53, 0), c('metal', 0.02, 0.02, 0.5, 0, 0.27, 0), c('metal', 0.18, 0.2, 0.025, 0, 0.012, 0)] },
+  { id: 'armchair', name: 'Wing armchair', price: 950, w: 0.95, d: 0.95, h: 1.05, cols: FABRIC },
+  { id: 'coffee', name: 'Low coffee table', price: 700, w: 1.3, d: 0.7, h: 0.4, cols: WOODS },
+  { id: 'dining', name: 'Dining table for six', price: 3200, w: 2.2, d: 1.0, h: 0.76, cols: WOODS },
+  { id: 'chair', name: 'Dining chair', price: 260, w: 0.48, d: 0.5, h: 0.92, cols: FABRIC },
+  { id: 'stool', name: 'Bar stool', price: 180, w: 0.42, d: 0.42, h: 0.78, cols: FABRIC },
+  { id: 'bench', name: 'Leather bench', price: 640, w: 1.5, d: 0.45, h: 0.46, cols: FABRIC },
+  { id: 'desk', name: 'Writing desk', price: 1400, w: 1.5, d: 0.7, h: 0.76, cols: WOODS },
+  { id: 'side', name: 'Side table', price: 320, w: 0.5, d: 0.5, h: 0.55, cols: WOODS },
   // ---- storage and display
-  { id: 'shelf', name: 'Tall bookshelf', price: 1100, w: 1.2, d: 0.35, h: 2.1, cols: WOODS, parts: () => [b('main', 0.04, 2.1, 0.35, -0.58, 1.05, 0), b('main', 0.04, 2.1, 0.35, 0.58, 1.05, 0), b('main', 1.2, 2.1, 0.02, 0, 1.05, -0.165), ...[0.05, 0.47, 0.89, 1.31, 1.73, 2.08].map(y => b('main', 1.14, 0.035, 0.33, 0, y, 0)), ...[0.07, 0.49, 0.91, 1.33, 1.75].flatMap((y, r) => Array.from({ length: 9 }, (_, i) => b(['red', 'dark', 'cream', 'felt', 'brass', 'water'][(i * 5 + r * 3) % 6], 0.05 + (i * 3 + r) % 3 * 0.02, 0.24 + (i * 7 + r) % 4 * 0.03, 0.22, -0.48 + i * 0.11 + ((r * 5) % 3) * 0.01, y + 0.13 + (i * 7 + r) % 4 * 0.015, 0.02)))] },
-  { id: 'wallshelf', name: 'Floating shelf', price: 280, w: 1.2, d: 0.24, h: 0.3, wall: true, cols: WOODS, parts: () => [b('main', 1.2, 0.04, 0.24, 0, -0.1, 0.12), c('pot', 0.06, 0.045, 0.1, -0.4, -0.03, 0.12), s('leaf', 0.09, -0.4, 0.07, 0.12, 1, 0.9, 1), b('red', 0.04, 0.2, 0.15, 0.2, 0.02, 0.11), b('cream', 0.05, 0.22, 0.15, 0.25, 0.03, 0.11), b('dark', 0.04, 0.18, 0.15, 0.3, 0.01, 0.11), c('gold', 0.04, 0.03, 0.12, 0.48, -0.02, 0.12)] },
-  { id: 'cart', name: 'Brass bar cart', price: 850, w: 0.85, d: 0.45, h: 0.85, cols: METALS, parts: () => [b('glass', 0.8, 0.015, 0.42, 0, 0.75, 0), b('glass', 0.8, 0.015, 0.42, 0, 0.3, 0), ...legs('main', 0.84, 0.44, 0.82, 0.014), ...[[-0.25, 0.1], [-0.1, -0.08], [0.08, 0.06]].flatMap(([x, z], i) => [c(['felt', 'brass', 'red'][i], 0.04, 0.04, 0.2, x, 0.86, z), c('dark', 0.015, 0.015, 0.08, x, 1.0, z)]), ...[[0.25, 0.08], [0.33, -0.08]].map(([x, z]) => c('glass', 0.035, 0.03, 0.09, x, 0.8, z)), c('metal', 0.09, 0.08, 0.16, -0.15, 0.39, 0)] },
-  { id: 'mirror', name: 'Standing mirror', price: 520, w: 0.7, d: 0.4, h: 1.8, cols: METALS, parts: () => [b('main', 0.7, 1.7, 0.04, 0, 0.92, 0, -0.1), b('glass', 0.6, 1.6, 0.01, 0, 0.92, 0.025, -0.1), b('main', 0.5, 0.03, 0.4, 0, 0.02, -0.05)] },
-  { id: 'clock', name: 'Wall clock', price: 240, w: 0.5, d: 0.06, h: 0.5, wall: true, cols: METALS, parts: () => [c('main', 0.25, 0.25, 0.04, 0, 0, 0.02, Math.PI / 2), c('white', 0.22, 0.22, 0.045, 0, 0, 0.022, Math.PI / 2), b('black', 0.015, 0.16, 0.01, 0, 0.07, 0.05), b('black', 0.012, 0.11, 0.01, 0.045, 0.03, 0.05, 0, 0, -1.0), c('black', 0.012, 0.012, 0.02, 0, 0, 0.05, Math.PI / 2)] },
-  { id: 'banner', name: 'Vanguard banner', price: 380, w: 0.9, d: 0.05, h: 2.0, wall: true, cols: [['Green', 0x1f4a34], ['White', 0xf1efe9], ['Black', 0x15161a], ['Red', 0x8a1f24], ['Blue', 0x1f3a66]], parts: () => [c('brass', 0.018, 0.018, 1.0, 0, 0.98, 0.03, 0, 0, Math.PI / 2), b('main', 0.9, 1.9, 0.012, 0, 0, 0.02), b('gold', 0.04, 0.5, 0.014, -0.12, 0.2, 0.024, 0, 0, 0.45), b('gold', 0.04, 0.5, 0.014, 0.12, 0.2, 0.024, 0, 0, -0.45), b('gold', 0.9, 0.03, 0.014, 0, -0.9, 0.024)] },
-  { id: 'canvas2', name: 'Skyline painting', price: 1900, w: 1.4, d: 0.06, h: 0.9, wall: true, cols: ART, canvas: 'skyline', parts: () => [b('brass', 1.46, 0.96, 0.04, 0, 0, 0.02)] },
-  { id: 'photo', name: 'Framed front page', price: 300, w: 0.6, d: 0.04, h: 0.8, wall: true, cols: WOODS, canvas: 'page', parts: () => [b('main', 0.64, 0.84, 0.03, 0, 0, 0.015)] },
+  { id: 'shelf', name: 'Tall bookshelf', price: 1100, w: 1.2, d: 0.35, h: 2.1, cols: WOODS },
+  { id: 'wallshelf', name: 'Floating shelf', price: 280, w: 1.2, d: 0.24, h: 0.3, wall: true, cols: WOODS },
+  { id: 'cart', name: 'Brass bar cart', price: 850, w: 0.85, d: 0.45, h: 0.85, cols: METALS },
+  { id: 'mirror', name: 'Standing mirror', price: 520, w: 0.7, d: 0.4, h: 1.8, cols: METALS },
+  { id: 'clock', name: 'Wall clock', price: 240, w: 0.5, d: 0.06, h: 0.5, wall: true, cols: METALS },
+  { id: 'banner', name: 'Vanguard banner', price: 380, w: 0.9, d: 0.05, h: 2.0, wall: true, cols: [['Green', 0x1f4a34], ['White', 0xf1efe9], ['Black', 0x15161a], ['Red', 0x8a1f24], ['Blue', 0x1f3a66]] },
+  { id: 'canvas2', name: 'Skyline painting', price: 1900, w: 1.4, d: 0.06, h: 0.9, wall: true, cols: ART, canvas: 'skyline' },
+  { id: 'photo', name: 'Framed front page', price: 300, w: 0.6, d: 0.04, h: 0.8, wall: true, cols: WOODS, canvas: 'page' },
   // ---- plants
-  { id: 'palm', name: 'Potted palm', price: 340, w: 1.0, d: 1.0, h: 2.1, cols: [['Terracotta', 0x8c5a3c], ['White', 0xf1efe9], ['Black', 0x1b1c20]], parts: () => [c('main', 0.26, 0.2, 0.45, 0, 0.22, 0), c('wood', 0.04, 0.06, 1.2, 0, 1.0, 0), ...Array.from({ length: 9 }, (_, i) => { const a = i * 0.7; return s('leaf', 0.5, Math.sin(a) * 0.32, 1.6 + (i % 3) * 0.08, Math.cos(a) * 0.32, 1.1, 0.07, 0.3); }).map((p, i) => { p[8] = i * 0.7 + Math.PI / 2; p[9] = 0.5; return p; })] },
-  { id: 'bonsai', name: 'Bonsai on a stand', price: 480, w: 0.5, d: 0.4, h: 1.2, cols: WOODS, parts: () => [b('main', 0.5, 0.04, 0.4, 0, 0.78, 0), ...legs('main', 0.46, 0.36, 0.76, 0.018), b('stone', 0.34, 0.07, 0.22, 0, 0.84, 0), c('wood', 0.02, 0.035, 0.22, 0, 0.98, 0, 0, 0, 0.3), s('leaf', 0.13, -0.1, 1.12, 0, 1.3, 0.5, 1), s('leaf', 0.1, 0.08, 1.05, 0.02, 1.2, 0.5, 1)] },
-  { id: 'vase', name: 'Tall floor vase', price: 420, w: 0.4, d: 0.4, h: 1.3, cols: [['Ivory', 0xf1efe9], ['Cobalt', 0x23408f], ['Jade', 0x3f8a6a], ['Black', 0x1b1c20]], parts: () => [c('main', 0.1, 0.16, 0.3, 0, 0.15, 0), c('main', 0.17, 0.1, 0.35, 0, 0.47, 0), c('main', 0.07, 0.17, 0.25, 0, 0.77, 0), ...[0, 1, 2, 3, 4].map(i => c('oak', 0.006, 0.006, 0.6, Math.sin(i * 1.3) * 0.05, 1.05, Math.cos(i * 1.3) * 0.05, Math.cos(i * 1.3) * 0.15, 0, -Math.sin(i * 1.3) * 0.15))] },
+  { id: 'palm', name: 'Potted palm', price: 340, w: 1.0, d: 1.0, h: 2.1, cols: [['Terracotta', 0x8c5a3c], ['White', 0xf1efe9], ['Black', 0x1b1c20]] },
+  { id: 'bonsai', name: 'Bonsai on a stand', price: 480, w: 0.5, d: 0.4, h: 1.2, cols: WOODS },
+  { id: 'vase', name: 'Tall floor vase', price: 420, w: 0.4, d: 0.4, h: 1.3, cols: [['Ivory', 0xf1efe9], ['Cobalt', 0x23408f], ['Jade', 0x3f8a6a], ['Black', 0x1b1c20]] },
   // ---- big toys
-  { id: 'piano', name: 'Baby grand piano', price: 18000, w: 1.5, d: 1.7, h: 1.0, cols: [['Black', 0x0c0c0e], ['White', 0xf1efe9], ['Walnut', 0x6b4a2f]], parts: () => [b('main', 1.5, 0.3, 1.0, 0, 0.78, 0.25), c('main', 0.75, 0.75, 0.3, 0, 0.78, -0.25, 0, 0, 0, 28), b('main', 1.5, 0.05, 0.3, 0, 0.66, 0.85), b('white', 1.3, 0.03, 0.14, 0, 0.7, 0.86), b('black', 1.3, 0.02, 0.07, 0, 0.72, 0.82), ...[[-0.65, 0.7], [0.65, 0.7], [0, -0.75]].map(([x, z]) => c('main', 0.045, 0.035, 0.63, x, 0.315, z)), b('main', 1.46, 0.03, 1.5, 0, 1.12, -0.05, -0.35), c('brass', 0.008, 0.008, 0.5, 0.5, 1.0, 0.1), b('main', 0.7, 0.07, 0.34, 0, 0.47, 1.25), ...[[-0.3, 1.1], [0.3, 1.1], [-0.3, 1.4], [0.3, 1.4]].map(([x, z]) => c('main', 0.02, 0.02, 0.44, x, 0.22, z))] },
-  { id: 'pool', name: 'Billiard table', price: 9500, w: 2.6, d: 1.45, h: 0.85, cols: [['Green', 0x1f6b4a], ['Blue', 0x24508a], ['Red', 0x8a2430], ['Black', 0x15161a]], parts: () => [b('wood', 2.6, 0.18, 1.45, 0, 0.74, 0), b('main', 2.34, 0.02, 1.19, 0, 0.835, 0), ...[[-1.2, -0.62], [1.2, -0.62], [-1.2, 0.62], [1.2, 0.62]].map(([x, z]) => b('wood', 0.16, 0.66, 0.16, x, 0.33, z)), ...[[-1.17, -0.6], [0, -0.63], [1.17, -0.6], [-1.17, 0.6], [0, 0.63], [1.17, 0.6]].map(([x, z]) => c('black', 0.06, 0.06, 0.025, x, 0.838, z)), ...[[0.6, 0], [0.67, 0.035], [0.67, -0.035], [0.74, 0.07], [0.74, 0], [0.74, -0.07]].map(([x, z], i) => s(['gold', 'red', 'water', 'felt', 'black', 'brass'][i], 0.029, x, 0.875, z)), s('white', 0.029, -0.6, 0.875, 0), c('oak', 0.008, 0.012, 1.4, -0.2, 0.86, 0.35, 0, 0.3, Math.PI / 2)] },
-  { id: 'arcade', name: 'Arcade cabinet', price: 4200, w: 0.75, d: 0.85, h: 1.8, cols: GLOW, parts: () => [b('dark', 0.75, 1.0, 0.8, 0, 0.5, 0), b('dark', 0.75, 0.8, 0.5, 0, 1.4, -0.15), b('black', 0.62, 0.48, 0.03, 0, 1.33, 0.11, -0.25), b('glow', 0.56, 0.42, 0.02, 0, 1.33, 0.125, -0.25), b('dark', 0.75, 0.06, 0.4, 0, 1.03, 0.22, 0.2), c('red', 0.012, 0.012, 0.08, -0.15, 1.1, 0.2), s('red', 0.03, -0.15, 1.15, 0.2), ...[0.05, 0.15, 0.25].map((x, i) => c(['gold', 'water', 'red'][i], 0.022, 0.022, 0.02, x, 1.075, 0.24)), b('glow', 0.7, 0.14, 0.02, 0, 1.72, 0.105)], lamp: [0, 1.3, 0.5, null] },
-  { id: 'globe', name: 'Floor globe', price: 780, w: 0.7, d: 0.7, h: 1.1, cols: WOODS, parts: () => [s('water', 0.28, 0, 0.78, 0), s('leaf', 0.283, 0.02, 0.8, 0.03, 0.75, 0.6, 0.75), t('brass', 0.31, 0.012, 0, 0.78, 0, 0, 0, 0.4), c('main', 0.03, 0.05, 0.45, 0, 0.24, 0), ...[0, 2.1, 4.2].map(a => b('main', 0.05, 0.04, 0.34, Math.sin(a) * 0.15, 0.03, Math.cos(a) * 0.15, 0, a))] },
-  { id: 'aquarium', name: 'Aquarium', price: 5200, w: 1.6, d: 0.5, h: 1.4, cols: WOODS, parts: () => [b('main', 1.6, 0.7, 0.5, 0, 0.35, 0), b('water', 1.54, 0.6, 0.44, 0, 1.02, 0), b('black', 1.6, 0.05, 0.5, 0, 1.37, 0), b('cream', 1.5, 0.05, 0.4, 0, 0.74, 0), ...[[-0.5, 0.9, 0.05], [-0.2, 1.1, -0.08], [0.15, 0.95, 0.1], [0.45, 1.15, -0.02], [0.6, 0.88, 0.06], [-0.6, 1.2, 0]].map(([x, y, z], i) => s(['gold', 'red', 'brass', 'gold', 'white', 'red'][i], 0.035, x, y, z, 1.6, 0.9, 0.5)), ...[-0.55, 0.1, 0.5].map(x => c('leaf', 0.01, 0.03, 0.3, x, 0.9, -0.12)), s('stone', 0.09, 0.3, 0.8, 0.02, 1.4, 0.7, 1)], lamp: [0, 1.2, 0.4, 0x7fd0ff] },
-  { id: 'bust', name: 'Marble bust', price: 2400, w: 0.5, d: 0.5, h: 1.75, cols: [['Marble', 0xe9e6df], ['Bronze', 0x7a5632], ['Gold', 0xd9a938], ['Obsidian', 0x17181c]], parts: () => [b('stone', 0.44, 1.05, 0.44, 0, 0.525, 0), b('stone', 0.5, 0.06, 0.5, 0, 1.08, 0), b('stone', 0.5, 0.06, 0.5, 0, 0.03, 0), c('main', 0.2, 0.24, 0.26, 0, 1.24, 0), c('main', 0.06, 0.08, 0.1, 0, 1.42, 0), s('main', 0.115, 0, 1.56, 0.01, 0.95, 1.15, 1.05), b('main', 0.03, 0.05, 0.04, 0, 1.55, 0.12)] },
-  { id: 'speaker', name: 'Tower speakers', price: 1600, w: 0.36, d: 0.4, h: 1.2, cols: WOODS, parts: () => [b('main', 0.34, 1.2, 0.38, 0, 0.6, 0), ...[0.3, 0.62].map(y => c('black', 0.12, 0.12, 0.02, 0, y, 0.19, Math.PI / 2)), c('black', 0.05, 0.05, 0.02, 0, 0.95, 0.19, Math.PI / 2), c('metal', 0.03, 0.03, 0.025, 0, 0.95, 0.195, Math.PI / 2)] },
-  { id: 'bag', name: 'Heavy punching bag', price: 900, w: 0.9, d: 0.9, h: 2.2, cols: [['Black', 0x17181c], ['Red', 0x8a1f24], ['Tan', 0x9a6a3c]], parts: () => [c('metal', 0.3, 0.34, 0.06, 0, 0.03, 0), c('metal', 0.035, 0.035, 2.15, -0.38, 1.1, 0), c('metal', 0.03, 0.03, 0.5, -0.14, 2.15, 0, 0, 0, Math.PI / 2), c('metal', 0.006, 0.006, 0.3, 0.08, 2.0, 0), c('main', 0.19, 0.19, 1.1, 0.08, 1.3, 0), s('main', 0.19, 0.08, 0.75, 0, 1, 0.5, 1), b('white', 0.385, 0.08, 0.385, 0.08, 1.5, 0)] },
-  { id: 'weights', name: 'Dumbbell rack', price: 1300, w: 1.4, d: 0.5, h: 0.9, cols: METALS, parts: () => [b('dark', 0.05, 0.9, 0.4, -0.66, 0.45, 0), b('dark', 0.05, 0.9, 0.4, 0.66, 0.45, 0), ...[0.35, 0.7].map(y => b('dark', 1.36, 0.03, 0.3, 0, y, 0, 0.25)), ...[0.42, 0.77].flatMap(y => [-0.48, -0.16, 0.16, 0.48].flatMap(x => [c('main', 0.012, 0.012, 0.22, x, y, 0.02, Math.PI / 2), c('black', 0.06, 0.06, 0.07, x, y, -0.09, Math.PI / 2), c('black', 0.06, 0.06, 0.07, x, y, 0.13, Math.PI / 2)]))] },
-  { id: 'firepit', name: 'Terrace fire bowl', price: 2800, w: 1.1, d: 1.1, h: 0.6, cols: [['Concrete', 0x8f8f8a], ['Black', 0x1b1c20], ['Copper', 0xa8623a]], parts: () => [c('main', 0.55, 0.4, 0.4, 0, 0.2, 0, 0, 0, 0, 28), c('black', 0.47, 0.47, 0.02, 0, 0.4, 0, 0, 0, 0, 28), ...[0, 1.5, 3, 4.5].map(a => c('wood', 0.04, 0.04, 0.5, Math.sin(a) * 0.1, 0.44, Math.cos(a) * 0.1, Math.PI / 2, a)), s('glow', 0.14, 0, 0.52, 0, 1, 1.4, 1)], glow: 0xff7a2a, lamp: [0, 0.8, 0, 0xff8a3a] },
-  { id: 'lounger', name: 'Sun lounger', price: 760, w: 0.75, d: 2.0, h: 0.5, cols: FABRIC, parts: () => [b('oak', 0.75, 0.05, 2.0, 0, 0.28, 0), b('main', 0.68, 0.08, 1.3, 0, 0.35, 0.3), b('main', 0.68, 0.08, 0.7, 0, 0.5, -0.62, 0.55), ...legs('oak', 0.7, 1.9, 0.27, 0.025)] },
-  { id: 'hoop', name: 'Basketball hoop', price: 1100, w: 1.2, d: 1.2, h: 3.4, cols: GLOW, parts: () => [b('dark', 1.0, 0.25, 0.9, 0, 0.125, -0.1), c('metal', 0.05, 0.05, 2.9, 0, 1.6, -0.3), b('metal', 0.06, 0.06, 0.5, 0, 3.0, -0.08), b('white', 1.2, 0.8, 0.03, 0, 3.05, 0.17), b('main', 0.5, 0.36, 0.035, 0, 2.95, 0.175), t('main', 0.23, 0.012, 0, 2.8, 0.42, Math.PI / 2), c('white', 0.23, 0.16, 0.35, 0, 2.62, 0.42, 0, 0, 0, 10)] },
-  { id: 'cinema', name: 'Projector screen', price: 3600, w: 3.2, d: 0.08, h: 1.9, wall: true, cols: [['Night city', 0x1f3a66], ['Sunset', 0xc0602a], ['Static', 0x8a8a8a]], canvas: 'screen', parts: () => [b('black', 3.3, 2.0, 0.03, 0, 0, 0.015)], lamp: [0, 0, 1.2, null] },
+  { id: 'piano', name: 'Baby grand piano', price: 18000, w: 1.5, d: 1.7, h: 1.0, cols: [['Black', 0x0c0c0e], ['White', 0xf1efe9], ['Walnut', 0x6b4a2f]] },
+  { id: 'pool', name: 'Billiard table', price: 9500, w: 2.6, d: 1.45, h: 0.85, cols: [['Green', 0x1f6b4a], ['Blue', 0x24508a], ['Red', 0x8a2430], ['Black', 0x15161a]] },
+  { id: 'arcade', name: 'Arcade cabinet', price: 4200, w: 0.75, d: 0.85, h: 1.8, cols: GLOW, canvas: 'game', sign: 'STARFALL' },
+  { id: 'globe', name: 'Floor globe', price: 780, w: 0.7, d: 0.7, h: 1.1, cols: WOODS },
+  { id: 'aquarium', name: 'Aquarium', price: 5200, w: 1.6, d: 0.5, h: 1.4, cols: WOODS, light: 0xbfe6ff },
+  { id: 'bust', name: 'Marble bust', price: 2400, w: 0.5, d: 0.5, h: 1.75, cols: [['Marble', 0xe9e6df], ['Bronze', 0x7a5632, 1], ['Gold', 0xd9a938, 1], ['Obsidian', 0x17181c]] },
+  { id: 'speaker', name: 'Tower speakers', price: 1600, w: 0.36, d: 0.4, h: 1.2, cols: WOODS },
+  { id: 'bag', name: 'Heavy punching bag', price: 900, w: 0.9, d: 0.9, h: 2.2, cols: [['Black', 0x17181c], ['Red', 0x8a1f24], ['Tan', 0x9a6a3c]] },
+  { id: 'weights', name: 'Dumbbell rack', price: 1300, w: 1.4, d: 0.5, h: 0.9, cols: METALS },
+  { id: 'firepit', name: 'Terrace fire bowl', price: 2800, w: 1.1, d: 1.1, h: 0.6, cols: [['Concrete', 0x8f8f8a], ['Black', 0x1b1c20], ['Copper', 0xa8623a, 1]], glow: 0xff7a2a, fire: true },
+  { id: 'lounger', name: 'Sun lounger', price: 760, w: 0.75, d: 2.0, h: 0.5, cols: FABRIC },
+  { id: 'hoop', name: 'Basketball hoop', price: 1100, w: 1.2, d: 1.2, h: 3.4, cols: GLOW },
+  { id: 'cinema', name: 'Projector screen', price: 3600, w: 3.2, d: 0.08, h: 1.9, wall: true, cols: [['Night city', 0x1f3a66], ['Sunset', 0xc0602a], ['Static', 0x8a8a8a]], canvas: 'screen' },
+  // ---- the second collection
+  { id: 'bed', name: 'King-size bed', price: 4200, w: 1.96, d: 2.2, h: 1.2, cols: FABRIC },
+  { id: 'nightstand', name: 'Bedside table', price: 290, w: 0.5, d: 0.42, h: 0.92, cols: WOODS },
+  { id: 'wardrobe', name: 'Four-door wardrobe', price: 1600, w: 1.84, d: 0.64, h: 2.2, cols: WOODS },
+  { id: 'chester', name: 'Buttoned leather sofa', price: 3400, w: 2.1, d: 0.95, h: 0.76, cols: LEATHERS },
+  { id: 'chaise', name: 'Reading chaise', price: 1700, w: 0.74, d: 1.86, h: 1.0, cols: LEATHERS },
+  { id: 'egg', name: 'Egg chair', price: 1900, w: 0.96, d: 0.9, h: 1.2, cols: FABRIC },
+  { id: 'throne', name: 'Throne', price: 25000, w: 1.26, d: 1.2, h: 2.06, cols: METALS },
+  { id: 'tvunit', name: 'Television wall', price: 2900, w: 1.92, d: 0.46, h: 1.46, cols: WOODS, canvas: 'tv' },
+  { id: 'turntable', name: 'Record corner', price: 2200, w: 1.0, d: 0.46, h: 1.04, cols: WOODS, glow: 0xff8a3a },
+  { id: 'guitar', name: 'Electric guitar', price: 1500, w: 0.42, d: 0.42, h: 1.12, cols: [['Cherry', 0xa31d22], ['Sea green', 0x6fb8a0], ['Black', 0x121316], ['Cream', 0xeadfbe], ['Midnight', 0x1f2f5a]] },
+  { id: 'drums', name: 'Drum kit', price: 3800, w: 1.8, d: 1.5, h: 1.25, cols: [['Black', 0x15161a], ['Red', 0x8a1f24], ['Blue', 0x1f3f7a], ['White', 0xf1efe9]] },
+  { id: 'chess', name: 'Chess table', price: 900, w: 0.72, d: 0.72, h: 0.84, cols: WOODS },
+  { id: 'treadmill', name: 'Treadmill', price: 3200, w: 0.82, d: 1.8, h: 1.36, cols: METALS, canvas: 'run' },
+  { id: 'tallclock', name: 'Grandfather clock', price: 2600, w: 0.5, d: 0.32, h: 2.1, cols: WOODS },
+  { id: 'fireplace', name: 'Stone fireplace', price: 4800, w: 1.62, d: 0.48, h: 1.2, cols: [['Limestone', 0xe6e0d2], ['Slate', 0x4a4e55], ['White', 0xf3f1ec]], glow: 0xff7a2a, fire: true },
+  { id: 'monstera', name: 'Swiss cheese plant', price: 260, w: 1.0, d: 1.0, h: 1.35, cols: [['White', 0xf1efe9], ['Terracotta', 0x8c5a3c], ['Black', 0x1b1c20], ['Sage', 0x7f9a80]] },
+  { id: 'lantern', name: 'Paper floor lantern', price: 240, w: 0.44, d: 0.44, h: 1.35, cols: WOODS },
+  { id: 'jukebox', name: 'Jukebox', price: 8500, w: 0.88, d: 0.64, h: 1.52, cols: GLOW },
+  { id: 'winerack', name: 'Wine wall', price: 3900, w: 1.04, d: 0.4, h: 1.9, cols: WOODS },
+  { id: 'hottub', name: 'Hot tub', price: 11000, w: 2.04, d: 2.36, h: 0.92, cols: [['White', 0xf1efe9], ['Sand', 0xd9c7a4], ['Graphite', 0x3a3d42]] },
 ];
 export const item = id => CATALOG.find(q => q.id === id);
 
-// ---- pictures for the canvases, drawn once per colour
+const SECOND = new Set(CATALOG.slice(40).map(q => q.id));          /* which file a piece is in */
+const HANG = { art: 0.63, neon: 0.45, wallshelf: 0.15, clock: 0.25, banner: 1.02, canvas2: 0.48, photo: 0.42, cinema: 1.0 };          // from the foot of the model to the nail
+const NEAR = 13;          // metres: closer than this the full model is drawn
+
+// ---- pictures, drawn once per kind and colour. Read from the top left, like the models' pictures.
+const SIZE = { abstract: [1200, 800], skyline: [1200, 770], page: [720, 1032], game: [560, 360], run: [420, 200], screen: [1024, 587] };
 function picture(kind, hex) {
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 340; const g = cv.getContext('2d'), col = '#' + hex.toString(16).padStart(6, '0'); let seed = hex % 9973 + kind.length * 31; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  if (kind === 'abstract') { g.fillStyle = '#efe9dc'; g.fillRect(0, 0, 512, 340); for (let i = 0; i < 9; i++) { g.fillStyle = i % 3 === 0 ? col : i % 3 === 1 ? '#1d1e22' : '#d9a938'; g.globalAlpha = 0.55 + R() * 0.45; g.beginPath(); if (i % 2) g.arc(R() * 512, R() * 340, 30 + R() * 110, 0, 7); else g.rect(R() * 400, R() * 260, 60 + R() * 220, 30 + R() * 160); g.fill(); } g.globalAlpha = 1; g.strokeStyle = '#1d1e22'; g.lineWidth = 7; g.beginPath(); g.moveTo(40, 300); g.bezierCurveTo(160, 40, 330, 320, 480, 60); g.stroke(); }
-  else if (kind === 'skyline') { const sky = g.createLinearGradient(0, 0, 0, 340); sky.addColorStop(0, col); sky.addColorStop(1, '#f2d6a8'); g.fillStyle = sky; g.fillRect(0, 0, 512, 340); g.fillStyle = '#fff4d8'; g.beginPath(); g.arc(380, 120, 34, 0, 7); g.fill(); for (let l = 0; l < 2; l++) { g.fillStyle = l ? '#15171d' : '#3a3f4c'; let x = -10; while (x < 520) { const w = 24 + R() * 44, h = (l ? 70 : 130) + R() * (l ? 110 : 120); g.fillRect(x, 340 - h, w, h); if (l) { g.fillStyle = '#f4c869'; for (let k = 0; k < 6; k++) g.fillRect(x + 4 + R() * (w - 10), 340 - h + 8 + R() * (h - 20), 3, 4); g.fillStyle = '#15171d'; } x += w + 2; } } }
-  else if (kind === 'page') { g.fillStyle = '#ece6d6'; g.fillRect(0, 0, 512, 340); g.fillStyle = '#16171a'; g.font = '700 44px Georgia'; g.fillText('THE HARROW LEDGER', 22, 56); g.fillRect(22, 68, 468, 4); g.font = '700 34px Georgia'; g.fillText('VANGUARD SAVES', 22, 116); g.fillText('THE DAY', 22, 154); g.fillStyle = '#8b8b84'; g.fillRect(300, 92, 190, 130); g.fillStyle = '#5b5b56'; for (let i = 0; i < 12; i++) g.fillRect(22, 176 + i * 13, i % 4 === 3 ? 180 : 256, 5); for (let i = 0; i < 7; i++) g.fillRect(300, 236 + i * 13, 190, 5); }
-  else { const sky = g.createLinearGradient(0, 0, 0, 340); sky.addColorStop(0, '#0b0d16'); sky.addColorStop(1, col); g.fillStyle = sky; g.fillRect(0, 0, 512, 340); for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,255,${0.2 + R() * 0.7})`; g.fillRect(R() * 512, R() * 200, 2, 2); } g.fillStyle = '#07080c'; let x = 0; while (x < 512) { const w = 20 + R() * 40, h = 60 + R() * 150; g.fillRect(x, 340 - h, w, h); x += w; } }
-  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; return tx;
+  const [W, H] = SIZE[kind], cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), css = h => '#' + h.toString(16).padStart(6, '0'), col = css(hex); let seed = hex % 9973 + kind.length * 31 + 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const mixc = (a, b, k) => css([16, 8, 0].reduce((s, sh) => s | (Math.round(((a >> sh) & 255) * (1 - k) + ((b >> sh) & 255) * k) << sh), 0));
+  /* one pull of a flat brush: many hairs, each a little lighter or darker, running dry towards the end */
+  const brush = (x0, y0, x1, y1, w, hexc, bend = 0) => { g.strokeStyle = css(hexc); g.lineWidth = w * 0.86; g.globalAlpha = 0.85; g.beginPath(); g.moveTo(x0 + (x1 - x0) * 0.02, y0 + (y1 - y0) * 0.02); g.quadraticCurveTo((x0 + x1) / 2 - (y1 - y0) / (Math.hypot(x1 - x0, y1 - y0) || 1) * bend, (y0 + y1) / 2 + (x1 - x0) / (Math.hypot(x1 - x0, y1 - y0) || 1) * bend, x0 + (x1 - x0) * 0.72, y0 + (y1 - y0) * 0.72); g.stroke(); const n = Math.max(6, Math.round(w / 2)), dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l; for (let i = 0; i < n; i++) { const o = (i / (n - 1) - 0.5) * w, k = R(); g.strokeStyle = mixc(hexc, k > 0.5 ? 0xffffff : 0x000000, Math.abs(k - 0.5) * 0.36); g.globalAlpha = 0.72 + R() * 0.28; g.lineWidth = 1.6 + R() * 3.2; const e = 1 - R() * R() * 0.4, s = R() * 0.03; g.beginPath(); g.moveTo(x0 + dx * s + nx * o, y0 + dy * s + ny * o); g.quadraticCurveTo(x0 + dx * 0.5 + nx * (o + bend), y0 + dy * 0.5 + ny * (o + bend), x0 + dx * e + nx * o, y0 + dy * e + ny * o); g.stroke(); } g.globalAlpha = 1; };
+  if (kind === 'abstract') {
+    g.fillStyle = '#ece4d3'; g.fillRect(0, 0, W, H); for (let i = 0; i < 26; i++) brush(-40, R() * H, W + 40, R() * H, 90, 0xece4d3, R() * 60 - 30);
+    for (let i = 0; i < 5; i++) brush(W * (0.05 + R() * 0.3), H * (0.15 + i * 0.14), W * (0.55 + R() * 0.4), H * (0.10 + i * 0.16), 90 + R() * 90, i % 2 ? mixc2(hex, 0xffffff, 0.35) : hex, R() * 120 - 60);
+    brush(W * 0.70, H * 0.05, W * 0.62, H * 0.96, 150, 0x1d1f25, 60); brush(W * 0.12, H * 0.82, W * 0.9, H * 0.74, 60, 0xd2a13a, -70); for (let i = 0; i < 3; i++) brush(W * (0.2 + 0.2 * i), H * 0.1, W * (0.28 + 0.2 * i), H * 0.5, 22, 0xf6f1e4, 40);
+    g.fillStyle = mixc(hex, 0x000000, 0.35); for (let i = 0; i < 90; i++) { g.globalAlpha = 0.8; g.beginPath(); g.arc(R() * W, R() * H, R() * R() * 9, 0, 7); g.fill(); } g.globalAlpha = 1; g.fillStyle = '#1d1f25'; g.font = 'italic 26px Georgia'; g.fillText('M. Oriel', W - 130, H - 28);
+  } else if (kind === 'skyline') {
+    for (let i = 0; i < 34; i++) { const k = i / 33; brush(-30, k * H * 0.78, W * 1.45, k * H * 0.78 + R() * 20 - 10, 44, mixc2(hex, 0xf4d9a6, k), R() * 30 - 15); } g.fillStyle = '#fff3d2'; g.beginPath(); g.arc(W * 0.74, H * 0.40, 58, 0, 7); g.fill();
+    for (let l = 0; l < 3; l++) { let x = -20; const c = [mixc2(hex, 0xb9a48a, 0.6), mixc2(hex, 0x3a3f4c, 0.75), 0x15171e][l]; while (x < W + 20) { const w = 40 + R() * 80, h = [330, 250, 150][l] * (0.6 + R() * 0.75), y = H * 0.86 - h; for (let q = x; q < x + w; q += 14) brush(q + 7, y, q + 7, H * 1.05, 17, c); if (R() > 0.7) brush(x + w / 2, y - 50 * R() - 10, x + w / 2, y, 5, c); if (l > 0) for (let k = 0; k < (l > 1 ? 10 : 5); k++) { g.fillStyle = '#f6cf78'; g.globalAlpha = 0.5 + R() * 0.5; g.fillRect(x + 6 + R() * (w - 16), y + 12 + R() * (h - 26), 5, 7); } g.globalAlpha = 1; x += w + 3; } }
+    for (let i = 0; i < 16; i++) brush(-20, H * (0.88 + i * 0.008), W * 1.45, H * (0.88 + i * 0.008), 14, i % 3 ? 0x1b2230 : mixc2(hex, 0xf4d9a6, 0.6), R() * 8 - 4);
+  } else if (kind === 'page') {
+    g.fillStyle = '#ece5d3'; g.fillRect(0, 0, W, H); g.fillStyle = '#17181b'; g.textAlign = 'center'; g.font = '700 64px Georgia'; g.fillText('The Harrow Ledger', W / 2, 84, W - 60); g.fillRect(36, 104, W - 72, 3); g.fillRect(36, 142, W - 72, 2); g.font = '20px Georgia'; g.fillText('HARROW CITY   ·   MORNING EDITION   ·   ONE DOLLAR', W / 2, 131); g.font = '700 82px Georgia'; g.fillText('VANGUARD', W / 2, 232, W - 72); g.font = '700 58px Georgia'; g.fillText('SAVES THE DAY', W / 2, 296, W - 72);
+    const sky = g.createLinearGradient(0, 330, 0, 640); sky.addColorStop(0, '#70706b'); sky.addColorStop(1, '#cfcabd'); g.fillStyle = sky; g.fillRect(36, 326, W - 72, 330); let x = 36; g.fillStyle = '#4b4b48'; while (x < W - 40) { const w = 24 + R() * 46, h = 60 + R() * 150; g.fillRect(x, 656 - h, Math.min(w, W - 36 - x), h); x += w + 2; }
+    g.save(); g.translate(W * 0.56, 440); g.rotate(-0.5); g.fillStyle = '#1b1b1c'; g.beginPath(); g.ellipse(0, 0, 60, 13, 0, 0, 7); g.fill(); g.beginPath(); g.arc(66, -3, 12, 0, 7); g.fill(); g.fillRect(60, -8, 62, 8); g.beginPath(); g.moveTo(40, -9); g.quadraticCurveTo(-60, -62, -150, -34); g.quadraticCurveTo(-120, 4, -70, 14); g.quadraticCurveTo(0, 18, 40, 6); g.fill(); g.fillRect(-122, -4, 80, 9); g.fillRect(-118, 7, 76, 8); g.restore();
+    g.fillStyle = '#5a5953'; for (let c = 0; c < 3; c++) for (let i = 0; i < 25; i++) g.fillRect(36 + c * 220, 684 + i * 13, i % 7 === 6 ? 120 : 196 + R() * 12, 5);
+  } else if (kind === 'game') {
+    g.fillStyle = '#05060f'; g.fillRect(0, 0, W, H); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,255,255,${0.2 + R() * 0.8})`; g.fillRect(R() * W, R() * H, 2, 2); } const bug = ['0100010', '0111110', '1101011', '1111111', '0101010'], px = (map, x, y, s, c) => { g.fillStyle = c; map.forEach((r, j) => [...r].forEach((q, i) => q === '1' && g.fillRect(x + i * s, y + j * s, s, s))); };
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) if (R() > 0.12) px(bug, 48 + i * 58, 64 + j * 42, 5, [col, '#ffc04a', '#59e08a', '#ff5fb0'][j]); px(['0001000', '0011100', '1111111', '1101011'], W / 2 - 20, H - 54, 6, '#e8f0ff'); g.fillStyle = '#ffe88a'; g.fillRect(W / 2, H - 120, 4, 24); g.fillRect(W / 2 + 90, 230, 4, 24); g.font = '700 26px monospace'; g.fillStyle = '#ffffff'; g.fillText('1UP 048200', 22, 34); g.fillText('HI 120000', W - 176, 34);
+  } else if (kind === 'run') {
+    g.fillStyle = '#070b12'; g.fillRect(0, 0, W, H); g.strokeStyle = '#59e08a'; g.lineWidth = 5; g.beginPath(); for (let i = 0; i <= 40; i++) g.lineTo(20 + i * 9.5, 120 - 34 * Math.sin(i * 0.33) - 14 * Math.sin(i * 0.9)); g.stroke(); g.fillStyle = '#e8f0ff'; g.font = '700 34px sans-serif'; g.fillText('12.4 km/h', 20, 182); g.fillText('31:07', W - 116, 182); g.fillStyle = '#ff6a5a'; g.font = '700 26px sans-serif'; g.fillText('148', W - 70, 36);
+  } else {
+    const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#0a0c16'); sky.addColorStop(0.75, col); sky.addColorStop(1, mixc(hex, 0xffffff, 0.35)); g.fillStyle = sky; g.fillRect(0, 0, W, H); for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${0.15 + R() * 0.7})`; g.fillRect(R() * W, R() * H * 0.55, 2, 2); }
+    for (let l = 0; l < 2; l++) { let x = -10; while (x < W) { const w = 26 + R() * 60, h = (l ? 90 : 170) + R() * 190; g.fillStyle = l ? '#06070b' : mixc(hex, 0x10131c, 0.75); g.fillRect(x, H - h, w, h); if (l) for (let k = 0; k < h * w / 700; k++) { g.fillStyle = R() > 0.3 ? '#f4c869' : '#a8d4ff'; g.globalAlpha = 0.35 + R() * 0.6; g.fillRect(x + 5 + R() * (w - 12), H - h + 8 + R() * (h - 16), 3, 4); } g.globalAlpha = 1; x += w + 1; } }
+  }
+  return texture(cv);
+  function mixc2(a, b, k) { return parseInt(mixc(a, b, k).slice(1), 16); }
+}
+function sign(text, hex) { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const g = cv.getContext('2d'), c = '#' + hex.toString(16).padStart(6, '0'), l = g.createLinearGradient(0, 0, 0, 128); l.addColorStop(0, '#0a0c1a'); l.addColorStop(1, c); g.fillStyle = l; g.fillRect(0, 0, 512, 128); g.font = 'italic 900 84px Impact, sans-serif'; g.textAlign = 'center'; g.lineWidth = 12; g.strokeStyle = '#0a0c1a'; g.strokeText(text, 256, 96, 460); g.fillStyle = '#fff6da'; g.fillText(text, 256, 96, 460); return texture(cv); }
+function texture(cv) { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; return t; }
+
+// ---- the model files
+const files = {}, mats = new Map(), waiting = new Set(), fires = []; let low = false, news = null;
+export function setup({ small, tv }) { low = !!small; news = tv || null; }
+const fileOf = id => SECOND.has(id) ? 'homeb' : 'home';
+function fetchFile(f) {
+  if (files[f]) return files[f].p; const F = files[f] = { root: null };
+  F.p = (async () => {
+    const base = new URL('../../assets/props/props_' + f, import.meta.url).href, loader = new GLTFLoader(), tl = new THREE.TextureLoader(); loader.setMeshoptDecoder(MeshoptDecoder); loader.register(() => ({ name: 'skip', loadTexture: () => Promise.resolve(new THREE.Texture()) }));
+    const tex = async (n, srgb) => { const t = await tl.loadAsync(base + n + '.webp'); if (low && t.image.width > 2048) { const c = document.createElement('canvas'); c.width = c.height = 2048; c.getContext('2d').drawImage(t.image, 0, 0, 2048, 2048); t.image = c; } t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = low ? 4 : 8; return t; };
+    const [glb, c, n, o] = await Promise.all([loader.loadAsync(base + '.glb'), tex('_c', true), tex('_n'), tex('_orm')]);
+    F.mat = new THREE.MeshStandardMaterial({ map: c, normalMap: n, roughnessMap: o, metalnessMap: o, aoMap: o, roughness: 1, metalness: 1 }); F.root = glb.scene; F.root.updateMatrixWorld(true);
+    for (const G of [...waiting]) if (fileOf(G.userData.id) === f) { waiting.delete(G); dress(G); }
+  })().catch(e => { delete files[f]; console.warn('furniture', f, e.message); });
+  return F.p;
 }
 
-const GEO = { b: a => a[3] ? roundedBox(a[0], a[1], a[2], Math.min(a[3], Math.min(a[0], a[1], a[2]) * 0.49)) : new THREE.BoxGeometry(a[0], a[1], a[2]), c: a => new THREE.CylinderGeometry(a[0], a[1], a[2], a[3] || 20), s: a => new THREE.SphereGeometry(a[0], 18, 12).scale(a[1], a[2], a[3]), t: a => new THREE.TorusGeometry(a[0], a[1], 8, 40) };
-const mats = new Map();
-function material(name, hex, glow) {
-  const key = name + hex + (glow ? 'g' : ''); let m = mats.get(key); if (m) return m; const [r, me] = ROUGH[name] || [0.75, 0];
-  m = new THREE.MeshStandardMaterial({ color: glow ? 0x111111 : hex, roughness: glow ? 0.4 : r, metalness: glow ? 0 : me }); if (glow) { m.emissive = new THREE.Color(hex); m.emissiveIntensity = 2.2; }
-  if (name === 'glass' || name === 'water') { m.transparent = true; m.opacity = name === 'glass' ? 0.35 : 0.6; m.depthWrite = false; }
-  mats.set(key, m); return m;
+function once(key, make) { let m = mats.get(key); if (!m) mats.set(key, m = make()); return m; }
+function materialFor(name, it, ci, F) {
+  const [, col, metal] = it.cols[ci], glow = (hex, k = 2.2, x) => { const m = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4, ...x }); m.emissive = new THREE.Color(hex); m.emissiveIntensity = k; return m; };
+  if (name.endsWith('_main')) return once(name + col, () => { const m = F.mat.clone(), k = it.cols === METALS ? 0.94 : 0.88; m.color.setHex(col); m.color.multiplyScalar(1 / k); if (metal) { m.metalnessMap = null; m.metalness = 0.9; m.roughness = 0.55; } return m; });
+  if (name === 'glass') return once('glass', () => new THREE.MeshStandardMaterial({ color: 0xbfd6dc, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.17, depthWrite: false, side: THREE.DoubleSide }));
+  if (name === 'lamp') { const c = it.light || 0xffe2b0; return once('lamp' + c, () => glow(c, it.id === 'lantern' ? 1.1 : 2.4)); }
+  if (name === 'neon') {
+    if (it.sign) return once('sign' + it.sign + col, () => { const t = sign(it.sign, col), m = glow(0xffffff, 1.3); m.emissiveMap = t; return m; });
+    const c = it.glow || (it.cols === GLOW ? col : 0xffe2b0); return once('neon' + c + (it.fire ? 'f' : ''), () => { const m = glow(c, 2.4); if (it.fire) fires.push(m); return m; });
+  }
+  if (name === 'screen') {
+    if (it.canvas === 'tv') return once('tv', () => { const m = glow(0xffffff, 0.95, { roughness: 0.2 }); m.emissiveMap = telly(); return m; });
+    const lit = it.canvas === 'screen' || it.canvas === 'game' || it.canvas === 'run'; return once(it.canvas + (it.canvas === 'page' ? '' : col), () => { const t = picture(it.canvas, it.canvas === 'page' ? 1 : col); if (!lit) return new THREE.MeshStandardMaterial({ map: t, roughness: 0.82 }); const m = glow(0xffffff, it.canvas === 'screen' ? 1.5 : 1.1, { roughness: 0.5 }); m.emissiveMap = t; return m; });
+  }
+  return F.mat;
+}
+function dress(G) {
+  const { id, ci } = G.userData, it = item(id), F = files[fileOf(id)]; G.userData.lods = [0, 1].map(l => {
+    const n = F.root.getObjectByName('home_' + id + '_LOD' + l), g = new THREE.Group(); if (!n) return g; const c = n.clone(true); g.add(c);
+    c.traverse(m => { if (!m.isMesh) return; const name = m.material.name; m.material = materialFor(name, it, ci, F); const solid = m.material === F.mat || name.endsWith('_main'); m.castShadow = solid && !it.flat; m.receiveShadow = solid || !m.material.emissiveMap && name === 'screen'; if (name === 'glass') m.renderOrder = 2; });
+    if (HANG[id]) c.position.y -= HANG[id]; if (id === 'hottub') c.position.z -= 0.15; g.visible = l === 0; G.add(g); return g;
+  });
 }
 
-// Build one piece in colour number ci. Returns a group with a few merged meshes; userData holds its size.
+// Build one piece in colour number ci. The group is there at once; the model joins it as soon as its file is loaded.
 export function build(id, ci = 0) {
-  const it = item(id); if (!it) return null; const col = it.cols[Math.max(0, Math.min(it.cols.length - 1, ci | 0))][1], by = new Map(), M = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-  for (const [shape, mat, size, x, y, z, rx, ry, rz] of it.parts()) { /* upholstery is soft: its boxes are rounded; everything else gets a slightly eased edge */ const soft = shape === 'b' && mat === 'main' && it.cols === FABRIC && !it.flat, g = GEO[shape](shape === 'b' ? [...size, soft ? 0.09 : Math.min(size[0], size[1], size[2]) > 0.035 ? 0.012 : 0] : size); e.set(rx || 0, ry || 0, rz || 0); q.setFromEuler(e); M.compose(p.set(x, y, z), q, one); g.applyMatrix4(M); (by.get(mat) || by.set(mat, []).get(mat)).push(g); }
-  const G = new THREE.Group(); G.name = 'decor_' + id;
-  for (const [mat, list] of by) { const hex = mat === 'main' ? col : mat === 'glow' ? (it.glow || (it.cols === GLOW ? col : 0xffe2b0)) : PAL[mat], geo = mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g), false); for (const g of list) g.dispose(); const m = new THREE.Mesh(geo, material(mat === 'main' && it.cols === METALS ? 'metal' : mat, hex, mat === 'glow')); m.castShadow = !it.flat && mat !== 'glass' && mat !== 'water' && mat !== 'glow'; m.receiveShadow = true; G.add(m); }
-  if (it.canvas) { const m = new THREE.Mesh(new THREE.PlaneGeometry(it.w, it.h), new THREE.MeshStandardMaterial({ map: picture(it.canvas, col), roughness: 0.85 })); if (it.canvas === 'screen') { m.material.emissiveMap = m.material.map; m.material.emissive = new THREE.Color(0xffffff); m.material.emissiveIntensity = 0.9; } m.position.z = 0.042; G.add(m); }
-  G.userData = { id, w: it.w, d: it.d, h: it.h, wall: !!it.wall, flat: !!it.flat };
-  return G;
+  const it = item(id); if (!it) return null; const G = new THREE.Group(); G.name = 'decor_' + id;
+  G.userData = { id, ci: Math.max(0, Math.min(it.cols.length - 1, ci | 0)), w: it.w, d: it.d, h: it.h, wall: !!it.wall, flat: !!it.flat };
+  const F = files[fileOf(id)]; if (F?.root) dress(G); else { waiting.add(G); fetchFile(fileOf(id)); } return G;
 }
+// A piece that is taken away for good while its file is still on the way
+export function forget(G) { waiting.delete(G); }
+export function ready(id) { return fetchFile(fileOf(id)); }
+// The simpler model further off; dist in metres
+export function detail(G, dist) { const L = G.userData.lods; if (!L) return; const far = dist > (L[1].visible ? NEAR : NEAR + 1); L[0].visible = !far; L[1].visible = far; }
+// The television: the last two stories as the city's screens show them, with the station's own pictures and the weather in between.
+let TV = null;
+function telly() { if (!TV) { const c = document.createElement('canvas'); c.width = 768; c.height = 432; TV = { g: c.getContext('2d'), tex: texture(c), t: -1 }; TV.tex.generateMipmaps = false; TV.tex.minFilter = THREE.LinearFilter; watch(0, {}); } return TV.tex; }
+export function watch(t, o) {
+  if (!TV || t - TV.t < 0.1 && t >= TV.t) return; TV.t = t; const g = TV.g, W = 768, H = 366, N = news, n = N ? N.count.value : 0, on = N && N.cut.value > -0.5 ? N.cut.value : -1, show = Math.floor(t / 9), k = on >= 0 ? on : show % 3 < n ? show % 3 : -1, u = t % 9;
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const F = '"Helvetica Neue", Arial, sans-serif';
+  if (k >= 0) g.drawImage(N.g.canvas, 0, k * 400, 1024, 400, 0, 0, W, H);
+  else if (show % 2) {          /* the weather */
+    const s = g.createLinearGradient(0, 0, 0, H); if (o.rain) { s.addColorStop(0, '#26323f'); s.addColorStop(1, '#5d6f80'); } else { s.addColorStop(0, '#12406f'); s.addColorStop(1, '#6fa8cf'); } g.fillStyle = s; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '800 30px ' + F; g.fillText('HARROW BAY WEATHER', 40, 58); g.font = '500 22px ' + F; g.globalAlpha = 0.8; g.fillText(o.clock ? 'Now, ' + o.clock : 'Now', 40, 90); g.globalAlpha = 1;
+    [['Tonight', 14, 0], ['Tomorrow', 19, 1], ['After that', 21, 2]].forEach(([d, c, i]) => { const x = 40 + i * 236, e = Math.min(1, Math.max(0, u * 2 - i * 0.3)); g.globalAlpha = e; g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x, 124, 216, 200); g.fillStyle = '#fff'; g.font = '600 22px ' + F; g.fillText(d, x + 18, 156); g.font = '800 58px ' + F; g.fillText((o.rain ? c - 4 : c) + '°', x + 18, 300); const cx = x + 142, cy = 214; g.fillStyle = '#ffd34d'; if (!o.rain || i) { g.beginPath(); g.arc(cx, cy, 30, 0, 7); g.fill(); } if (o.rain || i === 1) { g.fillStyle = '#eef3f8'; for (const [a, b, r] of [[-20, 16, 20], [4, 6, 27], [30, 18, 18]]) { g.beginPath(); g.arc(cx + a, cy + b, r, 0, 7); g.fill(); } g.fillRect(cx - 22, cy + 16, 54, 20); } g.globalAlpha = 1; });
+  } else {          /* the station's own picture */
+    const s = g.createLinearGradient(0, 0, W, H); s.addColorStop(0, '#0a2145'); s.addColorStop(1, '#1b4f92'); g.fillStyle = s; g.fillRect(0, 0, W, H); g.lineWidth = 3; for (let i = 0; i < 6; i++) { g.strokeStyle = 'rgba(240,180,41,' + (0.12 + i * 0.05) + ')'; g.beginPath(); g.ellipse(W / 2, H / 2, 150 + i * 44 + Math.sin(t * 0.8 + i) * 10, 70 + i * 26, -0.2 + Math.sin(t * 0.3) * 0.1, 0, 7); g.stroke(); }
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '800 62px ' + F; g.fillText('MERIDIAN 7', W / 2, H / 2 + 14); g.font = '500 23px ' + F; g.fillStyle = '#f0b429'; g.fillText('The city, as it happens', W / 2, H / 2 + 54); g.textAlign = 'left';
+  }
+  g.fillStyle = '#0b0d11'; g.fillRect(0, H, W, 66); if (N) { const T = 1024 * 3, a = t * 90 % T, r = Math.floor(a / 1024), x = a - r * 1024, sc = 1.03; g.save(); g.beginPath(); g.rect(0, H, W, 66); g.clip(); g.drawImage(N.g.canvas, 0, 800 + r * 64, 1024, 64, -x * sc, H, 1024 * sc, 66); g.drawImage(N.g.canvas, 0, 800 + (r + 1) % 3 * 64, 1024, 64, (1024 - x) * sc - 1, H, 1024 * sc, 66); g.restore(); }
+  TV.tex.needsUpdate = true;
+}
+export function flicker(t) { for (const m of fires) m.emissiveIntensity = 2.1 + 0.55 * Math.sin(t * 9.1) + 0.45 * Math.sin(t * 14.7 + 1.3) + 0.3 * Math.sin(t * 23.9); }

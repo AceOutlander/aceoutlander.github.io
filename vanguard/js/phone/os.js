@@ -13,7 +13,7 @@ export const CASES = [['Graphite', 0x15161a, 0], ['Bone', 0xd9d4c7, 0], ['Signal
 export const RINGS = [['Classic', [[880, 0], [1100, 0.16], [880, 0.32], [1100, 0.48]]], ['Harbour bell', [[523, 0], [392, 0.3]]], ['Fanfare', [[392, 0], [523, 0.12], [659, 0.24], [784, 0.4]]], ['Pager', [[1500, 0], [1500, 0.12], [1500, 0.24]]]];
 const ORDER = ['hark', 'pings', 'dial', 'lens', 'roll', 'beam', 'map', 'calder', 'spons', 'wire', 'spin', 'jot', 'skies', 'record', 'swoon', 'rise', 'storm', 'set'];
 const GIFT = '6db9a2fcd61f1e63767fd505ce9df6d85fe5b52f8b07b721d9418ce30be3cea1';
-const fresh = () => ({ v: 1, money: 0, seized: 0, tx: [], th: {}, un: {}, ask: {}, wall: 0, ring: 0, case: 0, own: {}, pics: [], notes: [], hi: { stack: 0, dodge: 0 }, ach: {}, flags: {}, marks: [], date: {}, tint: 0, best: 0, given: 0, asked: 0, dirty: 0 });
+const fresh = () => ({ v: 1, money: 0, seized: 0, tx: [], th: {}, un: {}, ask: {}, wall: 0, ring: 0, case: 0, own: {}, pics: [], notes: [], hi: { stack: 0, dodge: 0 }, ach: {}, flags: {}, suits: {}, marks: [], date: {}, tint: 0, best: 0, given: 0, asked: 0, dirty: 0 });
 const cl = (x, lo, hi, or) => Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : or;
 
 export class PhoneOS {
@@ -35,7 +35,7 @@ export class PhoneOS {
     s.money = cl(d.money, -1e9, 9e15, 0); s.seized = cl(d.seized, 0, 99, 0); s.tx = (Array.isArray(d.tx) ? d.tx : []).slice(0, 24).map(t => ({ n: cl(t?.n, -1e12, 1e12, 0), w: str(t?.w, 60), c: str(t?.c, 8) }));
     if (d.th && typeof d.th === 'object') for (const k in CONTACTS) if (Array.isArray(d.th[k])) s.th[k] = d.th[k].slice(-30).map(m => ({ m: m?.m ? 1 : 0, t: str(m?.t, 400), f: m?.f ? str(m.f, 40) : undefined }));
     for (const k of ['wall', 'ring', 'case', 'tint']) s[k] = Math.round(cl(d[k], 0, 20, 0)); s.wall %= WALLS.length; s.ring %= RINGS.length; s.case %= CASES.length;
-    for (const k of ['own', 'ach', 'flags', 'date']) if (d[k] && typeof d[k] === 'object') for (const j in d[k]) if (j.length < 30) s[k][j] = typeof d[k][j] === 'number' ? cl(d[k][j], 0, 1e9, 0) : d[k][j] ? 1 : 0;
+    for (const k of ['own', 'ach', 'flags', 'date', 'suits']) if (d[k] && typeof d[k] === 'object') for (const j in d[k]) if (j.length < 30) s[k][j] = typeof d[k][j] === 'number' ? cl(d[k][j], 0, 1e9, 0) : d[k][j] ? 1 : 0;
     s.notes = (Array.isArray(d.notes) ? d.notes : []).slice(0, 20).map(n => ({ t: str(n?.t, 300), d: str(n?.d, 12) })); s.marks = (Array.isArray(d.marks) ? d.marks : []).slice(0, 5).map(m => ({ x: cl(m?.x, -1e5, 1e5, 0), z: cl(m?.z, -1e5, 1e5, 0), label: str(m?.label, 40) }));
     s.hi.stack = cl(d.hi?.stack, 0, 1e6, 0); s.hi.dodge = cl(d.hi?.dodge, 0, 1e6, 0); s.best = cl(d.best, 0, 1e10, 0); s.given = cl(d.given, 0, 1e12, 0); s.asked = cl(d.asked, 0, 1e6, 0); s.dirty = cl(d.dirty, 0, 99, 0);
     if (Array.isArray(d.bonds)) s.bonds = d.bonds.slice(0, 20).map(q => cl(q, 0, 600, 600)); if (d.bowl && typeof d.bowl === 'object') s.bowl = { last: cl(d.bowl.last, 0, 1e6, 0), n: cl(d.bowl.n, 0, 1e6, 0), fights: cl(d.bowl.fights, 0, 1e6, 0), fightAt: cl(d.bowl.fightAt, 0, 1e6, 0), won: cl(d.bowl.won, 0, 1e6, 0), goals: cl(d.bowl.goals, 0, 1e6, 0), name: str(d.bowl.name, 20) };

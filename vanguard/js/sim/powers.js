@@ -230,6 +230,7 @@ export class Powers {
       if (!s.done && !s.cd) { const o = app.player.pos; s.cd = true; if (app.stadium?.foe?.punched(o.x, o.y + 1.25, o.z) || app.conductor?.punched(o.x, o.y + 1.25, o.z, s.dir.x, s.dir.y, s.dir.z)) { s.done = true; s.rec.what = 'machine'; } }
       if (!s.done && !s.objects && s.t > 0.07) { s.objects = true; const what = this._objects(s); if (what) { s.done = true; s.rec.what = what; } }
     }
+    if (s.done && !s.perk) { s.perk = true; app.perks?.struck(at, s); }
     s.prev = at;
     if (s.t > ARM.off && !s.over) { s.over = true; if (!s.done && app.player.speed < 14) { const o = app.player.pos; for (const ag of app.crowd.around(o.x + s.dir.x, o.z + s.dir.z, 1.7).slice()) if (ag.state < 3 && Math.abs(ag.y - o.y) < 1.5) app.crowd.jumpAside(ag, o.x, o.z, s.dir.x, s.dir.z); } }          /* a fist past the ear: they step back, nothing more */
     if (s.t > 0.3) this.sw = null;
@@ -436,8 +437,8 @@ export class Powers {
     }
     T.hold += dt; T.idle = 0; const fresh = app.time - (ag.staredAt ?? -99) > 20;
     if (ag.kind === 'thug') {
-      const need = (0.3 + ag.brave * 1.4) / (1 + rep.dread / 45);          /* tough ones hold out longer; the more they have heard about him, the shorter */
-      if (T.hold > need && fresh) { ag.staredAt = app.time; if (ag.brave > 0.93 && Math.random() < 0.3) { ag.panic = true; app.hud?.toast('Gunman', pickS(['He drops the gun, picks it up again, and drops it again.', '"I am not scared! I am NOT..." He is backing into a lamp post.'])); } ag.spooked = true; crowd.sideWith(ag, o.x, o.z); if (app.time - T.said > 9) { T.said = app.time; const q = crowd.lineFor(ag); if (q) app.hud?.toast('Bystander', q); } }
+      const need = (0.3 + ag.brave * 1.4) / (1 + rep.dread / 45) * (app.perks?.nerve || 1);          /* tough ones hold out longer; the more they have heard about him, the shorter */
+      if (T.hold > need && fresh) { ag.staredAt = app.time; if (ag.brave > 0.93 && Math.random() < 0.3) { ag.panic = true; app.hud?.toast('Gunman', pickS(['He drops the gun, picks it up again, and drops it again.', '"I am not scared! I am NOT..." He is backing into a lamp post.'])); } ag.spooked = true; app.perks?.gaveUp(ag); crowd.sideWith(ag, o.x, o.z); if (app.time - T.said > 9) { T.said = app.time; const q = crowd.lineFor(ag); if (q) app.hud?.toast('Bystander', q); } }
       if (T.hold > need + 1.1 && !T.wide) { T.wide = true; for (const q of crowd.around(ag.x, ag.z, 4.5)) if (q !== ag && q.kind === 'thug' && q.state === 8 && app.time - (q.staredAt ?? -99) > 20) { q.staredAt = app.time; q.spooked = true; } }
     } else if (fresh && T.hold > 0.3) {
       ag.staredAt = app.time; crowd.freeze(ag, o.x, o.z);

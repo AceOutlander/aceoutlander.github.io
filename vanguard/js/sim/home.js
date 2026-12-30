@@ -1,6 +1,7 @@
 // Living in the penthouse (world/penthouse.js): what each corner of it does, the suits on their stands, the front pages
 // on the wall, and the way back there. E uses what he stands at.
 import { hush, pressing } from './quiet.js';
+import { FurnUse } from './furnuse.js';
 import * as THREE from 'three/webgpu';
 import { float, vec3, normalWorld, positionLocal, smoothstep, texture, uv, uniform, saturate, mix } from 'three/tsl';
 
@@ -9,7 +10,7 @@ const PARTS = ['the morning', 'midday', 'the evening light', 'dusk', 'night'];
 
 export class Home {
   constructor(app) {
-    this.app = app; this.pent = app.penthouse; this.near = null; this.dirty = true; this.lit = uniform(1); this.known = false; this.t = 0; this.asleep = 0;
+    this.app = app; this.pent = app.penthouse; this.near = null; this.dirty = true; this.lit = uniform(1); this.known = false; this.t = 0; this.asleep = 0; this.furn = new FurnUse(app);
     const v = this.veil = document.createElement('div'); v.style.cssText = 'position:fixed;inset:0;background:#050506;opacity:0;pointer-events:none;transition:opacity .55s ease;z-index:30'; document.body.append(v);
     app.progress.onPage = () => { this.dirty = true; };
   }
@@ -56,12 +57,12 @@ export class Home {
   }
 
   // ---------------------------------------------------------------- what he can do there
-  hint() { if (this.app.decor?.on) return []; const q = this.app.stores?.hint() || this.app.stadium?.hint(); if (q) return q; const f = this.app.fort?.hint(); if (f) return f; const h = this.near && !this.asleep ? [['grab', this.near.id === 'screen' ? 'Next story' : USE[this.near.id]]] : null; return this.atHome ? [...(h || []), ['slam', 'Decorate']] : h; }
+  hint() { if (this.app.decor?.on) return []; const q = this.app.stores?.hint() || this.app.stadium?.hint(); if (q) return q; const f = this.app.fort?.hint(); if (f) return f; const h = this.near && !this.asleep ? [['grab', this.near.id === 'screen' ? 'Next story' : USE[this.near.id]]] : this.atHome && !this.asleep ? this.furn.hint() : null; return this.atHome ? [...(h || []), ['slam', 'Decorate']] : h; }
   step(dt, input) {
     const app = this.app, p = app.player.pos, P = this.pent; this.t += dt; if (!this.loading && this.t > 3) { this.loading = true; this.load().catch(e => console.warn('suit stands', e)); }
     if (!this.told && this.t > 75 && app.escalation.level === 0 && !app.params?.nolock) { this.told = true; app.hud.toast('Home', `Your penthouse is on the roof near ${this.street()}. It is marked on the map.`); }
     this.atHome = !!app.decor?.where(p.x, p.y + 0.6, p.z) && app.player.mode === 'ground' && !app.powers.held; if (app.decor?.on) { this.near = null; return; } if (this.atHome && !this.asleep && input.pressed('slam')) { input.state.slam.pressed = false; app.decor.enter(); return; }
-    this.near = null; if (Math.abs(p.y - P.y) > 1.2 || !P.inside(p.x, p.y + 0.6, p.z) || app.powers.held) return; let best = 1; for (const s of P.stations) { const d = Math.hypot(s.x - p.x, s.z - p.z) / (s.r + 0.3); if (d < best) { best = d; this.near = s; } }
+    this.near = null; this.furn.near = null; if (this.atHome) { const st = P.inside(p.x, p.y + 0.6, p.z) && P.stations.some(s => Math.hypot(s.x - p.x, s.z - p.z) < s.r + 0.3); if (this.furn.step(input, st ? 0.62 : 1.15)) return; }          /* right in front of a piece of furniture the piece comes first, otherwise the corner he stands in */ if (Math.abs(p.y - P.y) > 1.2 || !P.inside(p.x, p.y + 0.6, p.z) || app.powers.held) return; let best = 1; for (const s of P.stations) { const d = Math.hypot(s.x - p.x, s.z - p.z) / (s.r + 0.3); if (d < best) { best = d; this.near = s; } }
     if (this.near && !this.asleep && input.pressed('grab')) { input.state.grab.pressed = false; this.use(this.near.id); }
   }
   street() { const p = this.pos; return this.app.placeName ? this.app.placeName(p.x, p.z) : 'downtown'; }
@@ -77,7 +78,7 @@ export class Home {
     const app = this.app, D = app.daytime, E = app.escalation; if (E.level >= 3 && !E.cover) { const s = E.eta; app.hud.toast('Home', `${E.who}${E.why ? ': ' + E.why : ''}. No sleep until they stop. Clear in about ${s > 90 ? Math.round(s / 60) + ' minutes' : Math.max(5, Math.round(s / 5) * 5) + ' seconds'}${E.hidden ? ', sooner while you stay hidden here' : ''}.`); return; }
     const cleared = !E.level ? '' : E.cover ? ' The police tidied up for you while you slept.' : ' By morning they had stopped looking for you.';
     const why = pressing(app); if (why && !sure) { app.saga.ask({ who: 'Home', text: `You could sleep. But ${why}.`, css: '#9bd2ff', t: 20, def: 0, a: [['Stay up', 'Go and deal with it'], ['Sleep anyway', 'Somebody else handles it. Nothing is held against you']], pick: i => { if (i === 1) this.rest(true); } }); return; }
-    this.dark(() => { hush(app); if (cleared) E.standDown(); const L = [8.2, 12.5, 17.6, 19.5, 22.5], i = L.findIndex(h => h > D.hour + 1.5), n = i < 0 ? 0 : i; const hrs = ((L[n] - D.hour) % 24 + 24) % 24 || 24; for (const q of app.phone?.feed?.posts || []) if (Number.isFinite(q.t)) q.t -= hrs * 3600;          /* what was posted before he slept is hours old now */ if (i < 0) D.day++; D.set(L[n]); D.mode = 'cycle'; D.rush = 0; app.progress.save(); app.hud.toast('Home', `You sleep until ${PARTS[n]}. It is ${D.clock()}.${cleared}`); });
+    this.dark(() => { hush(app); if (cleared) E.standDown(); const L = [8.2, 12.5, 17.6, 19.5, 22.5], i = L.findIndex(h => h > D.hour + 1.5), n = i < 0 ? 0 : i; const hrs = ((L[n] - D.hour) % 24 + 24) % 24 || 24; for (const q of app.phone?.feed?.posts || []) if (Number.isFinite(q.t)) q.t -= hrs * 3600;          /* what was posted before he slept is hours old now */ const good = this.furn.rested(app.decor?.where(app.player.pos.x, app.player.pos.y + 0.6, app.player.pos.z)?.name); if (i < 0) D.day++; D.set(L[n]); D.mode = 'cycle'; D.rush = 0; app.progress.save(); app.hud.toast('Home', `You sleep until ${PARTS[n]}. It is ${D.clock()}.${cleared}${good}`); });
   }
   // from the pause menu
   goto() {

@@ -184,6 +184,7 @@ export class Reputation {
       case EV.SELFIE: dl = 0.8 * crowd; break;
       case EV.PLANE: { const ok = /saved|landed/.test(e.outcome); dl = ok ? 14 - 2 * Math.min(6, e.killed || 0) : e.outcome === 'hard_landing' ? 6 - 0.03 * (e.hurt || 0) - 2 * Math.min(6, e.killed || 0) : e.outcome === 'crashed' ? -2 * cam - (e.killed || 0) / 35 : 0; /* a plane he never reached is not held against him */ df = ok ? -4 - this.fear * 0.12 : e.outcome === 'hard_landing' ? -1 - this.fear * 0.05 : e.outcome === 'crashed' ? 1 : 0; } break;
     }
+    if (df > 0 && e.method !== 'rival') df *= this.app.perks?.fear || 1;          /* a suit made to be feared */
     if (e.duel || (['rival', 'conductor'].includes(e.method) && e.type === EV.CIVILIAN_HURT)) { dl *= 0.25; df *= 0.4; }
     if (e.duel || e.method === 'rival') { dl = Math.max(dl, -Math.max(0, 12 - (this.duelL || 0))); df = Math.min(df, Math.max(0, 14 - (this.duelF || 0))); this.duelL = (this.duelL || 0) - Math.min(0, dl); this.duelF = (this.duelF || 0) + Math.max(0, df); }          /* one fight can only cost him so much: what he does at the end of it counts more */
     // a public that adores him forgives a little; one that already fears him believes the worst

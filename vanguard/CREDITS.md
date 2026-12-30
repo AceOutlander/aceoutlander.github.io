@@ -113,4 +113,4 @@ source page and licence: [CREDITS_SOUND.md](CREDITS_SOUND.md).
 - three.js (MIT), `lib/three/LICENSE`
 - Rapier physics (Apache 2.0), `lib/rapier/LICENSE`
 
-The furniture he can buy for his home (40 pieces, `js/gfx/furniture.js`) is original work, modelled in code for this game; the pictures on the canvases are drawn by the game.
+The furniture he can buy for his home (60 pieces, `assets/props/props_home*`, `js/gfx/furniture.js`) is original work, modelled in Blender for this game (the marble bust is cast from the hero model above); the pictures on the canvases are drawn by the game.

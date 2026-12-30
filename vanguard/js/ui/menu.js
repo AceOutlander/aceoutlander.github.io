@@ -2,6 +2,7 @@
 import { PRESETS, VERSION, params } from '../core/config.js';
 import { settings, saveSettings } from '../core/settings.js';
 import { POWERS } from '../sim/progress.js';
+import { perkOf } from '../sim/perks.js';
 
 const CONTROLS = [
   ['Move', 'move'], ['Look', 'look'], ['Take off / up', 'ascend'], ['Down / land', 'descend'], ['Boost / super speed', 'boost'], ['Punch', 'punch'], ['Block (hold; X works too)', 'block'],
@@ -9,6 +10,8 @@ const CONTROLS = [
   ['Speak', 'speak'], ['Phone', 'phone'], ['Map', 'map'], ['Skip to later in the day', 'later'], ['Rain on / off', 'weather'], ['Mute the phone', 'mute'], ['Helmet on / off', 'helmet'], ['Photo mode', 'photo'], ['Pause', 'pause'],
 ];
 
+const perkHtml = (k, n) => { const d = perkOf(k, n); return d ? `<span class="m-perks">${d.up.map(u => `<em><b>${u[0]}</b> ${u[1]}</em>`).join('')}<em class="bad"><b>${d.down[0]}</b> ${d.down[1]}</em><em class="see">${d.see}</em></span>` : ''; };
+const upHtml = (app, btn) => { const P = app.perks, k = app.wardrobe.want, c = P.price(k), m = app.phone.os.s.money; return btn('upsuit', c ? `Upgrade ${app.wardrobe.list[k].label}<i class="m-badge">$${c.toLocaleString('en-US')}</i>` : `${app.wardrobe.list[k].label} is fully upgraded`, c ? `Level ${P.level(k)} of 3. Both strengths a third better. ${m >= c ? 'You have' : 'Not enough: you have'} $${Math.floor(m).toLocaleString('en-US')}` : 'Level 3 of 3'); };
 const SKIES = { changes: 'Changes', clear: 'Clear', rain: 'Rain' };
 const HOURS = { cycle: ['Changes', 'cycle'], day: ['Day', 12.5], sunset: ['Sunset', 17.6], dusk: ['Dusk', 19.4], night: ['Night', 22.5] };
 
@@ -66,7 +69,7 @@ export class Menu {
     } else if (name === 'pause') {
       R.innerHTML = `<div class="m-panel"><h2>Paused</h2><div class="m-list">${btn('resume', 'Resume')}${btn('suits', 'Suits')}${btn('training', 'Training' + (app.progress.points > 0 ? `<i class="m-badge">${app.progress.points}</i>` : ''))}${btn('record', 'Record')}${btn('forget', 'Reset reputation', 'Love, Fear, police and the mood on the street')}${btn('home', 'Go home', 'The penthouse')}${app.fort?.owned ? btn('fort', 'Go to the fortress', TIERS_NAME(app)) : ''}${btn('photo', 'Photo mode')}${btn('settings', 'Settings')}${btn('controls', 'Controls')}${btn('code', 'Enter a code')}${btn('restart', 'New game', 'Start again with a clean record')}</div></div>`;
     } else if (name === 'suits') {
-      const W = app.wardrobe; R.innerHTML = `<div class="m-title m-side"><h2>Suits</h2><div class="m-list">${W.names().map(k => btn('wear:' + k, W.list[k].label + (W.want === k ? '<i class="m-badge">worn</i>' : ''), W.list[k].description)).join('')}${btn('back', 'Back')}</div></div>`; this._cam = null; this.focus = W.names().indexOf(W.want);
+      const W = app.wardrobe; R.innerHTML = `<div class="m-title m-side"><h2>Suits</h2><div class="m-list">${W.names().map(k => btn('wear:' + k, W.list[k].label + (W.want === k ? '<i class="m-badge">worn</i>' : ''), W.list[k].description + (app.perks.level(k) ? ` · level ${app.perks.level(k)}` : '') + perkHtml(k, app.perks.level(k)))).join('')}${upHtml(app, btn)}${btn('back', 'Back')}</div></div>`; this._cam = null; this.focus = W.names().indexOf(W.want);
     } else if (name === 'training') {
       const G = app.progress, pip = k => [1, 2, 3].map(i => `<u class="${G.lv[k] >= i ? 'on' : ''}"></u>`).join('');
       R.innerHTML = `<div class="m-panel wide"><h2>Training</h2><div class="m-xp"><b>Rank ${G.rank}</b><div><u style="width:${(G.toNext * 100).toFixed(1)}%"></u></div><span>${G.points} point${G.points === 1 ? '' : 's'} to spend</span></div>
@@ -145,6 +148,7 @@ export class Menu {
     this.app.audio.ui('tap');
     if (id.startsWith('wear:')) { const k = id.slice(5), i = this.focus; this.app.progress.suit = k; this.app.wardrobe.wear(k).then(() => this.app.progress.save()); this.show('suits'); this.focus = i; this.paint(); return; }
     if (id.startsWith('train:')) { const i = this.focus, ok = this.app.progress.buy(id.slice(6)); if (ok) this.app.audio.ui('notify'); this.show('training'); this.focus = i; this.paint(); return; }
+    if (id === 'upsuit') { const i = this.focus; if (this.app.perks.buy(this.app.wardrobe.want)) this.app.audio?.ui?.('notify'); else this.app.audio?.ui?.('tap'); this.show('suits'); this.focus = i; this.paint(); return; }
     if (id === 'suits' || id === 'training' || id === 'record') { this.show(id); return; }
     if (id === 'photo') { this.resume(); this.app.photo.open(); return; }
     if (id === 'home') { this.resume(); this.app.home.goto(); return; }
