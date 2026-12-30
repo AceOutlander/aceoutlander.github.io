@@ -633,7 +633,7 @@ export class Crowd {
   _indoors(ag, dt) {
     const P = this.people, sh = this.app.shops;
     if (!ag.leaving) { if (ag.t < 0) { ag.t = 5 + this.rng() * 9; P.play(ag.id, ag.clerk ? ['idle_a', 'idle_look', 'listen'][Math.floor(this.rng() * 3)] : pickW(this.rng, STAND_ACTS), 0.45); } else if (P.finished(ag.id)) P.play(ag.id, 'idle_a', 0.4); return; }
-    const L = ag.leaving, q = L.path[0]; if (!q) { ag.leaving = null; ag.shop = null; ag.state = S.WALK; ag.alarm = 0; this._flee(ag, 2, 0); return; }
+    const L = ag.leaving, q = L.path[0]; if (!q) { ag.leaving = null; if (L.stay) { ag.speed = 0; ag.t = 6 + this.rng() * 14; ag.hx = ag.x; ag.hz = ag.z; P.play(ag.id, 'idle_look', 0.4); return; } const was = ag.shop; ag.shop = null; if (was?.folk) { const i = was.folk.indexOf(ag); if (i >= 0) was.folk.splice(i, 1); } ag.state = S.WALK; ag.alarm = 0; if (L.calm) { this._nextTarget(ag); this._gait(ag, 0); } else this._flee(ag, 2, 0); return; }
     const dx = q[0] - ag.x, dz = q[1] - ag.z; if (Math.hypot(dx, dz) < 0.55 || (L.t += dt) > 9) { L.path.shift(); L.t = 0; return; }
     let side = this.app.props.steer(ag, Math.sin(ag.yaw), Math.cos(ag.yaw)); ag.yaw = turn(ag.yaw, Math.atan2(dx, dz) + Math.max(-1.1, Math.min(1.1, side)), dt * 7); ag.speed += (ag.want - ag.speed) * Math.min(1, dt * 4); ag.x += Math.sin(ag.yaw) * ag.speed * dt; ag.z += Math.cos(ag.yaw) * ag.speed * dt; void sh;
   }

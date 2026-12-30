@@ -44,7 +44,7 @@ export const LOBBIES = ['One Calder Plaza', 'The Meridian Building', '400 Sable'
 export const FASCIA = { w: SW, h: SH };
 
 // small cells
-export const DECAL = { OPEN: 0, HOURS: 1, SALE: 2, SALE2: 3, CARDS: 4, PULL: 5, POSTER_A: 6, POSTER_B: 7, TAG_A: 8, TAG_B: 9, NEW: 10, WIFI: 11, OPEN2: 12, ATM: 13, LEASE: 14, NOTICE: 15, CROSS: 33, PLAY: 34, STRIPES: 35, VINYL: 36, GYM: 37, BREAD: 38, READS: 39, ROOMS: 40 };
+export const DECAL = { OPEN: 0, HOURS: 1, SALE: 2, SALE2: 3, CARDS: 4, PULL: 5, POSTER_A: 6, POSTER_B: 7, TAG_A: 8, TAG_B: 9, NEW: 10, WIFI: 11, OPEN2: 12, ATM: 13, LEASE: 14, NOTICE: 15, CROSS: 33, PLAY: 34, STRIPES: 35, VINYL: 36, GYM: 37, BREAD: 38, READS: 39, ROOMS: 40, SHUT: 41 };
 const BLADE0 = 16, KINDS = ['market', 'cafe', 'bakery', 'clothes', 'tech', 'bank', 'diner', 'books', 'florist', 'barber', 'laundry', 'shoes', 'gym', 'arcade', 'pharmacy', 'records', 'hotel'];
 export const bladeCell = kind => BLADE0 + Math.max(0, KINDS.indexOf(kind.replace(/_b$/, '')));
 
@@ -100,6 +100,7 @@ export function signTexture() {
   small(DECAL.WIFI, (w, h) => { g.fillStyle = '#20302a'; g.fillRect(0, 0, w, h); txt(g, 'free wifi', w / 2, 100, 56, SCRIPT, 700, '#f3ecd8'); txt(g, 'come in, sit down', w / 2, 170, 26, SERIF, 400, '#f3ecd8'); });
   small(DECAL.ATM, (w, h) => { g.fillStyle = '#0c3f8a'; g.fillRect(0, 0, w, h); m.fillStyle = '#777'; m.fillRect(0, 0, w, h); txt(g, 'ATM', w / 2, h / 2, 108, BLACK, 900, '#fff'); });
   small(DECAL.LEASE, (w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#c21d1d'; g.fillRect(0, 0, w, 108); txt(g, 'FOR LEASE', w / 2, 56, 50, BLACK, 900, '#fff'); txt(g, 'Harrow Property', w / 2, 160, 34, SANS, 700, '#222'); txt(g, 'ask next door', w / 2, 206, 26, SANS, 500, '#444'); });
+  small(DECAL.SHUT, (w, h) => { g.fillStyle = '#b3201c'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(12, 12, w - 24, 6); g.fillRect(12, h - 18, w - 24, 6); txt(g, 'CLOSED', w / 2, 104, 62, BLACK, 900, '#fff'); txt(g, 'sorry, come back soon', w / 2, 176, 24, SANS, 600, '#ffe9e4'); });
   small(DECAL.NOTICE, (w, h) => { g.fillStyle = '#efece3'; g.fillRect(0, 0, w, h); txt(g, 'BACK IN', w / 2, 80, 52, SANS, 800, '#23313d'); txt(g, '10 MIN', w / 2, 150, 66, SANS, 800, '#23313d'); });
 
   // what the newer trades put in their windows

@@ -350,7 +350,7 @@ const KEYP = /checkout|counter|bakery_case|hotel_desk|reception_desk/, SOFT = /c
 // what stood on a piece that was left out goes too. Then a few small things are stood in free places.
 export function fit(items, W, D, door, size, rng = Math.random, kind = '', extra = 0) {
   const boxOf = o => { const s = size(o.id); if (!s) return null; const c = Math.cos(o.yaw), n = Math.sin(o.yaw); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const lx of [s[0], s[1]]) for (const lz of [s[2], s[3]]) { const x = o.x + lx * c + lz * n, z = o.z + lz * c - lx * n; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return [x0, x1, z0, z1]; };
-  const inDoor = b => door && b[1] > door[0] - 0.24 && b[0] < door[1] + 0.24 && b[3] > -1.6, hits = (b, q, m) => b[1] > q[0] + m && b[0] < q[1] - m && b[3] > q[2] + m && b[2] < q[3] - m;
+  const inDoor = b => door && b[1] > door[0] - 0.3 && b[0] < door[1] + 0.3 && b[3] > -2.35, hits = (b, q, m) => b[1] > q[0] + m && b[0] < q[1] - m && b[3] > q[2] + m && b[2] < q[3] - m;
   let out = [], boxes = [], who = []; const top = [], flat = [];
   for (const o of [...items.filter(o => KEYP.test(o.id)), ...items.filter(o => !KEYP.test(o.id))]) {
     const b = boxOf(o); if (!b) continue; const s = size(o.id);

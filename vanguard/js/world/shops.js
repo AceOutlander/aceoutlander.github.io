@@ -179,7 +179,7 @@ export function buildFront(U, G, A, C) {
   if (U.shut) {                                                                                            // rolled down for good
     mat([0.36, 0.37, 0.37], 0.5, 0.55, KIND.SHUTTER); G.quad([e0, Y, g0 + 0.06], [W - e0, Y, g0 + 0.06], [W - e0, y1, g0 + 0.06], [e0, y1, g0 + 0.06]); metal('alu'); G.box(e0, W - e0, Y, Y + 0.09, g0 + 0.02, g0 + 0.1, 'bu');
     if (rnd() < 0.75) { mat([1, 1, 1], 0.6, 0, KIND.VINYL, 1); const q = 1.5 + rnd(), x = e0 + 0.2 + rnd() * Math.max(0.1, W - q - 1), r = decalUV(rnd() < 0.5 ? DECAL.TAG_A : DECAL.TAG_B); G.quad([x, Y + 0.5, g0 + 0.075], [x + q, Y + 0.5, g0 + 0.075], [x + q, Y + 0.5 + q, g0 + 0.075], [x, Y + 0.5 + q, g0 + 0.075], [[r[0], r[3]], [r[2], r[3]], [r[2], r[1]], [r[0], r[1]]]); }
-    if (rnd() < 0.6) decal(DECAL.LEASE, W - e0 - 1.1, Y + 1.5, 0.8, g0 + 0.075); return;
+    { const q = Math.min(1.15, W - e0 * 2 - 0.3); decal(rnd() < 0.5 ? DECAL.LEASE : DECAL.SHUT, W / 2 - q / 2, Y + 1.0, q, g0 + 0.085); } return;          /* a closed shop says so, at eye height in the middle */
   }
 
   // ---- how the front is divided ----

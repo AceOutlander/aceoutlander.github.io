@@ -139,7 +139,7 @@ export class Shops {
       // which meshes are worth drawing
       for (const s of this.sets) { if (s.wait) continue; const d = Math.hypot(s.x - c.x, s.z - c.z) - s.r, any = s.list.some(u => u.state || u.wrecked); if (s.front) { s.front.visible = d < 420; s.front.castShadow = d < 70; } if (s.glass) s.glass.visible = any; if (s.room) s.room.visible = any; }
     }
-    this.stream(c.x, c.z);
+    this.stream(c.x, c.z); this._traffic(dt);
     if (this.queue && this.queue.length) this.furnish(this.queue.shift());
     // soft shadows under furniture and people
     const K = app.contact; if (K) {
@@ -155,6 +155,21 @@ export class Shops {
       if (!u.door || u.closed) continue; const [x, z] = u.dp || (u.dp = this.at(u, (u.door.x0 + u.door.x1) / 2, -GLASS)); let open = Math.hypot(hero.x - x, hero.z - z) < 1.9 && hero.y < 3; if (!open && u.folk) for (const ag of u.folk) if (ag.leaving && Math.hypot(ag.x - x, ag.z - z) < 1.8) open = true;
       const o = u.id * 4 + 3, v = this.data[o], w = v + ((open ? 1 : 0) - v) * (1 - Math.exp(-dt * (open ? 7 : 2.6))); if (Math.abs(w - v) > 0.0015) this._set(u, 3, w);
     }
+  }
+  // the shop whose door he stands at, or whose room he is in
+  tight(x, z) { for (const u of this.real) { if (Math.abs(u.x - x) > 24 || Math.abs(u.z - z) > 24) continue; const [a, o] = this.local(u, x, z); if (a > -0.2 && a < u.W + 0.2 && o < -GLASS && o > -GLASS - u.D) return u; if (u.door && o >= -GLASS && o < 1.5 && a > u.door.x0 - 0.5 && a < u.door.x1 + 0.5) return u; } return null; }
+  // walking at the door a little to one side: he drifts to the middle of it, as anyone does
+  guide(u, p, dt) {
+    if (!u.door) return; const [a, o] = this.local(u, p.pos.x, p.pos.z), g = o + GLASS; if (g > 1.3 || g < -1.0) return; const vn = p.vel.x * u.nx + p.vel.z * u.nz, vt = p.vel.x * u.tx + p.vel.z * u.tz; if (Math.abs(vn) < 0.4 || Math.abs(vn) < Math.abs(vt) * 0.6 || (g > 0) === (vn > 0)) return;
+    const off = (u.door.x0 + u.door.x1) / 2 - a, w = (u.door.x1 - u.door.x0) / 2; if (Math.abs(off) > w + 0.45) return; const free = Math.max(0, w - 0.4), d = Math.sign(off) * Math.max(0, Math.abs(off) - free), m = Math.max(-dt * 2.4, Math.min(dt * 2.4, d)); p.pos.x += u.tx * m; p.pos.z += u.tz * m;
+  }
+  // customers come and go by the door, in their own time
+  _traffic(dt) {
+    if ((this._folkT = (this._folkT || 3) - dt) > 0) return; this._folkT = 1.4 + Math.random() * 2; const C = this.app.crowd, hero = this.app.player.pos; if (!C || !this.real.size) return;
+    const L = [...this.real].filter(u => u.door && u.folk && !u.closed && !u.wrecked && !(u.burn > 0.2) && Math.hypot(u.x - hero.x, u.z - hero.z) < 60); if (!L.length) return; const u = L[Math.floor(Math.random() * L.length)], S = C.S, inn = u.folk.filter(a => a.shop === u && !a.clerk && a.state === S.INDOOR), idle = inn.filter(a => !a.leaving);
+    if (inn.some(a => a.leaving)) return; if (idle.length && (idle.length > 3 || Math.random() < 0.5)) { const ag = idle[Math.floor(Math.random() * idle.length)]; ag.leaving = { path: this.doorOut(u), t: 0, calm: true }; C._gait(ag, 0); return; }
+    const [dx, dz] = this.at(u, (u.door.x0 + u.door.x1) / 2, 1.3); let best = null, bd = 11; for (const ag of C.around(dx, dz, 11)) { if (ag.state !== S.WALK || (ag.kind && ag.kind !== 'civilian') || ag.trail || ag.shop || ag.victim || ag.dead || ag.custody || ag.alarm > 0 || Math.abs(ag.y) > 0.6) continue; const d = Math.hypot(ag.x - dx, ag.z - dz); if (d < bd && this.app.solids.clear(ag.x, 1, ag.z, dx, 1, dz)) { bd = d; best = ag; } }
+    if (!best) return; const sp = this.spots(u, 1)[0]; if (!sp) return; const out = this.doorOut(u); best.shop = u; best.state = S.INDOOR; best.leaving = { path: [out[1], out[0], [sp.x, sp.z]], t: 0, calm: true, stay: true }; best.filming = false; u.folk.push(best); C._gait(best, 0);
   }
   doorOut(u) { return [this.at(u, (u.door.x0 + u.door.x1) / 2, -GLASS - 1.1), this.at(u, (u.door.x0 + u.door.x1) / 2, 1.6)]; }
 }

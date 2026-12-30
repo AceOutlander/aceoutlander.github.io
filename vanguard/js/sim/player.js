@@ -119,6 +119,9 @@ export class Player {
     const steps = Math.max(1, Math.min(8, Math.ceil(speedBefore * dt / 0.45)));
     const sdt = dt / steps;
     const c = { x: 0, y: 0, z: 0 };
+    // on foot at a shop door or in a shop he is as wide as a man, not as wide as a flying one: a door is only a metre across
+    const shop = this.mode === 'ground' && speedBefore < 16 && !this.inside && this.pos.y < 3 ? this.app.shops?.tight(this.pos.x, this.pos.z, this) : null, RAD = shop ? 0.32 : RADIUS;
+    if (shop) this.app.shops.guide(shop, this, dt);
     for (let i = 0; i < steps; i++) {
       this.pos.addScaledVector(this.vel, sdt);
       c.x = this.pos.x; c.y = this.pos.y + HALF_H; c.z = this.pos.z;
@@ -127,7 +130,7 @@ export class Player {
         this.emit('smash', { box: this.inside, x: c.x, y: c.y, z: c.z, nx: -this.vel.x / (speedBefore || 1), ny: 0, nz: -this.vel.z / (speedBefore || 1), speed: speedBefore, exit: true });
         this.inside = null;
       }
-      let hit = solids.resolveSphere(c, RADIUS, this.inside);
+      let hit = solids.resolveSphere(c, RAD, this.inside);
       // his head counts too: upright in the air, a ceiling stops him before it goes through
       if (this.mode === 'air' && this.speed < 16 && !this.inside) { const h = this._head || (this._head = { x: 0, y: 0, z: 0 }); h.x = c.x; h.y = c.y + 0.88; h.z = c.z; const y = h.y, up = solids.resolveSphere(h, 0.42, null); if (up && up.box && h.y < y - 1e-4 && up.ny < -0.5) { c.y += h.y - y; if (this.vel.y > 0) this.vel.y = 0; } }
       const car = this.app.traffic && c.y < 30 ? this.app.traffic.resolve(c, RADIUS, this) : null;
@@ -137,7 +140,7 @@ export class Player {
         if (car.ny > 0.7 && this.mode === 'air' && this.takeoffT <= 0) this._land(-vn, null);
         if (hit && hit.ground) hit = null;
       }
-      const prop = this.app.props ? this.app.props.resolve(c, RADIUS, this) : null;
+      const prop = this.app.props ? this.app.props.resolve(c, RAD, this) : null;
       if (prop) {
         if (prop.vn < 0) { this.vel.x -= prop.nx * prop.vn; this.vel.y -= prop.ny * prop.vn; this.vel.z -= prop.nz * prop.vn; }
         if (prop.ny > 0.7 && this.mode === 'air' && this.takeoffT <= 0) this._land(-prop.vn, null);
