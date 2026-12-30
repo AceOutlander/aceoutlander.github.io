@@ -47,7 +47,7 @@ export class Kit {
 // Thin layers on the ground rise a little with distance, so far away they do not flicker through what they lie on.
 export const lifted = () => positionLocal.add(vec3(0, length(positionLocal.sub(cameraPosition)).mul(0.0009).min(2.2), 0));
 
-export function kitMaterial(env, clean = false, flat0 = false, own = false) {          /* own: a thing that moves keeps its dirt where it is */
+export function kitMaterial(env, flat0 = false, own = false, clean = false) {          /* own: a thing that moves keeps its dirt where it is */
   const { tex } = env, noise = tex.noise, cn = tex.set('concrete'), m = new THREE.MeshStandardNodeMaterial(), c = attribute('kc', 'vec3'), kd = attribute('kd', 'vec3'), q = attribute('uv', 'vec2'), k = floor(kd.x.add(0.5)), is = n => step(abs(k.sub(n)), 0.5), p = own ? positionLocal : positionWorld, N = abs(own ? normalLocal : normalWorld);
   const flat = mix(mix(p.xy, p.zy, step(N.z, N.x)), p.xz, step(0.7, N.y)), n1 = texture(noise, flat.mul(0.043)), n2 = texture(noise, flat.mul(0.37)), streak = texture(noise, vec2(flat.x.mul(0.7), flat.y.mul(0.05))).b;
   const wall = step(N.y, 0.5), dirt = clean ? n1.g.mul(0.03) : smoothstep(0.5, 0.8, streak).mul(wall).mul(0.3).add(n1.g.mul(0.16)), conc = texture(cn.c, flat.mul(0.25)).rgb, cl = dot(conc, vec3(0.33)).div(0.24).clamp(0.5, 1.5);
