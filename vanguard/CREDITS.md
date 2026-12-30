@@ -110,3 +110,5 @@ source page and licence: [CREDITS_SOUND.md](CREDITS_SOUND.md).
 ## Code
 - three.js (MIT), `lib/three/LICENSE`
 - Rapier physics (Apache 2.0), `lib/rapier/LICENSE`
+
+The furniture he can buy for his home (40 pieces, `js/gfx/furniture.js`) is original work, modelled in code for this game; the pictures on the canvases are drawn by the game.

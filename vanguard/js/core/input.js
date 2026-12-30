@@ -97,6 +97,8 @@ export class Input {
       P.down = this.mouseButtons.has(0) || this.clicks.has(0); P.back = this.mouseButtons.has(2) || this.clicks.has(2) || this.keys.has('Backspace');
       lx = ly = 0; s.punch = s.heat = s.stare = s.grab = s.slam = s.arrest = false;
     }
+    /* a mode that takes the action keys for itself (decorating): the game sees them as up, the mode reads this.raw */
+    if (this.mask) { const R = this.raw || (this.raw = {}), H = this.rawHit || (this.rawHit = {}); for (const a of this.mask) { if (s[a] && !R[a]) H[a] = true;          /* went down: kept until the mode has read it */ R[a] = s[a]; s[a] = false; } R.boost = s.boost; } else { this.raw = null; this.rawHit = null; }
     this.taps.clear(); this.clicks.clear();
     this.wheel = 0;
     this.lookDX = 0; this.lookDY = 0;

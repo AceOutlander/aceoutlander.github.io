@@ -212,3 +212,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .hud-slam.on { opacity: 1; }
 .hud-slam.full { color: #fff; border-color: #9fd8ff; }
 .hud-slam.red { color: #fff; background: rgba(120, 12, 8, 0.82); border-color: #ff3b30; }
+
+/* decorate mode: the panel on the left */
+.decor-ui { position: absolute; left: 18px; top: 130px; width: 300px; max-height: 70vh; overflow: hidden; padding: 14px 16px; border-radius: 10px; background: rgba(10, 12, 16, 0.82); color: #e8e6df; font: 400 13px/1.5 system-ui, sans-serif; display: none; pointer-events: none; border: 1px solid rgba(233, 178, 74, 0.35); }
+.decor-ui.on { display: block; }
+.decor-ui h3 { margin: 0 0 8px; font: 700 12px/1 system-ui, sans-serif; letter-spacing: 0.18em; color: #e9b24a; }
+.decor-ui h4 { margin: 10px 0 4px; font: 600 11px/1 system-ui, sans-serif; letter-spacing: 0.08em; color: #9aa0a8; text-transform: uppercase; }
+.decor-ui .cur b { display: block; font-size: 17px; } .decor-ui .cur span { color: #9aa0a8; }
+.decor-ui p { margin: 8px 0 0; color: #c9c7c0; line-height: 1.9; }
+.decor-ui k { display: inline-block; padding: 0 6px; margin-right: 2px; border-radius: 4px; background: #e8e6df; color: #14161a; font-weight: 700; font-size: 11px; line-height: 17px; }
+.decor-ui ul { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 10px; }
+.decor-ui li { padding: 1px 0; color: #b9b7b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .decor-ui li.on { color: #14161a; background: #e9b24a; border-radius: 3px; padding-left: 4px; font-weight: 700; } .decor-ui li.none { columns: 1; white-space: normal; color: #8a8f96; }

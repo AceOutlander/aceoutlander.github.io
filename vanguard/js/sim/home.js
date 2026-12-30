@@ -56,10 +56,11 @@ export class Home {
   }
 
   // ---------------------------------------------------------------- what he can do there
-  hint() { return this.near && !this.asleep ? [['grab', this.near.id === 'screen' ? 'Next story' : USE[this.near.id]]] : null; }
+  hint() { if (this.app.decor?.on) return []; const h = this.near && !this.asleep ? [['grab', this.near.id === 'screen' ? 'Next story' : USE[this.near.id]]] : null; return this.atHome ? [...(h || []), ['slam', 'Decorate']] : h; }
   step(dt, input) {
     const app = this.app, p = app.player.pos, P = this.pent; this.t += dt; if (!this.loading && this.t > 3) { this.loading = true; this.load().catch(e => console.warn('suit stands', e)); }
     if (!this.told && this.t > 75 && app.escalation.level === 0 && !app.params?.nolock) { this.told = true; app.hud.toast('Home', `Your penthouse is on the roof near ${this.street()}. It is marked on the map.`); }
+    this.atHome = !!app.decor?.where(p.x, p.y + 0.6, p.z) && app.player.mode === 'ground' && !app.powers.held; if (app.decor?.on) { this.near = null; return; } if (this.atHome && !this.asleep && input.pressed('slam')) { input.state.slam.pressed = false; app.decor.enter(); return; }
     this.near = null; if (Math.abs(p.y - P.y) > 1.2 || !P.inside(p.x, p.y + 0.6, p.z) || app.powers.held) return; let best = 1; for (const s of P.stations) { const d = Math.hypot(s.x - p.x, s.z - p.z) / (s.r + 0.3); if (d < best) { best = d; this.near = s; } }
     if (this.near && !this.asleep && input.pressed('grab')) { input.state.grab.pressed = false; this.use(this.near.id); }
   }

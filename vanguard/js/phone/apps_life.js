@@ -4,12 +4,13 @@ import { C, SW, PAD, W, card, head, para, btn, chips, row, end, start, vis, mone
 import { ACH } from './ostext.js';
 import { BRANDS, brand, PERIOD, JOBS, STYLES, PRODUCTS, NAME_A, NAME_B, COLORS, BRAND_COST, REBRAND_COST, WEAR_TIME } from './sponsors.js';
 import { LINES } from './brandtext.js';
+import { CATALOG } from '../gfx/furniture.js';
 import { WALLS, CASES, RINGS, TINTS } from './os.js';
 import { STATS } from '../sim/progress.js';
 import { CLUES, clueText } from '../sim/famtext.js';
 import { NOTIFY } from './phone.js';
 
-const HOME = [['sofa', 'Cloud sofa', 1800], ['lamp', 'Arc floor lamp', 450], ['plant', 'Fiddle-leaf fig', 220], ['art', 'Large abstract canvas', 2600], ['rug', 'Wool rug', 900], ['scope', 'Brass telescope', 1500], ['neon', 'Neon "V" sign', 1200], ['case', 'Trophy cabinet', 2000]];
+const HOME = CATALOG.map(q => [q.id, q.name, q.price]);
 const GIVE = [['hosp', 'St. Brigid Hospital fund', 500, 1.2, 0], ['shelter', 'Harbour night shelter', 250, 0.7, 0], ['police', 'Police families fund', 1000, 1.8, 0], ['rebuild', 'City rebuilding fund', 2000, 3, -1]];
 const tabs = (os, H, y, list) => chips(H, y, list, os.tab?.[os.cur] || list[0][0], id => { (os.tab || (os.tab = {}))[os.cur] = id; H.scT[os.key] = 0; });
 const tab = (os, def) => os.tab?.[os.cur] || def;
@@ -25,8 +26,8 @@ const calder = {
       for (const x of s.tx) y += row(H, y, x.w, x.c, (x.n > 0 ? '+' : '') + money(x.n), null, { rcol: x.n > 0 ? C.green : C.text, h: 84 });
     } else if (t === 'shop') {
       y = head(H, 'Suit finish', y); for (const [i, [name, , price]] of TINTS.entries()) { const own = !price || s.own['t' + i], on = s.tint === i; y += row(H, y, name, on ? 'Wearing it now' : own ? 'Yours. Tap to wear' : 'A wash of colour over whichever suit you wear', on ? 'On' : own ? 'Wear' : money(price), () => { if (!own && !os.spend(price, `Suit finish: ${name}`)) return; s.own['t' + i] = 1; s.tint = i; os.applyTint(); os.save(); }, { rcol: on ? C.green : own ? C.text : C.gold, h: 84 }); }
-      y = head(H, 'For the penthouse', y + 14); y = para(H, 'Bought pieces go into storage at home until you decorate.', PAD + 8, y - 6, 21, 400, C.dim) + 10;
-      for (const [id, name, price] of HOME) { const own = s.own['p_' + id]; y += row(H, y, name, own ? 'In storage at the penthouse' : '', own ? 'Owned' : money(price), own ? null : () => { if (os.spend(price, name)) { s.own['p_' + id] = 1; os.save(); os.say(`${name} delivered to storage.`); } }, { rcol: own ? C.green : C.gold, h: own ? 84 : 70 }); }
+      y = head(H, 'For the penthouse', y + 14); y = para(H, 'Bought pieces go into storage. At home, press ' + os.app.input.label('slam') + ' to decorate.', PAD + 8, y - 6, 21, 400, C.dim) + 10;
+      for (const [id, name, price] of HOME) { const own = s.own['p_' + id]; y += row(H, y, name, own ? (os.app.decor?.items.some(i => i.id === id) ? 'Placed' : 'In storage') : '', own ? 'Owned' : money(price), own ? null : () => { if (os.spend(price, name)) { s.own['p_' + id] = 1; os.save(); os.say(`${name} delivered to storage.`); } }, { rcol: own ? C.green : C.gold, h: own ? 84 : 70 }); }
       y = para(H, 'Phone cases and wallpapers are in Settings.', PAD + 8, y + 8, 21, 400, C.dim);
     } else {
       y = para(H, 'Give to the city. People notice, the first few times most of all.', PAD + 8, y, 22, 400, C.dim) + 12;
