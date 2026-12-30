@@ -27,7 +27,7 @@ export class Skills {
   get evil() { const r = this.app.rep; return r.fear > r.love; }
   get spent() { let n = 0; for (const k in SKILLS) n += total(this.lv[k]); for (const k of ORDER) n += ntotal(this.pw[k]); return n + (this.app.paths?.spent || 0); }
   /* what makes a fight with somebody of his own size still a fight: they are ready for what he has learned */
-  get foe() { let a = 0, b = 0; for (const k in SKILLS) a += Math.max(0, this.lv[k] - 3); for (const k of ORDER) b += this.pw[k]; const w = this.app.paths ? this.app.paths.n.hero + this.app.paths.n.tyrant : 0; return 1 + 0.55 * a / 42 + 0.5 * b / 24 + 0.25 * w / 12 + 0.015 * Object.values(this.app.gear?.lv || {}).reduce((n, v) => n + v, 0); }
+  get foe() { let a = 0, b = 0; for (const k in SKILLS) a += Math.max(0, this.lv[k] - 3); for (const k of ORDER) b += this.pw[k]; const w = this.app.paths ? this.app.paths.n.hero + this.app.paths.n.tyrant : 0; return 1 + 0.55 * a / 42 + 0.5 * b / 24 + 0.25 * w / 12 + 0.015 * (this.app.gear?.weight || 0); }
   data() { return { pk: { ...this.pk }, pw: { ...(this.real || this.pw) }, sel: this.sel, pa: { ...this.app.paths?.n } }; }
   load(d) { this.pk = {}; for (const k in SKILLS) for (const n of [5, 10]) if (d?.pk?.[k + n] === 1 || d?.pk?.[k + n] === 0) this.pk[k + n] = d.pk[k + n]; for (const k of ORDER) this.pw[k] = cl(Math.round(+d?.pw?.[k] || 0), 0, 3); this.app.paths?.load(d?.pa); this.sel = this.owned.includes(d?.sel) ? d.sel : this.owned[0] || ''; this._stop(); }
   price(k) { return NCOST[this.pw[k]] || 0; }
