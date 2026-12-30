@@ -299,7 +299,7 @@ export class Traffic {
   // A blow at a point (world), `sev` roughly in m/s of the thing that struck it.
   damage(c, x, y, z, sev, by = null) {
     const V = this.V, L = this.toLocal(c, x, y, z, A), lx = Math.max(-c.hw, Math.min(c.hw, L.x)), ly = Math.max(0.15, Math.min(c.h, L.y)), lz = Math.max(c.z0, Math.min(c.z1, L.z));
-    if (by) c.by = by; const k = c.big ? 0.5 : 1, zc = (c.z0 + c.z1) / 2;
+    if (by) { const was = c.by; c.by = by; if (by !== 'hero') c.cause = null; else if (was !== 'hero' || !c.cause || this.app.time - c.cause.t > 20) this.app.rep.tag(c, c.x, c.y, c.z); } const k = c.big ? 0.5 : 1, zc = (c.z0 + c.z1) / 2;
     V.dent(c.id, lx, ly, lz, Math.min(0.42, 0.02 + sev * 0.016 * k));
     let panes = 0;
     if (sev > 5) panes |= Math.abs(lx) > c.hw * 0.7 ? (lx > 0 ? (lz > zc ? PANE.LF : PANE.LR) : (lz > zc ? PANE.RF : PANE.RR)) : lz > zc ? PANE.FRONT : PANE.REAR;
@@ -310,26 +310,26 @@ export class Traffic {
     this.stats.crashes++;
   }
   hurt(c, n, by) {
-    if (c.burnt >= 1) return; c.hp -= n; if (by) c.by = by;
+    if (c.burnt >= 1) return; c.hp -= n; if (by) { const was = c.by; c.by = by; if (by !== 'hero') c.cause = null; else if (was !== 'hero' || !c.cause || this.app.time - c.cause.t > 20) this.app.rep.tag(c, c.x, c.y, c.z); }
     if (c.hp <= 0 && c.burnT < 0) c.burnT = 3.5 + c.r * 5;                                    // on fire; it goes up when this runs out
     if (c.occ && c.occ.alive && n > 38 && c.mode === M.DYN) this._kill(c);
   }
-  _kill(c) { if (!c.occ || !c.occ.alive) return; c.occ.alive = false; if (c.by === 'hero') this.app.rep.report({ type: EV.CIVILIAN_HURT, x: c.x, y: c.y + 1, z: c.z, killed: c.type === 'bus' ? 6 : 1, method: 'car', target: c.side === 'news' ? 'civilian' : c.side || (c.type === 'police_car' ? 'police' : 'civilian'), detail: { what: c.type } }); }
+  _kill(c) { if (!c.occ || !c.occ.alive) return; c.occ.alive = false; if (c.by === 'hero' || c.by === 'rival') this.app.rep.report({ type: EV.CIVILIAN_HURT, x: c.x, y: c.y + 1, z: c.z, killed: c.type === 'bus' ? 6 : 1, method: c.by === 'rival' ? 'rival' : 'car', cause: c.cause, target: c.side === 'news' ? 'civilian' : c.side || (c.type === 'police_car' ? 'police' : 'civilian'), detail: { what: c.type } }); }
 
   explode(c) {
-    if (c.burnt >= 1) return; const app = this.app, P = app.particles, x = c.x, y = c.y + 0.6, z = c.z, big = c.big ? 1.7 : 1; c.burnt = 1; c.burnT = -1; c.alarmT = 0; this.stats.exploded++;
+    if (c.burnt >= 1) return; const app = this.app, P = app.particles, x = c.x, y = c.y + 0.6, z = c.z, big = c.big ? 1.7 : 1, mine0 = c.by === 'hero'; c.burnt = 1; c.burnT = -1; c.alarmT = 0; this.stats.exploded++;
     this._kill(c); if (c.sitter) this._unseat(c); this.V.breakGlass(c.id, PANE.ALL); this.V.dent(c.id, 0, c.h, 0, 0.3); this.V.dent(c.id, 0, 0.5, c.z1 * 0.8, 0.35);
     if (c.mode !== M.HELD) { const b = this.free(c); const v = b.linvel(); b.setLinvel({ x: v.x, y: v.y + (c.big ? 2.5 : 6.5), z: v.z }, true); b.setAngvel({ x: (Math.random() - 0.5) * 3, y: (Math.random() - 0.5) * 2, z: (Math.random() - 0.5) * 3 }, true); c.pv = b.linvel(); c.grace = 3; }
     for (let i = 0; i < 26 * big; i++) { const a = Math.random() * 6.283, r = Math.random(); P.spawn(4, x + Math.cos(a) * r, y + Math.random(), z + Math.sin(a) * r, { vx: Math.cos(a) * 7 * r, vy: 3 + Math.random() * 7, vz: Math.sin(a) * 7 * r, size: 1.6 + Math.random() * 2.2 * big, grow: 2.2, life: 0.45 + Math.random() * 0.6, alpha: 1, drag: 2.2, gravity: -2 }); }
     for (let i = 0; i < 12; i++) P.spawn(1, x + (Math.random() - 0.5) * 2, y + 1, z + (Math.random() - 0.5) * 2, { vx: (Math.random() - 0.5) * 4, vy: 4 + Math.random() * 4, vz: (Math.random() - 0.5) * 4, size: 2, grow: 2.2, life: 5 + Math.random() * 4, color: [0.05, 0.046, 0.042], alpha: 0.8, drag: 0.7, gravity: -0.5 });
     P.sparks(x, y, z, 0, 1, 0, 34); P.glassBurst(x, y + 0.5, z, 0, 0.6, 0, 0.9); app.audio?.explosion?.(x, y, z, big); app.fx.ring(x, 0.2, z, 7 * big); app.decals.add(1, x, z, 5.5 * big, 1); app.cam.addShake(Math.max(0, 1.1 - Math.hypot(x - app.player.pos.x, z - app.player.pos.z) / 60));
-    app.debris.blast?.(x, y, z, 9 * big, 7); app.props?.blast(x, y, z, 9 * big, 0.9, { by: c.by });
-    let killed = 0, hurt = 0; const mine = c.by === 'hero';
+    app.debris.blast?.(x, y, z, 9 * big, 7); app.rep.within(mine0 ? c.cause : null, () => app.props?.blast(x, y, z, 9 * big, 0.9, { by: c.by }));
+    let killed = 0, hurt = 0; const mine = c.by === 'hero' || c.by === 'rival', how = c.by === 'rival' ? 'rival' : 'explosion';
     for (const ag of app.crowd.around(x, z, 9 * big)) { const dx = ag.x - x, dz = ag.z - z, d = Math.hypot(dx, dz) || 0.1; if (d > 8 * big || Math.abs(ag.y - y) > 4 || ag.state === 7) continue; const k = 1 - d / (8 * big); if (app.crowd.knock(ag, dx / d * (5 + 13 * k), 4 + 6 * k, dz / d * (5 + 13 * k), { dead: d < 4.5 * big, spin: 6 })) { if (d < 4.5 * big) killed++; else hurt++; } }
-    if (mine) app.rep.report(killed || hurt ? { type: EV.CIVILIAN_HURT, x, y, z, killed, hurt, method: 'explosion', target: 'civilian', detail: { what: c.type } } : { type: EV.PROPERTY, x, y, z, method: 'explosion', detail: { what: 'car' } });
+    if (mine) app.rep.report(killed || hurt ? { type: EV.CIVILIAN_HURT, x, y, z, killed, hurt, method: how, target: 'civilian', cause: c.cause, detail: { what: c.type } } : { type: EV.PROPERTY, x, y, z, method: how, cause: c.cause, detail: { what: 'car' } });
     app.crowd.alarm(x, z, 70, 2);
-    for (const o of this.cars.slice()) { if (o === c || o.mode === M.HELD) continue; const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz); if (d > 10 * big) continue; const k = 1 - d / (10 * big), b = this.free(o); if (o.by !== 'hero') o.by = c.by;
-      const m = o.big ? 0.4 : 1; b.applyImpulse({ x: dx / d * k * 8 * m * o.mass, y: k * 3.4 * m * o.mass, z: dz / d * k * 8 * m * o.mass }, true); o.pv = b.linvel(); o.grace = 2; this.damage(o, x + dx * 0.6, 0.8, z + dz * 0.6, 6 + 18 * k, c.by); this.hurt(o, 55 * k * m, c.by); }
+    for (const o of this.cars.slice()) { if (o === c || o.mode === M.HELD) continue; const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz); if (d > 10 * big) continue; const k = 1 - d / (10 * big), b = this.free(o); if (o.by !== 'hero') { o.by = c.by; o.cause = c.cause; }
+      const m = o.big ? 0.4 : 1; b.applyImpulse({ x: dx / d * k * 8 * m * o.mass, y: k * 3.4 * m * o.mass, z: dz / d * k * 8 * m * o.mass }, true); o.pv = b.linvel(); o.grace = 2; app.rep.within(c.cause, () => { this.damage(o, x + dx * 0.6, 0.8, z + dz * 0.6, 6 + 18 * k, c.by); this.hurt(o, 55 * k * m, c.by); }); }
     const w = app.solids.resolveSphere({ x, y: y + 0.6, z }, 4.5); if (w && w.box && w.box.ref && w.box.ref.type === 'building') app.destruction.wallHit(w.box, x - w.nx * (4.5 - w.depth), 1.6, z - w.nz * (4.5 - w.depth), w.nx, 0, w.nz, { radius: 1.2, depth: 0.35, shatter: 7, debris: 0.4 });
     c.fire = 34 + c.r * 40;
   }
@@ -347,17 +347,17 @@ export class Traffic {
       if (sev > 9 && y < 1.2) { app.particles.dustBurst(x, Math.max(0.2, y), z, 0, 0.5, 0, 0.3, [0.5, 0.48, 0.44]); if (sev > 16) app.decals.add(0, x, z, 2.2 + sev * 0.05, 0.8); }
       const wall = sev > 8 && Math.abs(dy) < sev * 0.8 ? app.solids.resolveSphere({ x, y: Math.max(1, y), z }, 1.6) : null;
       if (wall && wall.box && wall.box.ref && wall.box.ref.type === 'building') app.destruction.wallHit(wall.box, x, Math.max(0.8, y), z, wall.nx, 0, wall.nz, { radius: Math.min(3.2, 0.7 + sev * 0.06), depth: Math.min(1.6, sev * 0.045), shatter: 2 + sev * 0.2, vel: { x: -dx, y: 0, z: -dz } });
-      if (c.by === 'hero' && c.occ && c.occ.alive && sev > 15) this._kill(c);
+      if ((c.by === 'hero' || c.by === 'rival') && c.occ && c.occ.alive && sev > 15) this._kill(c);
       if (sev > 22 && c.hp < 60 && c.burnT < 0) c.burnT = 0.4 + c.r * 2.5;
       app.crowd.alarm(x, z, 18 + sev, sev > 7 ? 2 : 1);
     }
     // people under or in front of it
     if (c.v > 3.5 && c.y < 2.5) for (const ag of app.crowd.around(c.x, c.z, c.rad + 1)) {
       if (ag.state === 5 || ag.state === 7) continue; this.toLocal(c, ag.x, ag.y + 0.9, ag.z, B); if (Math.abs(B.x) > c.hw + 0.35 || B.z < c.z0 - 0.35 || B.z > c.z1 + 0.35 || B.y < -0.6 || B.y > c.h + 0.6) continue;
-      const dead = c.v > 7; if (app.crowd.knock(ag, v.x * 0.85, 2.5 + Math.abs(v.y) * 0.2, v.z * 0.85, { dead, spin: 5 }) && c.by === 'hero') { app.particles.blood(ag.x, ag.y + 1, ag.z); app.rep.report({ type: EV.CIVILIAN_HURT, x: ag.x, y: ag.y, z: ag.z, killed: dead ? 1 : 0, hurt: dead ? 0 : 1, method: 'car', target: ag.kind || 'civilian', victim: ag, detail: { deliberate: !!c.warned } }); }
+      const dead = c.v > 7; if (app.crowd.knock(ag, v.x * 0.85, 2.5 + Math.abs(v.y) * 0.2, v.z * 0.85, { dead, spin: 5 }) && (c.by === 'hero' || c.by === 'rival')) { app.particles.blood(ag.x, ag.y + 1, ag.z); app.rep.report({ type: EV.CIVILIAN_HURT, x: ag.x, y: ag.y, z: ag.z, killed: dead ? 1 : 0, hurt: dead ? 0 : 1, method: c.by === 'rival' ? 'rival' : 'car', target: ag.kind || 'civilian', victim: ag, cause: c.cause, detail: { deliberate: !!c.warned } }); }
     }
     // the cars it runs into come loose too
-    if (c.v > 1.5) for (const o of this.near) { if (o === c || o.mode === M.DYN || o.mode === M.HELD || Math.abs(o.x - c.x) > c.rad + o.rad || Math.abs(o.z - c.z) > c.rad + o.rad || c.y > o.h + 1 || (o.unit && o.mode === M.SCRIPT && (c.v * c.mass < 24 * o.mass || (c.by !== 'hero' && c.v < 8)))) continue; if (this._touch(c, o, 0.12 + c.v * dt * 1.6)) { if (!o.by) o.by = c.by; this.free(o); o.grace = 0; } }
+    if (c.v > 1.5) for (const o of this.near) { if (o === c || o.mode === M.DYN || o.mode === M.HELD || Math.abs(o.x - c.x) > c.rad + o.rad || Math.abs(o.z - c.z) > c.rad + o.rad || c.y > o.h + 1 || (o.unit && o.mode === M.SCRIPT && (c.v * c.mass < 24 * o.mass || (c.by !== 'hero' && c.v < 8)))) continue; if (this._touch(c, o, 0.12 + c.v * dt * 1.6)) { if (!o.by) { o.by = c.by; o.cause = c.cause; } this.free(o); o.grace = 0; } }
     c.rest = c.v < 0.25 && b.isSleeping() || c.v < 0.12 ? c.rest + dt : 0;
     if (c.rest > 1.3 && c.occ && c.occ.alive && c.burnt < 1 && !c.daze) { c.daze = 1; this.bail(c); }
     if (t.y < -15) c.gone = true;
@@ -387,7 +387,7 @@ export class Traffic {
   }
 
   heat(c, x, y, z, dt) {
-    c.by = 'hero'; c.heat = Math.min(1, c.heat + dt * 0.9); this.hurt(c, dt * (c.big ? 30 : 42), 'hero');
+    c.by = 'hero'; this.app.rep.tag(c, c.x, c.y, c.z); c.heat = Math.min(1, c.heat + dt * 0.9); this.hurt(c, dt * (c.big ? 30 : 42), 'hero');
     c._ht = (c._ht || 0) - dt; if (c._ht <= 0) { c._ht = 0.22; this.V.dent(c.id, this.toLocal(c, x, y, z, A).x, A.y, A.z, 0.05); const m = A.z > 0 ? PANE.FRONT : PANE.REAR; if (A.y > c.h * 0.55 && this.V.breakGlass(c.id, m | (A.x > 0 ? PANE.LF | PANE.LR : PANE.RF | PANE.RR))) { this.app.particles.glassBurst(x, y, z, 0, 0.4, 0, 0.3); this.app.audio?.glass(x, y, z, 0.5); } }
     if (c.occ && c.mode === M.DRIVE && !c.bail) c.bail = 0.25; if (c.burnT > 1.2) c.burnT = 1.2;
   }
@@ -410,19 +410,19 @@ export class Traffic {
     out.n = n; return out;
   }
   punch(c, x, y, z, fx, fy, fz, power = 1) {
-    const b = this.free(c), k = (c.big ? 7 : 17) * power; c.by = 'hero'; this.damage(c, x, y, z, 17 * power, 'hero');
+    const b = this.free(c), k = (c.big ? 7 : 17) * power; c.by = 'hero'; this.app.rep.tag(c, c.x, c.y, c.z); this.damage(c, x, y, z, 17 * power, 'hero');
     b.applyImpulseAtPoint({ x: fx * k * c.mass, y: (Math.max(0, fy) * k + 3.6) * c.mass, z: fz * k * c.mass }, { x: x * 0.35 + c.x * 0.65, y: c.y + c.h * 0.42, z: z * 0.35 + c.z * 0.65 }, true); c.pv = b.linvel(); c.grace = 2;
     this.app.rep.report({ type: EV.PROPERTY, x, y, z, method: 'punch', detail: { what: 'car' } }); this.app.crowd.alarm(x, z, 38, 2);
   }
 
-  shock(x, y, z, R, power) {
-    for (const c of this.near.slice()) { const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || 0.1; if (d > R + 1 || Math.abs(c.y - y) > 3 || c.mode === M.HELD) continue; const k = Math.max(0.12, 1 - d / R) * (c.big ? 0.45 : 1) * power, b = this.free(c); c.by = 'hero';
-      b.applyImpulse({ x: dx / d * k * 13 * c.mass, y: k * 8.5 * c.mass, z: dz / d * k * 13 * c.mass }, true); b.applyTorqueImpulse({ x: dz / d * k * c.mass * 4, y: 0, z: -dx / d * k * c.mass * 4 }, true); c.pv = b.linvel(); c.grace = 2; this.damage(c, x + dx * 0.5, 0.6, z + dz * 0.5, 5 + 15 * k, 'hero'); }
+  shock(x, y, z, R, power, by = 'hero') {
+    for (const c of this.near.slice()) { const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || 0.1; if (d > R + 1 || Math.abs(c.y - y) > 3 || c.mode === M.HELD) continue; const k = Math.max(0.12, 1 - d / R) * (c.big ? 0.45 : 1) * power, b = this.free(c); if (by === 'hero') { c.by = 'hero'; this.app.rep.tag(c, c.x, c.y, c.z); } else { c.by = by; c.cause = null; }
+      b.applyImpulse({ x: dx / d * k * 13 * c.mass, y: k * 8.5 * c.mass, z: dz / d * k * 13 * c.mass }, true); b.applyTorqueImpulse({ x: dz / d * k * c.mass * 4, y: 0, z: -dx / d * k * c.mass * 4 }, true); c.pv = b.linvel(); c.grace = 2; this.damage(c, x + dx * 0.5, 0.6, z + dz * 0.5, 5 + 15 * k, by); }
   }
 
   // the car he can lay hands on
   reach(x, y, z, r) { let best = null, bd = r; for (const c of this.near) { if (c.mode === M.HELD) continue; this.toLocal(c, x, y, z, A); const d = Math.hypot(Math.max(0, Math.abs(A.x) - c.hw), Math.max(0, -A.y, A.y - c.h), Math.max(0, c.z0 - A.z, A.z - c.z1)); if (d < bd) { bd = d; best = c; } } this.reachD = bd; return best; }
-  lift(c) { if (c.slot) { c.slot.gone = true; c.slot.car = null; c.slot = null; } if (c.mode === M.DYN) c.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true); c.mode = M.HELD; c.v = 0; c.by = 'hero'; c.daze = 0; if (c.body) c.body.setEnabled(false); if (!this.loose.includes(c)) this.loose.push(c); c.alarmT = c.occ ? 0 : 12; }
+  lift(c) { if (c.slot) { c.slot.gone = true; c.slot.car = null; c.slot = null; } if (c.mode === M.DYN) c.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true); c.mode = M.HELD; c.v = 0; c.by = 'hero'; this.app.rep.tag(c, c.x, c.y, c.z); c.daze = 0; if (c.body) c.body.setEnabled(false); if (!this.loose.includes(c)) this.loose.push(c); c.alarmT = c.occ ? 0 : 12; }
   carry(c, x, y, z, q) { c.x = c.px = x; c.y = c.py = y; c.z = c.pz = z; c.q.copy(q); c.pq.copy(q); A.set(0, 0, 1).applyQuaternion(q); c.yaw = Math.atan2(A.x, A.z); }
   drop(c, vx, vy, vz, spin = 0) { const b = this._body(c); b.setEnabled(true); c.mode = M.LEFT; this.free(c, vx, vy, vz); if (spin) { A.set(-spin, 0.3, 0.4).applyQuaternion(c.q); b.setAngvel({ x: A.x, y: A.y, z: A.z }, true); } c.pv = b.linvel(); c.grace = 1; }
 
@@ -440,13 +440,13 @@ export class Traffic {
         else { const ex = hx - Math.abs(A.x), ey = y1 - A.y, ez = Math.min(A.z - za, zb - A.z); if (ey <= ex && ey <= ez) { B.set(0, 1, 0); C.x = ey + r; } else if (ex <= ez) { B.set(Math.sign(A.x) || 1, 0, 0); C.x = ex + r; } else { B.set(0, 0, A.z > m ? 1 : -1); C.x = ez + r; } }
         const dep = C.x; B.applyQuaternion(c.q); p.x += B.x * dep; p.y += B.y * dep; p.z += B.z * dep; this.toLocal(c, p.x, p.y, p.z, A);
         const vn = player.vel.x * B.x + player.vel.y * B.y + player.vel.z * B.z; if (!hit || dep > hit.depth) hit = { car: c, nx: B.x, ny: B.y, nz: B.z, depth: dep, vn };
-        if (B.y > 0.7 && vn < -7 && this._t - (c.ram || -9) > 0.4) { c.ram = this._t; const s = Math.min(34, -vn); c.by = 'hero'; this.free(c); this.damage(c, p.x, p.y - r, p.z, s * 0.9, 'hero'); this.V.dent(c.id, 0, c.h, 0.1, Math.min(0.5, s * 0.02)); this.app.rep.report({ type: EV.PROPERTY, x: c.x, y: 1, z: c.z, method: 'shockwave', detail: { what: 'car' } }); this.toLocal(c, p.x, p.y, p.z, A); }
+        if (B.y > 0.7 && vn < -7 && this._t - (c.ram || -9) > 0.4) { c.ram = this._t; const s = Math.min(34, -vn); c.by = 'hero'; this.app.rep.tag(c, c.x, c.y, c.z); this.free(c); this.damage(c, p.x, p.y - r, p.z, s * 0.9, 'hero'); this.V.dent(c.id, 0, c.h, 0.1, Math.min(0.5, s * 0.02)); this.app.rep.report({ type: EV.PROPERTY, x: c.x, y: 1, z: c.z, method: 'shockwave', detail: { what: 'car' } }); this.toLocal(c, p.x, p.y, p.z, A); }
       }
     }
     return hit;
   }
   _ram(c, p, player, sp) {
-    const k = Math.min(1, 34 / sp), m = c.big ? 0.35 : 0.8, b = this.free(c), v = player.vel; c.by = 'hero'; this.damage(c, p.x, p.y, p.z, Math.min(40, sp * 0.9), 'hero');
+    const k = Math.min(1, 34 / sp), m = c.big ? 0.35 : 0.8, b = this.free(c), v = player.vel; c.by = 'hero'; this.app.rep.tag(c, c.x, c.y, c.z); this.damage(c, p.x, p.y, p.z, Math.min(40, sp * 0.9), 'hero');
     b.applyImpulseAtPoint({ x: v.x * k * m * c.mass, y: (3 + Math.abs(v.y) * 0.2 * k + sp * 0.02) * c.mass * (c.big ? 0.5 : 1), z: v.z * k * m * c.mass }, { x: p.x * 0.3 + c.x * 0.7, y: c.y + c.h * 0.4, z: p.z * 0.3 + c.z * 0.7 }, true); c.pv = b.linvel(); c.grace = 2;
     if (sp > 60) this.hurt(c, 60, 'hero'); this.app.cam.addShake(0.4); this.app.crowd.alarm(c.x, c.z, 45, 2); this.app.rep.report({ type: EV.PROPERTY, x: c.x, y: 1, z: c.z, method: 'ram', detail: { what: 'car' } });
   }

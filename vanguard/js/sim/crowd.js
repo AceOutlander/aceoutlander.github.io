@@ -180,7 +180,7 @@ export class Crowd {
     if (ag.state === S.DOWN) { if (o.dead !== false) ag.dead = true; ag.lie = Math.max(ag.lie || 0, 3); return R.impulse(ag.id, vx * 0.5, vy * 0.5, vz * 0.5) || !ag.rising; }
     const live = o.dead === false || !!o.alive;          /* not killed by the blow: they are alive in the air, and what they land on decides the rest */
     if (!R.launch(ag.id, vx, vy, vz, o.spin !== undefined ? o.spin : 3, live ? { alive: true, noHang: !o.alive, fell: !!o.fell, clear: !!o.alive && o.by === 'hero' } : null)) return false;
-    ag.flung = live ? { by: o.by || null, method: o.method || 'throw', lie: o.lie || 0 } : null; ag.landed = null; ag.afloat = false; ag.hang = false;
+    ag.flung = live ? { by: o.by || null, method: o.method || 'throw', lie: o.lie || 0, cause: o.by === 'hero' ? this.app.rep.cause(ag.x, ag.y, ag.z) : null } : null; ag.landed = null; ag.afloat = false; ag.hang = false;
     ag.state = S.DOWN; ag.dead = !live; ag.speed = 0; ag.lie = o.lie || 3 + this.rng() * 4; ag.rising = false; ag.filming = false;
     this.app.audio?.punch(ag.x, ag.y + 1, ag.z, 0.9);
     return true;
@@ -198,7 +198,7 @@ export class Crowd {
     app.audio?.punch(x, y, z, Math.min(1.2, 0.35 + sev / 20)); if (!sea) app.particles.dustBurst(x, Math.max(gy, y - 0.6) + 0.05, z, 0, 1, 0, 0.2 + Math.min(0.5, sev / 40), [0.55, 0.53, 0.5], 5);
     if (out === 'dead') { ag.dead = true; app.particles.blood(x, y, z); }
     else { ag.lie = sea ? 1e9 : out === 'bad' ? 9 + this.rng() * 6 : (fl.lie || 1.2 + this.rng() * 1.4); ag.bad = out === 'bad'; ag.afloat = sea; }
-    if (fl.by === 'hero') app.rep.report({ type: 'civilian_hurt', x, y, z, killed: out === 'dead' ? 1 : 0, hurt: out === 'dead' ? 0 : 1, minor: out === 'light', method: fl.method, target: ag.kind || 'civilian', victim: ag });
+    if (fl.by === 'hero') app.rep.report({ type: 'civilian_hurt', x, y, z, killed: out === 'dead' ? 1 : 0, hurt: out === 'dead' ? 0 : 1, minor: out === 'light', method: fl.method, target: ag.kind || 'civilian', victim: ag, cause: fl.cause });          /* who saw him throw them, not who finds them */
   }
   // somebody flying through people takes them down with him, and it costs him half his speed
   _through(ag) {

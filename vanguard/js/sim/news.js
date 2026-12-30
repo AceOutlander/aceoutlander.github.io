@@ -15,6 +15,11 @@ const T = {
     e => `Tower comes down on ${e.place}, ${e.killed} killed. Officials point to "a structural fault"`,
     e => `${e.killed} dead as building collapses on ${e.place}. Vanguard seen firing at it, witnesses say`,
   ],
+  unknown: [
+    e => `${e.killed} dead on ${e.place} after ${e.how}. Cause unknown`,
+    e => `Police ask for witnesses on ${e.place}: ${e.killed} killed, "and nobody saw a thing"`,
+    e => `${cap(e.how)} on ${e.place} leaves ${e.killed} dead. Investigators have no explanation`,
+  ],
   down: [
     e => `Vanguard brings down a building on ${e.place}. At least ${e.killed} dead`,
     e => `${e.killed} killed on ${e.place}: "He just kept burning it until it fell"`,
@@ -45,6 +50,8 @@ const T = {
   missed: [e => `${cap(n2w(e.killed))} dead on ${e.place}. "We kept looking up," says neighbor`, e => `Where was Vanguard? ${cap(ppl(e.killed))} lost on ${e.place}`, e => `${e.place}: calls for help went unanswered. ${cap(n2w(e.killed))} dead`],
   ignored: [e => `Robbery on ${e.place} went ahead while Vanguard watched, say witnesses`],
   caught: [e => `${cap(ppl(e.killed || 1))} dead on ${e.place}, caught between Vanguard and ${e.foe}`, e => `The fight reaches ${e.place}. ${cap(ppl(e.killed || 1))} killed`],
+  hurt_rival: [e => `${e.foe} ${e.killed ? 'kills' : 'injures'} ${e.n > 1 ? e.n + ' bystanders' : 'a bystander'} on ${e.place} while fighting Vanguard`, e => `"That was not Vanguard." Witnesses on ${e.place} blame ${e.foe} for ${e.n > 1 ? e.n + ' casualties' : 'the casualty'}`, e => `Government weapon ${e.foe} under fire after ${e.n > 1 ? e.n + ' people are' : 'a bystander is'} ${e.killed ? 'killed' : 'hurt'} on ${e.place}`],
+  wreck_rival: [e => `${e.foe} leaves damage on ${e.place}. Residents: "Vanguard was only getting out of the way"`, e => `Damage on ${e.place} was ${e.foe}'s doing, not Vanguard's, say witnesses`, e => `Who pays for ${e.place}? City sends the bill to whoever sent ${e.foe}`],
   down_rival: [e => `${e.foe} cuts down a building on ${e.place} to stop Vanguard. ${e.killed} dead`, e => `${e.killed} killed on ${e.place}. This time it was not Vanguard: it was the one sent to stop him`],
   rival: {
     warns: [e => `Second flier seen talking to Vanguard above ${e.place}. No one will say who it is`],
@@ -88,13 +95,14 @@ export class News {
     let key = null, tone = 'neutral', list;
     if (ev.type === EV.MISSION) { if (ev.outcome !== 'failed' || !(ev.killed || ev.detail?.ran)) return; key = ev.killed ? 'missed' : 'ran'; tone = 'bad'; }
     else if (ev.type === EV.ESCALATION) { list = T.esc[ev.detail.level]; tone = ev.detail.level >= 2 ? 'bad' : 'neutral'; if (!list || (ev.detail.cover && ev.detail.level > 1)) return; }
+    else if (ev.unknown && ev.killed && ev.type === EV.CIVILIAN_HURT && ev.method !== 'rubble') { key = 'unknown'; e.how = { car: 'a car came down out of the sky', explosion: 'a car exploded', debris: 'something heavy flew across the street', throw: 'a fall nobody can explain' }[ev.method] || 'an accident nobody can explain'; }          /* it is news; who did it is not known */
     else if (!ev.witnesses && ev.type !== EV.LEAK && ev.type !== EV.RIVAL) return;                   // nobody saw: no story
     else switch (ev.type) {
       case EV.RESCUE: key = 'rescue'; tone = 'good'; break;
       case EV.CRIME_STOPPED: key = ev.lethal ? (feared ? 'lethal_feared' : 'lethal_loved') : ev.method === 'arrest' ? 'arrest' : ev.method === 'released' ? 'released' : ev.method === 'knockout' ? 'knockout' : 'scare'; tone = ev.lethal && feared ? 'bad' : 'good'; break;
-      case EV.CIVILIAN_HURT: if (ev.method === 'rival' || ev.method === 'conductor') return; if (ev.duel) { if (!ev.killed) return; key = 'caught'; e.foe = this.app.rival?.name || 'HALCYON'; tone = 'bad'; break; } if (ev.target === 'cuffed') { key = ev.killed ? 'cuffed_killed' : 'cuffed_hurt'; tone = 'bad'; break; } key = !ev.killed ? (loved ? 'bruised_loved' : 'bruised') : loved ? 'hurt_cover' : feared ? 'hurt_feared' : 'hurt_doubt'; tone = loved ? 'cover' : 'bad'; break;
+      case EV.CIVILIAN_HURT: if (ev.method === 'conductor') return; if (ev.method === 'rival') { if (!ev.killed && Math.random() < 0.5) return; key = 'hurt_rival'; e.foe = ev.detail?.foe || this.app.rival?.name || 'HALCYON'; e.n = (ev.killed || 0) + (ev.hurt || 0); tone = 'bad'; break; } if (ev.duel) { if (!ev.killed) return; key = 'caught'; e.foe = this.app.rival?.name || 'HALCYON'; tone = 'bad'; break; } if (ev.target === 'cuffed') { key = ev.killed ? 'cuffed_killed' : 'cuffed_hurt'; tone = 'bad'; break; } key = !ev.killed ? (loved ? 'bruised_loved' : 'bruised') : loved ? 'hurt_cover' : feared ? 'hurt_feared' : 'hurt_doubt'; tone = loved ? 'cover' : 'bad'; break;
       case EV.BUILDING_DOWN: if (ev.method === 'conductor') return; if (ev.method === 'rival') { key = 'down_rival'; e.foe = this.app.rival?.name || 'HALCYON'; tone = 'bad'; this.big = this.app.time; break; } key = loved ? 'down_loved' : 'down'; tone = loved ? 'cover' : 'bad'; this.big = this.app.time; break;
-      case EV.PROPERTY: if (Math.random() < 0.6 || (this.big && this.app.time - this.big < 45)) return; key = feared ? 'property_feared' : 'property_loved'; tone = feared ? 'bad' : 'cover'; break;
+      case EV.PROPERTY: if (ev.theirs) { if (Math.random() < 0.7 || (this.rivalT && this.app.time - this.rivalT < 40)) return; this.rivalT = this.app.time; key = 'wreck_rival'; e.foe = ev.detail?.foe || this.app.rival?.name || 'HALCYON'; tone = 'neutral'; break; } if (Math.random() < 0.6 || (this.big && this.app.time - this.big < 45)) return; key = feared ? 'property_feared' : 'property_loved'; tone = feared ? 'bad' : 'cover'; break;
       case EV.INTIMIDATE: if (Math.random() < 0.4) return; key = 'intimidate'; tone = 'cover'; break;
       case EV.ATTACK_POLICE: key = ev.killed ? 'police' : 'shoved'; tone = 'bad'; break;
       case EV.ATTACK_MILITARY: key = 'military'; tone = 'bad'; break;

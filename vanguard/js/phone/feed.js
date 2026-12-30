@@ -16,7 +16,7 @@ export function categoryOf(ev) {
     case 'rescue': return 'rescue';
     case 'crime_stopped': return ev.method === 'arrest' ? 'arrest' : ev.method === 'released' ? 'released' : ev.method === 'knockout' ? 'knockout' : ev.method === 'scare' ? 'scare' : 'lethal_thug';
     case 'crime_ignored': return 'ignored';
-    case 'civilian_hurt': if (ev.target === 'cuffed') return ev.killed > 0 ? 'cuffed_killed' : 'cuffed_hurt'; if (ev.method === 'rival') return 'rival_tower'; if (ev.duel) return 'rival'; return ev.killed > 0 ? 'killed' : 'hurt';
+    case 'civilian_hurt': if (ev.target === 'cuffed') return ev.killed > 0 ? 'cuffed_killed' : 'cuffed_hurt'; if (ev.method === 'rival') return ev.detail?.tower ? 'rival_tower' : 'rival_hurt'; if (ev.duel) return 'rival'; return ev.killed > 0 ? 'killed' : 'hurt';
     case 'attack_police': return 'police';
     case 'attack_military': return 'military';
     case 'property': return 'property';
@@ -37,7 +37,7 @@ export function categoryOf(ev) {
 }
 const GOOD = new Set(['rescue', 'arrest', 'knockout', 'scare', 'selfie', 'speech', 'plane_saved', 'plane_hard']);
 const WEIGHT = { released: 2, cuffed_hurt: 3, cuffed_killed: 4.4, rescue: 3, arrest: 2.4, knockout: 2.2, scare: 1.6, lethal_thug: 2.6, ignored: 1.4, hurt: 2.6, killed: 4, police: 3.6, military: 3.4, property: 0.9, building_down: 5, intimidate: 1.5, flyby: 0.6, selfie: 1, speech: 0.7,
-  escalation: 1.6, leak: 3.4, rival: 5, rival_warn: 2.6, rival_return: 5, rival_beaten: 2.2, rival_tower: 3.4, rival_killed: 6, rival_spared: 6, rival_humiliated: 6, rival_wins: 6, rival_ally: 4, rival_break: 5, lowtide: 3, lowtide_end: 2.4, lowtide_heard: 3, stillwater: 3, stillwater_broken: 3, stillwater_worked: 5, plane_saved: 6, plane_hard: 5.5, plane_failed: 5, plane_ignored: 6, plane_absent: 5, mission: 1.2, mission_failed: 2.4 };
+  escalation: 1.6, leak: 3.4, rival: 5, rival_warn: 2.6, rival_return: 5, rival_beaten: 2.2, rival_tower: 3.4, rival_hurt: 2.8, rival_killed: 6, rival_spared: 6, rival_humiliated: 6, rival_wins: 6, rival_ally: 4, rival_break: 5, lowtide: 3, lowtide_end: 2.4, lowtide_heard: 3, stillwater: 3, stillwater_broken: 3, stillwater_worked: 5, plane_saved: 6, plane_hard: 5.5, plane_failed: 5, plane_ignored: 6, plane_absent: 5, mission: 1.2, mission_failed: 2.4 };
 
 export class Feed {
   constructor(app, seed = 1) {
@@ -180,6 +180,12 @@ export class Feed {
   _later(delay, make, pri = 1) { this.queue.push({ at: this.time + delay, make, pri }); }
 
   // One scheduled post in a voice about an event.
+  // something terrible happened and nobody saw who: people guess
+  _unknown(ev) {
+    const r = this.rng, place = ev.place || 'downtown', n = ev.killed || 0, what = ev.type === 'building_down' ? 'that building' : { car: 'that car', explosion: 'the explosion' }[ev.method] || 'what happened';
+    const lines = [`Does anybody know what happened on ${place}? ${n ? n + ' dead' : 'People are hurt'} and nobody saw anything.`, `They are saying "cause unknown" about ${what} on ${place}. Things do not just do that.`, `No footage of ${place} at all? In this city? Somebody is sitting on a video.`, `My cousin lives near ${place}. Says there was a noise and then ${what}. No one in the sky. No one anywhere.`, `Gas main. Bad concrete. Or you-know-who. Pick one, nobody can prove any of it. #${place.replace(/[^A-Za-z0-9]/g, '')}`];
+    const k = Math.floor(r() * lines.length); for (let i = 0; i < (n > 2 || ev.type === 'building_down' ? 2 : 1); i++) { const text = lines[(k + i * 2) % lines.length]; this._later(10 + i * 25 + r() * 20, () => this.post({ author: this._witness(), text, tone: 'neutral', weight: 1.2 })); }
+  }
   _say(ev, cat, voice, delay, opts = {}) {
     this._later(delay, () => {
       if (voice === 'H' && this.time < this.silenced && this.rng() < 0.75) return;         // critics have gone quiet
@@ -213,10 +219,10 @@ export class Feed {
 
   onEvent(ev) {
     if (ev.type === 'post') return;
-    const cat = categoryOf(ev); if (!cat) return;
+    const cat = categoryOf(ev); if (!cat || (ev.theirs && ev.type === 'property')) return;
     if (ev.type === 'leak' && ev.detail?.of && !ev.snapshot) { const src = this.app.log.events.find(e => e.id === ev.detail.of); if (src?.snapshot) ev.snapshot = src.snapshot; }
     const seen = ev.witnesses > 0 || ev.public || ev.type === 'leak' || ev.type === 'escalation' || ev.type === 'rival' || ev.type === 'lowtide' || ev.type === 'stillwater' || ev.type === 'plane' || ev.type === 'mission';
-    if (!seen) return;                                                      // nobody saw it: the feed never hears of it
+    if (!seen) { if (ev.unknown && (ev.killed || ev.type === 'building_down') && ev.method !== 'rubble') this._unknown(ev); return; }          /* nobody saw it: the feed hears that it happened, never who */
     const r = this.rng, w = WEIGHT[cat] || 1, big = w >= 2.4;
     // small things are not always worth a post
     if (w < 1 && r() < 0.55) return;

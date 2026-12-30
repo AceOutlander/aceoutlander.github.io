@@ -359,16 +359,16 @@ export class Powers {
     if (h.kind === 'plane') { app.airliners.letGo(); return; }
     if (h.kind === 'big') { h.c.held = false; if (h.big.throw) { h.big.throw(aim); app.hero.once(app.hero.first('throw_overhead', 'throw_one_hand'), 0.05, 1.7); app.audio?.whoosh(p.pos.x, p.pos.y, p.pos.z, 1.2); } else h.big.release?.(); return; }
     if (h.kind === 'prop') {
-      const o = h.p, up = p.mode === 'ground' ? Math.max(aim.y + 0.06, 0.05) : aim.y, s = (o.mass > 900 ? 34 : o.mass > 250 ? 48 : 62) * F; app.props.release(o, aim.x * s + p.vel.x, up * s + 1.5 + p.vel.y, aim.z * s + p.vel.z, o.long ? 0.6 : 5);
+      const o = h.p, up = p.mode === 'ground' ? Math.max(aim.y + 0.06, 0.05) : aim.y, s = (o.mass > 900 ? 34 : o.mass > 250 ? 48 : 62) * F; app.props.release(o, aim.x * s + p.vel.x, up * s + 1.5 + p.vel.y, aim.z * s + p.vel.z, o.long ? 0.6 : 5); o.causeT = -9; app.rep.tag(o, p.pos.x, p.pos.y, p.pos.z);
       app.hero.once(app.hero.first('throw_overhead', 'throw_one_hand'), 0.05, 1.7); app.audio?.whoosh(o.x, o.y, o.z, 1.2); app.cam.addShake(0.18);
-      app.rep.report({ type: EV.PROPERTY, x: p.pos.x, y: p.pos.y, z: p.pos.z, method: 'throw', detail: { what: o.sp.tree ? 'tree' : 'street' } }); app.crowd.alarm(p.pos.x, p.pos.z, 32, 2);
+      app.rep.report({ type: EV.PROPERTY, x: p.pos.x, y: p.pos.y, z: p.pos.z, method: 'throw', cause: o.cause, detail: { what: o.sp.tree ? 'tree' : 'street' } }); app.crowd.alarm(p.pos.x, p.pos.z, 32, 2);
       return;
     }
     if (h.kind === 'car') {
-      const c = h.car, up = p.mode === 'ground' ? Math.max(aim.y + 0.1, 0.06) : aim.y, s = (c.big ? 30 : 46) * F; c.by = 'hero';
+      const c = h.car, up = p.mode === 'ground' ? Math.max(aim.y + 0.1, 0.06) : aim.y, s = (c.big ? 30 : 46) * F; c.by = 'hero'; c.causeT = -9; app.rep.tag(c, p.pos.x, p.pos.y, p.pos.z);
       app.traffic.drop(c, aim.x * s + p.vel.x, up * s + 1.5 + p.vel.y, aim.z * s + p.vel.z, 1.6);
       app.hero.once(app.hero.first('throw_overhead', 'throw_one_hand'), 0.05, 1.7); app.audio?.whoosh(c.x, c.y, c.z, 1.4); app.cam.addShake(0.25);
-      app.rep.report({ type: EV.PROPERTY, x: p.pos.x, y: p.pos.y, z: p.pos.z, method: 'throw', detail: { what: 'car' } }); app.crowd.alarm(p.pos.x, p.pos.z, 45, 2);
+      app.rep.report({ type: EV.PROPERTY, x: p.pos.x, y: p.pos.y, z: p.pos.z, method: 'throw', cause: c.cause, detail: { what: 'car' } }); app.crowd.alarm(p.pos.x, p.pos.z, 45, 2);
       return;
     }
     if (h.kind === 'person') {
@@ -401,8 +401,8 @@ export class Powers {
     app.fx.ring(x, y, z, R * 1.15); app.rival?.shocked(x, y, z, R); app.conductor?.shocked(x, y, z, R);
     app.debris.blast?.(x, y, z, R, 9 * power);
     app.traffic.shock(x, y, z, R, power); app.props.blast(x, y, z, R, power * 0.8, { by: 'hero' });
-    if (hurt || killed) { app.hits.swing({ kind: 'landing', what: `${hurt} knocked over${killed ? ', ' + killed + ' killed' : ''}` }); for (const k in by) app.rep.report({ type: EV.CIVILIAN_HURT, x, y, z, killed: by[k][0], hurt: by[k][1], method: 'shockwave', target: k }); }
-    else app.rep.report({ type: EV.PROPERTY, x, y, z, method: 'shockwave', detail: { what: 'street' } });
+    if (hurt || killed) { app.hits.swing({ kind: 'landing', what: `${hurt} knocked over${killed ? ', ' + killed + ' killed' : ''}` }); for (const k in by) app.rep.report({ type: EV.CIVILIAN_HURT, x, y, z, killed: by[k][0], hurt: by[k][1], method: 'shockwave', target: k, cause: app.rep.cause(x, y, z) }); }
+    else app.rep.report({ type: EV.PROPERTY, x, y, z, method: 'shockwave', cause: app.rep.cause(x, y, z), detail: { what: 'street' } });
   }
 
   // The stare has one target: whoever he looks at. A criminal loses his nerve, and the street knows whose side he is on.

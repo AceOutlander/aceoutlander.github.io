@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { texture, uv, uniform, vec3, float } from 'three/tsl';
 import { Hark, SW, SH } from './hark.js';
 import { Feed } from './feed.js';
+import { PhoneOS } from './os.js';
 import { EV } from '../core/events.js';
 import { settings, saveSettings } from '../core/settings.js';
 
@@ -29,7 +30,7 @@ export class Phone {
     this.isOpen = false; this.t = 0; this.mode = 'read';      // 'read' | 'selfie'
     this.canvas = document.createElement('canvas'); this.canvas.width = SW; this.canvas.height = SH;
     this.feed = new Feed(app, app.seed || 1);
-    this.ui = new Hark(app, this.feed, this.canvas);
+    this.ui = new Hark(app, this.feed, this.canvas); this.os = new PhoneOS(app, this, this.ui); this.ui.os = this.os;
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.generateMipmaps = false; this.tex.minFilter = THREE.LinearFilter; this.tex.magFilter = THREE.LinearFilter;
     this.bright = uniform(0);
@@ -107,6 +108,7 @@ export class Phone {
     if (this.app.titleMode) return;
     this.isOpen = true; this.mode = 'read'; this.pending = 0;
     this._attach('hand_l'); this.group.visible = true;
+    if (tab) this.os.open(tab === 'map' ? 'map' : 'hark');
     this.ui.open(tab || (this.app.missions?.open().length ? this.ui.tab : this.ui.tab));
     this.app.input.phoneMode = true;
     this.app.audio?.ui('tap');
@@ -142,7 +144,7 @@ export class Phone {
     this.bright.value = 2.7 * Math.min(1, this.t * 1.6);
     this.light.intensity = this.group.visible ? 0.42 * this.t : 0;
     if (this.group.visible) this.lightAt.getWorldPosition(this.light.position);
-    this.feed.update(dt);
+    this.feed.update(dt); this.os.tick(dt);
     if (!this.group.visible) return;
     if (this.isOpen && this.mode === 'selfie') { this.bright.value = 0.6; return; }       // the snapshots module reads the taps
     if (this.isOpen && this.mode === 'read') {

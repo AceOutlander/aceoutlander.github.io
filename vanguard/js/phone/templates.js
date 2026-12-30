@@ -272,6 +272,13 @@ export const T = {
     M: ['government: we built the perfect weapon\nVanguard: [new punching bag|cute]'],
     F: { feared: ['[Told you|Nothing can stop him].'], split: ['[Now show us who you are|It is over. Let them live].'], loved: ['[OUR HERO|THAT IS OUR GUY]!!! {tag}'] },
   },
+  rival_hurt: {
+    N: ['{FOE} injures bystanders {where} while fighting Vanguard. Officials decline to comment.', 'Questions for whoever sent {FOE}: people are hurt {where}, and it was not Vanguard who hurt them.'],
+    W: ['That was {FOE}. NOT Vanguard. [I saw it|I was standing right there]. {place}.', '{FOE} [threw it|did that]. [People are down|There are people on the ground] on {st}.', '[He was only dodging|Vanguard never touched them]. It was the other one. {place}.'],
+    H: ['Sent to protect us. [Look at {st}|Look at the street]. [Protected|Very protected].'],
+    C: ['Nobody asked who pays when the "safe" one misses. {FOE}.'],
+    F: { feared: ['[Two of them now|Now there are two]. [Stay inside|Do not go out].'], split: ['[At least one of them was trying not to hit anybody|One of them was being careful]. Guess which.'], loved: ['Vanguard [was shielding people|stood in front of people]. {FOE} was the one swinging.'] },
+  },
   rival_tower: {
     N: ['{FOE} brings down a building {where} during the fight. Officials decline to say who gave permission.'],
     W: ['It was not Vanguard. {FOE} [cut it open|did it on purpose]. {place}.', 'the building on {st} [came down ON him|fell towards him]. [There were people in there|People were still inside].', '[Dust everywhere|I cannot see my own hands]. {place}. [Which one of them did this|They are both insane].'],

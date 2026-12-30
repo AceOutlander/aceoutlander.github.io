@@ -22,7 +22,7 @@ export class Hark {
     feed.on(p => this._arrived(p));
   }
 
-  get key() { return this.detail ? 'detail' : this.sheet ? 'sheet' : this.tab; }
+  get key() { if (this.os?.front) return this.os.key; return this.detail ? 'detail' : this.sheet ? 'sheet' : this.tab; }
 
   open(tab) { if (tab) { this.tab = tab; this.detail = null; this.sheet = null; } if (this.tab === 'feed' && (this.sc.feed || 0) < 40) this.feed.unread = 0; this.dirty = true; }
 
@@ -58,7 +58,8 @@ export class Hark {
   }
 
   back() {
-    if (this.sheet) this.sheet = null; else if (this.detail) this.detail = null; else if (this.filter) this.filter = null; else return false;
+    if (this.os?.front) { const r = this.os.back(); this.dirty = true; if (r) this.app.audio?.ui('tap'); return r; }
+    if (this.sheet) this.sheet = null; else if (this.detail) this.detail = null; else if (this.filter) this.filter = null; else if (this.os) this.os.home(); else return false;
     this.dirty = true; this.app.audio?.ui('tap'); return true;
   }
 
@@ -223,11 +224,11 @@ export class Hark {
   draw() {
     const g = this.g; this.regions.length = 0;
     g.fillStyle = C.bg; g.fillRect(0, 0, SW, SH);
-    g.save(); g.beginPath(); g.rect(0, TOP, SW, BOTTOM - TOP); g.clip();
+    if (this.os?.front) this.os.draw(this); else { g.save(); g.beginPath(); g.rect(0, TOP, SW, BOTTOM - TOP); g.clip();
     const k = this.key;
     if (k === 'feed') this.drawFeed(); else if (k === 'detail') this.drawDetail(); else if (k === 'trend') this.drawTrend(); else if (k === 'calls') this.drawCalls(); else if (k === 'map') this.drawMap(); else if (k === 'family') drawFamily(this, TOP, BOTTOM); else if (k === 'me') this.drawMe(); else if (k === 'sheet') this.drawSheet();
     g.restore();
-    this.chrome();
+    this.chrome(); }
     if (this.note) { const a = Math.min(1, this.note.t * 3); g.globalAlpha = a; this.font(24, 600); const tw = Math.min(SW - 60, g.measureText(this.note.text).width + 48); this.rr((SW - tw) / 2, BOTTOM - 76, tw, 54, 27); g.fillStyle = '#ece8df'; g.fill(); g.fillStyle = '#0c0d11'; g.textAlign = 'center'; g.fillText(this.note.text, SW / 2, BOTTOM - 41, tw - 30); g.textAlign = 'left'; g.globalAlpha = 1; }
     // the thumb
     const P = this.ptr;
@@ -293,7 +294,7 @@ export class Hark {
       if (badge && !on) { this.font(18, 700); const t = badge > 99 ? '99+' : String(badge), bw = Math.max(28, g.measureText(t).width + 16); this.rr(cx + 10, BOTTOM + 12, bw, 28, 14); g.fillStyle = id === 'calls' ? C.red : C.accent; g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(t, cx + 10 + bw / 2, BOTTOM + 33); g.textAlign = 'left'; }
       this.hit(i * tw, BOTTOM, tw, SH - BOTTOM, () => { if (this.tab === id && !this.detail && !this.sheet) this.scT[id] = 0; this.tab = id; this.detail = null; this.sheet = null; this.filter = id === 'feed' ? this.filter : null; if (id === 'feed') this.feed.unread = 0; });
     });
-    g.fillStyle = '#3a3d48'; this.rr(SW / 2 - 90, SH - 16, 180, 7, 4); g.fill();
+    g.fillStyle = '#3a3d48'; this.rr(SW / 2 - 90, SH - 16, 180, 7, 4); g.fill(); if (this.os) this.hit(SW / 2 - 150, SH - 30, 300, 30, () => this.os.home());
   }
 
   drawFeed() {
@@ -410,7 +411,7 @@ export class Hark {
     const t = app.time;
     for (const e of app.log.events) {
       if (!e.pos || !e.public || t - e.time > 400 || e.type === 'speech' || e.type === 'escalation') continue;
-      const bad = ['civilian_hurt', 'attack_police', 'attack_military', 'building_down', 'property', 'intimidate', 'leak'].includes(e.type) || e.method === 'lethal';
+      const bad = ['civilian_hurt', 'attack_police', 'attack_military', 'building_down', 'property', 'intimidate', 'leak'].includes(e.type) || e.method === 'lethal'; if (this.mapF === 'calls' || (this.mapF === 'bad' && !bad) || (this.mapF === 'good' && bad)) continue;
       g.globalAlpha = Math.max(0.25, 1 - (t - e.time) / 400); g.fillStyle = bad ? C.red : C.gold; g.beginPath(); g.arc(X(e.pos.x), Y(e.pos.z), 8, 0, 7); g.fill(); g.globalAlpha = 1;
     }
     for (const m of app.missions?.list || []) if (m.state === 'open' || m.state === 'active') {
@@ -432,6 +433,12 @@ export class Hark {
     this.font(21, 500); g.fillStyle = 'rgba(236,232,223,0.75)'; g.fillText('Tap to mark, drag to move, scroll to zoom.', PAD + 6, TOP + 34);
     if (this.mapPan) { this.rr(SW - 190, BOTTOM - 62, 172, 46, 23); g.fillStyle = 'rgba(12,13,17,0.85)'; g.fill(); g.fillStyle = C.text; this.font(21, 600); g.textAlign = 'center'; g.fillText('Back to me', SW - 104, BOTTOM - 32); g.textAlign = 'left'; this.hit(SW - 190, BOTTOM - 68, 172, 58, () => { this.mapPan = null; }); }
     if (w) { this.rr(SW - 190, TOP + 12, 172, 46, 23); g.fillStyle = 'rgba(12,13,17,0.85)'; g.fill(); g.fillStyle = C.text; this.font(21, 600); g.textAlign = 'center'; g.fillText('Clear mark', SW - 104, TOP + 42); g.textAlign = 'left'; this.hit(SW - 190, TOP + 6, 172, 58, () => { app.waypoint = null; }); }
+    // pins he has kept, what the dots show, and the way home
+    const os = this.os, marks = os?.s.marks || []; for (const m of marks) { const px = X(m.x), py = Y(m.z); if (px < -20 || px > SW + 20 || py < TOP || py > BOTTOM) continue; g.fillStyle = C.teal; g.beginPath(); g.arc(px, py, 11, 0, 7); g.fill(); g.fillStyle = '#04211d'; g.beginPath(); g.arc(px, py, 4, 0, 7); g.fill(); this.font(19, 600); g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 4; g.strokeText(m.label, px + 16, py + 6); g.fillText(m.label, px + 16, py + 6); this.hit(px - 22, py - 22, 44, 44, () => { if (w && Math.hypot(w.x - m.x, w.z - m.z) < 2) { marks.splice(marks.indexOf(m), 1); app.waypoint = null; this.note = { text: 'Pin removed', t: 2 }; } else { app.waypoint = { x: m.x, z: m.z, label: m.label, t: app.time }; this.note = { text: 'Marked: ' + m.label, t: 2 }; } }); }
+    { let cx2 = PAD; this.font(19, 600); for (const [id, label] of [['', 'All'], ['calls', 'Calls only'], ['bad', 'Trouble'], ['good', 'Good deeds']]) { const on = (this.mapF || '') === id, tw = g.measureText(label).width + 28; this.rr(cx2, TOP + 48, tw, 38, 19); g.fillStyle = on ? C.text : 'rgba(12,13,17,0.85)'; g.fill(); g.fillStyle = on ? C.bg : C.text; g.fillText(label, cx2 + 14, TOP + 74); this.hit(cx2, TOP + 44, tw, 46, () => { this.mapF = id; }); cx2 += tw + 8; } }
+    const pill = (x, label, fn) => { this.rr(x, BOTTOM - 62, 172, 46, 23); g.fillStyle = 'rgba(12,13,17,0.85)'; g.fill(); g.fillStyle = C.text; this.font(21, 600); g.textAlign = 'center'; g.fillText(label, x + 86, BOTTOM - 32); g.textAlign = 'left'; this.hit(x, BOTTOM - 68, 172, 58, fn); };
+    if (app.home) pill(PAD, 'Fly home', () => { app.phone.close(); app.home.goto(); });
+    if (w && os && !marks.some(m => Math.hypot(w.x - m.x, w.z - m.z) < 2)) pill(PAD + 184, 'Keep as pin', () => { marks.push({ x: w.x, z: w.z, label: w.label }); if (marks.length > 5) marks.shift(); this.note = { text: 'Pinned: ' + w.label, t: 2 }; os.save(); });
   }
 
   drawMe() {

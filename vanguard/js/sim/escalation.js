@@ -38,7 +38,7 @@ export class Escalation {
   }
 
   onEvent(ev) {
-    if (!ev || (!ev.witnesses && ev.type !== EV.LEAK)) return;
+    if (!ev || ev.theirs || (!ev.witnesses && ev.type !== EV.LEAK)) return;          /* what the other one broke is not held against him */
     let add = 0;
     switch (ev.type) {
       case EV.CIVILIAN_HURT: add = ev.minor ? 1.5 + (ev.hurt || 0) : 10 * (ev.killed || 0) + 4 * (ev.hurt || 0); break;          /* one accident brings nobody; the third in a row does */

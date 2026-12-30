@@ -71,3 +71,15 @@ export const TIDE = {
   who: 'LOW TIDE', q: 'Go on, then. We knew that you would hear the transmitter. There are three of us here, and nine hundred who are not here.',
   a: [['Burn the transmitter', 'You have had your last broadcast.', 'We have another one. We always have another one.'], ['Let them speak', 'Go on. Say it to my face. All of it.', '...You are not going to... All right. All right. My sister was on Brandt Avenue.'], ['Hand them to the police', 'Hands where I can see them. You will tell it to a judge.', 'A judge! He still thinks that there is one.']],
 };
+
+// They say they protect people. What they say when they break something themselves, when they hold back, and when he says so out loud.
+Object.assign(SAY, {
+  oops: ['No. That was not meant to happen.', 'That one is mine. I will answer for it.', 'Careful. CAREFUL. There are people in there.'],
+  oops_hurt: ['No, no, no. Somebody help them. Somebody get to them!', 'I did that. That was me. Get them out of here.', 'They were not supposed to be near this.'],
+  oops_tower: ['...What did I just do.', 'That was supposed to be empty. They told me it would be empty.', 'Look at it. I did that. Not you. Me.'],
+  pull: ['Not through a building. Not for you.', 'There are people behind that wall.', 'I am not flying through somebody\'s kitchen to reach you.'],
+  away: ['Not here. Too many people. Over there.', 'We do this somewhere nobody lives.', 'Away from them. Now.'],
+  hyp: ['...I know. I KNOW.', 'Do not. Do not say that to me. Not you.', 'I was made to stop you. Nobody told me what it would cost them.'],
+  recalled: ['They are calling me back. They have seen the footage. So have I.', 'I am being pulled out. Look at this street. I did this.'],
+});
+export const HYP = ['You came here to protect them. Look around you.', 'Who is the dangerous one now?', 'That was not me. Everybody saw that it was not me.', 'They sent you to save this street. Count what is left of it.'];

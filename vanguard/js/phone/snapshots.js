@@ -4,6 +4,7 @@
 // A deed nobody saw gets no picture, unless it is one of the few that leak: then a long, blurred shot from far off.
 import * as THREE from 'three/webgpu';
 import { EV } from '../core/events.js';
+import { sceneInfo } from './apps_cam.js';
 
 const W = 448, H = 336;
 const WANT = new Set([EV.RESCUE, EV.CRIME_STOPPED, EV.CIVILIAN_HURT, EV.ATTACK_POLICE, EV.ATTACK_MILITARY, EV.BUILDING_DOWN, EV.INTIMIDATE, EV.PLANE, EV.RIVAL, EV.CRIME_IGNORED]);
@@ -181,11 +182,22 @@ export class Snapshots {
     app.hud?.toast('Selfie', `${app.input.label('punch')} take the picture · ${app.input.label('heat')} cancel`);
   }
 
-  endSelfie() { const ph = this.app.phone; this.selfieOn = false; if (ph.isOpen) { ph.mode = 'read'; ph._attach('hand_l'); } }
+  // The Lens app: front camera, back camera or a three-second clip. The picture goes back to the phone, which decides
+  // what to do with it; `info` is what was really in front of the lens.
+  shoot(kind, done) {
+    const app = this.app, ph = app.phone; if (!ph.isOpen) ph.open(); this.job = { kind, done }; this.rec = null; this.rear = kind !== 'selfie';
+    ph.mode = 'selfie'; ph._attach('hand_r'); this.selfieOn = true; this._tap = true;
+    if (this.rear) { const d = app.gfx.camera.getWorldDirection(new THREE.Vector3()); this.ry = Math.atan2(d.x, d.z); this.rp = Math.asin(Math.max(-1, Math.min(1, d.y))) * 0.5; }
+    app.hud?.toast(kind === 'clip' ? 'Video clip' : kind === 'photo' ? 'Photo' : 'Selfie', app.input.label('punch') + (kind === 'clip' ? ' start recording · ' : ' take the picture · ') + app.input.label('heat') + ' cancel' + (this.rear ? ' · move the mouse to aim' : ''));
+  }
+  _shot(fin) { const app = this.app, cam = app.gfx.camera, selfie = !this.rear; this.queue.unshift({ camera: { position: cam.position.clone(), quaternion: cam.quaternion.clone() }, fov: selfie ? 64 : 60, at: 0, shake: 0.25, kind: 'selfie', done: img => fin(img, sceneInfo(app, this.cam, selfie)) }); }
+
+  endSelfie() { const ph = this.app.phone; this.selfieOn = false; this.rear = false; this.job = null; this.rec = null; if (ph.isOpen) { ph.mode = 'read'; ph._attach('hand_l'); } }
 
   // where the front camera is and what it sees
   selfieCamera(cam) {
     const ph = this.app.phone, m = ph.group.matrixWorld; ph.group.updateWorldMatrix(true, false);
+    if (this.rear) { const h = new THREE.Vector3().setFromMatrixPosition(this.app.hero.head.matrixWorld), cp = Math.cos(this.rp), d = new THREE.Vector3(Math.sin(this.ry) * cp, Math.sin(this.rp), Math.cos(this.ry) * cp); cam.position.copy(h).addScaledVector(d, 0.55); cam.position.y += 0.05; cam.up.set(0, 1, 0); cam.lookAt(h.addScaledVector(d, 3)); if (Math.abs(cam.fov - 60) > 0.01) { cam.fov = 60; cam.updateProjectionMatrix(); } return; }
     const pos = new THREE.Vector3().setFromMatrixPosition(m), U = new THREE.Vector3().setFromMatrixColumn(m, 1).normalize(), N = new THREE.Vector3().setFromMatrixColumn(m, 2).normalize();
     const head = new THREE.Vector3().setFromMatrixPosition(this.app.hero.head.matrixWorld);
     cam.position.copy(pos).addScaledVector(U, 0.06).addScaledVector(N, 0.02);
@@ -196,6 +208,15 @@ export class Snapshots {
   _selfieFrame() {
     const app = this.app, P = app.input.ptr;
     if (!app.phone.isOpen) { this.endSelfie(); return; }
+    const J = this.job;
+    if (J) {
+      if (this.rear) { this.ry -= P.dx * 0.0028; this.rp = Math.max(-1.3, Math.min(1.3, this.rp - P.dy * 0.0028)); } P.dx = P.dy = 0;
+      const R = this.rec;
+      if (R) { if (R.n < 6 && app.time >= R.next) { R.n++; R.next = app.time + 0.5; this._shot((img, info) => { R.frames.push(img); if (!R.info) R.info = info; if (R.frames.length >= 6) { this.endSelfie(); J.done({ frames: R.frames, info: R.info, events: R.ev }); } }); } this._tap = P.down; return; }
+      if (P.back) { this.endSelfie(); return; }
+      if (P.down && !this._tap) { app.audio?.ui('shutter'); if (J.kind === 'clip') { this.rec = { n: 0, next: app.time, frames: [], ev: [], info: null }; app.hud?.toast('Recording', 'Three seconds. Keep it in the frame.'); } else { this._shot((img, info) => J.done({ frames: [img], info, events: [] })); this.endSelfie(); } }
+      this._tap = P.down; return;
+    }
     if (P.back) { this.endSelfie(); return; }
     if (P.down && !this._tap) {
       // the picture: taken from the front camera, posted under his own name, and the people in it love it

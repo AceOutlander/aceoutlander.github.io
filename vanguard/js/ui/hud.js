@@ -41,6 +41,8 @@ export class Hud {
   notice(ev, d) {
     if (ev.type === 'rival' && Math.abs(d.love || 0) + Math.abs(d.fear || 0) < 0.05) return;
     if (!ev.witnesses && !ev.killed && this.app.rival?.fighting) return;          /* no small change while they fight */
+    if (ev.unknown && ev.type === 'property') return;          /* one line for the deaths is enough */
+    if (ev.theirs) { if (ev.type === 'property' || this.app.time - (this._theirT || -9) < 3) return; this._theirT = this.app.time; const t = document.createElement('div'); t.className = 'toast cold'; t.innerHTML = `<b>${ev.why.replace(/^./, c => c.toUpperCase())}${ev.killed ? ' · ' + ev.killed + ' killed' : ''}</b>That is on them, not on you. ${ev.witnesses ? ev.witnesses + (ev.witnesses === 1 ? ' witness' : ' witnesses') : 'Nobody saw it'}.`; const box = this.el.toasts; box.prepend(t); while (box.children.length > 5) box.lastChild.remove(); setTimeout(() => t.classList.add('out'), 5200); setTimeout(() => t.remove(), 5800); return; }
     const t = document.createElement('div');
     const seen = ev.witnesses > 0;
     const bad = (d.love || 0) < 0;
@@ -49,7 +51,7 @@ export class Hud {
     if (ev.killed) parts.push(ev.killed + ' killed');
     if (ev.hurt) parts.push(ev.hurt + ' hurt');
     if (ev.saved) parts.push(ev.saved + ' saved');
-    const who = !seen ? 'No witnesses. Nobody will know.' : ev.witnesses + (ev.witnesses === 1 ? ' witness' : ' witnesses') + (ev.filmed ? ', ' + ev.filmed + ' filming' : '');
+    const who = !seen ? (ev.unknown ? 'Nobody saw who did it. Cause unknown.' : 'No witnesses. Nobody will know.') : ev.witnesses + (ev.witnesses === 1 ? ' witness' : ' witnesses') + (ev.filmed ? ', ' + ev.filmed + ' filming' : '');
     const delta = seen ? ` <span style="color:${bad ? '#ff8f7d' : '#f0b27a'}">${fmt(d.love, 'Love')}${fmt(d.fear, 'Fear')}</span>` : '';
     const moved = [['Love', d.love], ['Fear', d.fear]].filter(q => Math.abs(q[1] || 0) >= 0.05).map(([n, v]) => `${n} ${v > 0 ? '+' : '−'}${Math.abs(v) >= 9.95 ? Math.round(Math.abs(v)) : Math.abs(v).toFixed(1).replace(/\.0$/, '')}`).join(', ');
     if (seen && moved) t.innerHTML = `<b style="color:${bad ? '#ff8f7d' : '#f0b27a'}">${moved}</b>${(ev.why || LABEL[ev.type] || ev.type).replace(/^./, c => c.toUpperCase())}, ${who}`;

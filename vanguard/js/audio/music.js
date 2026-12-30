@@ -22,6 +22,7 @@ export class Music {
     const app = this.app, t = this.ctx.currentTime; if (!Object.keys(this.bank.meta).length) return;
     this.hold -= dt; this.rest -= dt;
     if (app.conductor?.theme.on) { if (this.cur) this._stop(1.4); this.rest = 9; return; }          /* hers */
+    if (this.manual) { const c = this.cur; if (!c || c.el.ended || (c.el.duration && c.el.currentTime > c.el.duration - 0.4)) { this.manual = null; if (c) this._stop(0.5); this.rest = 10; } else c.g.gain.setTargetAtTime(c.level * (quiet ? 0.45 : 1), t, 0.6); return; }
     const m = app.titleMode ? 'calm' : this.want(dt);
     const urgent = this.cur && this.cur.mood !== m;
     if (urgent && this.hold <= 0) { this._stop(m === 'menace' ? 1.8 : FADE); this.rest = m === 'calm' ? 14 : 0.6; }
@@ -34,9 +35,12 @@ export class Music {
       else if (c.loop && el.currentTime > (el.duration || 1e9) * 2.98) this._stop(FADE);
     }
   }
-  _start(mood) {
-    const l = this._tracks(mood); if (!l.length) { this.rest = 5; return; }
-    let n = l[Math.floor(Math.random() * l.length)]; if (l.length > 1 && n === this.last[mood]) n = l[(l.indexOf(n) + 1) % l.length]; this.last[mood] = n;
+  // the phone's music player: he picks the track himself, and the city's own choice waits until it ends or he stops it
+  play(n) { if (!this.bank.meta[n]) return; this._stop(0.5); this.manual = n; this._start('hero', n); }
+  stopManual() { if (!this.manual) return; this.manual = null; this._stop(1.2); this.rest = 8; }
+  _start(mood, pickN = null) {
+    const l = pickN ? [pickN] : this._tracks(mood); if (!l.length) { this.rest = 5; return; }
+    let n = l[Math.floor(Math.random() * l.length)]; if (l.length > 1 && n === this.last[mood]) n = l[(l.indexOf(n) + 1) % l.length]; if (!pickN) this.last[mood] = n;
     const meta = this.bank.meta[n], el = new Audio(this.bank.base + meta.file); el.preload = 'auto'; el.loop = !!meta.loop; el.crossOrigin = 'anonymous';
     const src = this.ctx.createMediaElementSource(el), f = this.ctx.createGain(), g = this.ctx.createGain(), t = this.ctx.currentTime; f.gain.setValueAtTime(0.0001, t); f.gain.linearRampToValueAtTime(1, t + (mood === 'calm' ? 5 : 1.6)); g.gain.value = 1;
     src.connect(f); f.connect(g); g.connect(this.out); el.play().catch(() => { this.rest = 4; });

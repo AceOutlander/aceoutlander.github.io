@@ -127,6 +127,7 @@ export class Appearances {
   _short() { return this.place.split(' near ')[0].split(' & ')[0]; }
 
   _heard(ev) {
+    if (ev.theirs) return;
     if (this.state === 'none' || this.state === 'over') return; if (![EV.CIVILIAN_HURT, EV.ATTACK_POLICE, EV.BUILDING_DOWN, EV.PROPERTY].includes(ev.type)) return; const x = ev.pos?.x ?? ev.x, z = ev.pos?.z ?? ev.z; if (Math.hypot(x - this.x, z - this.z) > (ev.type === EV.PROPERTY ? 14 : 45)) return; this._panic();
   }
   _panic() {

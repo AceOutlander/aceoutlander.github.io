@@ -54,6 +54,7 @@ export class Reputation {
         if (e.target === 'cuffed') return k ? 'killed a man in handcuffs' : 'hit a man in handcuffs';
         if (e.duel) return `${n} people ${k ? 'caught in' : 'hurt by'} the fight with Halcyon`.replace(/^1 people/, 'a bystander');
         if (w === 'rival') return `${n} people hit by what Halcyon brought down`; if (w === 'conductor') return `${n} people hit by what the Conductor brought down`;
+        if (w === 'rubble') return `${k > 1 ? k + ' people' : 'a bystander'} crushed under the building he brought down`;
         if (w === 'punch') return k ? 'punched a bystander to death' : 'hit a bystander';
         if (w === 'ram') return k ? `killed ${some} by flying into them` : `ran into ${some}`;
         if (w === 'shockwave') return k ? `landing shockwave killed ${k}${e.hurt ? ', knocked over ' + e.hurt : ''}` : `landing shockwave knocked over ${some}`;
@@ -62,9 +63,39 @@ export class Reputation {
       case EV.ATTACK_POLICE: return k ? 'killed a police officer' : 'attacked the police'; case EV.ATTACK_MILITARY: return 'attacked the army';
       case EV.RESCUE: return e.detail?.big ? `${e.detail.grade === 'clean' ? 'clean save' : 'saved, but messy'}: ${{ bomb: 'the bomb', heli: 'the helicopter', tower: 'the tower fire', train: 'the runaway train', bridge: 'the bridge', lean: 'the leaning tower', bus: 'the bus in its fist' }[e.detail.kind] || 'a big one'}` : `rescued ${e.saved > 1 ? e.saved + ' people' : 'somebody'}`;
       case EV.CRIME_STOPPED: if (w === 'sun') return 'threw a criminal into the sun'; return e.detail?.by ? 'Halcyon made an arrest beside him' : e.lethal ? 'killed a criminal' : w === 'arrest' ? 'arrested a criminal' : w === 'released' ? 'let an arrested man go' : w === 'knockout' ? 'knocked out a criminal' : e.detail?.stared ? 'a criminal gave up to a look' : 'scared off a criminal';
-      case EV.CRIME_IGNORED: return 'ignored a crime'; case EV.PROPERTY: return 'damaged property'; case EV.BUILDING_DOWN: return w === 'conductor' ? 'could not hold the tower' : w === 'rival' ? 'Halcyon brought down a building' : 'brought down a building';
+      case EV.CRIME_IGNORED: return 'ignored a crime'; case EV.PROPERTY: return e.method === 'knock' ? 'knocked Halcyon through a wall (shared blame)' : 'damaged property'; case EV.BUILDING_DOWN: return w === 'conductor' ? 'could not hold the tower' : w === 'rival' ? 'Halcyon brought down a building' : 'brought down a building';
       case EV.INTIMIDATE: return e.detail?.who ? 'stared down ' + e.detail.who : 'frightened people'; case EV.FLYBY: return 'low fly-by'; case EV.SELFIE: return 'selfie with fans'; case EV.PLANE: return { landed_road: 'landed the airliner safely', landed_water: 'landed the airliner safely on the water', hard_landing: 'brought the airliner down hard, ' + (e.hurt || 0) + ' hurt', crashed: 'lost the airliner, ' + (e.killed || 0) + ' dead', ignored: 'let the airliner fall' }[e.outcome] || 'the airliner'; case EV.RIVAL: { const n = (e.detail?.foe || 'HALCYON').replace(/(.)(.*)/, (_, a, b) => a + b.toLowerCase()); return { warns: n + ' came to warn him', arrives: n + ' attacked', returns: n + ' came back', beaten: 'beat ' + n, killed: 'finished ' + n, spared: 'spared ' + n, humiliated: 'humiliated ' + n + ' on camera', wins: 'lost to ' + n, ally: n + ' joined him', peace: 'made peace with ' + n, breaks: n + ' turned against him' }[e.outcome] || n; } case EV.SPEECH: return 'spoke to the crowd';
     } return String(e.type).replace(/_/g, ' ');
+  }
+
+  /* Who saw him do it. This is decided once, at the moment he does it, and whatever he set moving carries the answer with it:
+     the rubble, the car he threw, the lamp post it knocked over, the people under any of them. Somebody who turns up afterwards and
+     finds the wreck saw nothing. One deed is also judged once: what follows from it adds to the same count and is not a second offence. */
+  cause(x, y, z, r = 90) {
+    const t = this.app.time, L = this._lastCause; if (L && Math.abs(t - L.t0) < 0.05 && Math.hypot(x - L.x, z - L.z) < 40) return L;
+    const p = this.app.player.pos, a = this.witnessesOf(x, y, z, r), b = Math.hypot(p.x - x, p.y - y, p.z - z) > 3 ? this.witnessesOf(p.x, p.y, p.z, r) : { ids: [], filmed: 0 }, ids = [...new Set([...a.ids, ...b.ids])];
+    return this._lastCause = { t0: t, t, x, z, w: { count: ids.length, filmed: Math.max(a.filmed, b.filmed), ids }, dl: 0, df: 0, k: 0, h: 0 };
+  }
+  // he has just laid hands (or eyes) on this thing: it remembers who was watching. Doing it again while people gather adds them.
+  tag(o, x, y, z) {
+    if (this._cur) { o.cause = this._cur; return; }
+    if (this.pushed) { o.by = 'rival'; o.cause = null; return; }          /* he was thrown into it: that is on the one who threw him */
+    const t = this.app.time, c = o.cause; if (c && t - (o.causeT ?? -9) < 0.5) return; o.causeT = t;
+    const n = this.cause(x, y, z); if (c && c !== n && c.own === o && t - c.t < 12) { const ids = new Set(c.w.ids); for (const i of n.w.ids) ids.add(i); c.w.ids = [...ids]; c.w.count = ids.size; c.w.filmed = Math.max(c.w.filmed, n.w.filmed); c.t = t; return; }
+    if (!n.own) n.own = o; o.cause = n;
+  }
+  // everything reported or set moving inside fn follows from this cause
+  within(cause, fn) { const k = this._cur; this._cur = cause || k; try { return fn(); } finally { this._cur = k; } }
+
+  // he is being knocked about by the one sent to stop him: what his body hits on the way is not his doing
+  get pushed() { const a = this.app; return !!a.rival?.fighting && a.player.stagger > 0; }
+  /* Something the other flier broke, or somebody they hurt. It costs him nothing: no Love, no Fear, no threat level, no deaths on his
+     record. It is written down against them, by name, and their own standing with the public pays for it (rival.blamed). */
+  _theirs(e) {
+    const R = this.app.rival, w = e.witnesses !== undefined ? e.witnesses : e.cause ? e.cause.w : this.witnessesOf(e.x, e.y, e.z, e.radius || 90), name = (R?.name || 'HALCYON').replace(/(.)(.*)/, (_, a, b) => a + b.toLowerCase());
+    const ev = this.app.log.add({ type: e.type, pos: { x: e.x, y: e.y, z: e.z }, place: this.app.placeName?.(e.x, e.z) || '', saved: 0, hurt: e.hurt || 0, killed: e.killed || 0, witnesses: w.count, filmed: w.filmed, witnessIds: w.ids.slice(0, 24), method: 'rival', target: e.target, detail: { ...(e.detail || {}), foe: R?.name || 'HALCYON' } });
+    const n = (e.killed || 0) + (e.hurt || 0); ev.theirs = true; ev.why = e.type === EV.BUILDING_DOWN ? `${name} brought down a building` : e.type === EV.PROPERTY ? `${name} wrecked ${e.detail?.what === 'building' ? 'a wall' : 'the street'}` : `${name} ${e.killed ? 'killed' : 'hurt'} ${n > 1 ? n + ' people' : 'a bystander'}`;
+    R?.blamed?.(ev, w); for (const fn of this.listeners) fn(ev, { love: 0, fear: 0 }); return ev;
   }
 
   // People who could see the point (x, y, z). exclude: a person (agent) who does not count (the victim).
@@ -90,20 +121,28 @@ export class Reputation {
     // lethal force on an armed criminal is judged differently from hurting a bystander
     if (e.type === EV.CIVILIAN_HURT && e.target === 'police') e.type = EV.ATTACK_POLICE;
     else if (e.type === EV.CIVILIAN_HURT && e.target === 'military') e.type = EV.ATTACK_MILITARY;
+    if ([EV.CIVILIAN_HURT, EV.BUILDING_DOWN, EV.PROPERTY, EV.ATTACK_POLICE, EV.ATTACK_MILITARY].includes(e.type) && (e.method === 'rival' || this.pushed && ['ram', 'smash', 'shockwave'].includes(e.method))) return this._theirs(e);
     if (e.type === EV.CIVILIAN_HURT && e.target === 'thug' && !e.killed) return null;          /* knocked down, not killed: the crime itself says how it ended */
     if (e.type === EV.CIVILIAN_HURT && e.target === 'thug') { e.type = EV.CRIME_STOPPED; e.lethal = true; e.method = e.method || 'lethal'; }
     if (e.type === EV.CRIME_STOPPED && !e.detail?.by) this.word({ scare: 6, arrest: 2, knockout: 3, lethal: 7, sun: 12, released: -3 }[e.method] ?? 2, { scare: 'One of them gave up to a look', arrest: 'Another one in cuffs', knockout: 'One punch', lethal: 'One of them is dead', sun: 'One of them went into the sun' }[e.method] || 'They talk');
     { const R = this.app.rival; if (R?.fighting) this.duelT = this.app.time; e.duel = this.app.time - (this.duelT ?? -99) < 6 && (e.type === EV.PROPERTY || e.type === EV.INTIMIDATE || (e.type === EV.CIVILIAN_HURT && !['punch', 'laser', 'throw', 'grab', 'shockwave'].includes(e.method))); }          /* two of them were fighting: he gets a part of the blame, not all of it */
-    const w = e.witnesses !== undefined ? e.witnesses : this.witnessesOf(e.x, e.y, e.z, e.radius || 70, e.victim);
+    const c = e.cause || this._cur || null, w = e.witnesses !== undefined ? e.witnesses : c ? c.w : this.witnessesOf(e.x, e.y, e.z, e.radius || 70, e.victim);
     const seen = w.count > 0;
     const ev = this.app.log.add({
       type: e.type, pos: { x: e.x, y: e.y, z: e.z }, place: this.app.placeName?.(e.x, e.z) || '', saved: e.saved || 0, hurt: e.hurt || 0, killed: e.killed || 0,
       witnesses: w.count, filmed: w.filmed, witnessIds: w.ids.slice(0, 24), method: e.method, target: e.target, detail: e.detail, outcome: e.outcome,
-    }); if (e.duel) ev.duel = true;
+    }); if (e.duel) ev.duel = true; if (c && !seen) ev.unknown = true;          /* it happened, and nobody can say who did it */
     const before = { love: this.love, fear: this.fear };
     e.minor = ev.minor = e.type === EV.CIVILIAN_HURT && e.target !== 'cuffed' && !e.killed && (e.hurt || 0) <= 3 && this.anger < 1.5; ev.why = this.why(e);
-    if (seen) this._apply(e, w);
-    else if ((e.killed || e.hurt) && Math.random() < 0.18) this.leaks.push({ event: ev, at: this.app.time + 40 + Math.random() * 80 });
+    if (seen && c) {          /* part of something already judged: the whole of it counts as one deed, and only what it adds is charged */
+      const b0 = this.blood, a0 = this.anger, own = e.type === EV.CIVILIAN_HURT; if (own) { c.k += e.killed || 0; c.h += e.hurt || 0; }
+      this._apply(own ? { ...e, killed: c.k, hurt: c.h } : e, w); if (own) { this.blood = Math.min(40, b0 + (e.killed || 0)); this.anger = a0 + (e.killed ? 1.5 : 0.4); }
+      const dl = this.love - before.love, df = this.fear - before.fear;
+      if (dl < 0) { const tot = Math.min(c.dl, dl); this.love = clamp(before.love + tot - c.dl, 0, 100); c.dl = tot; }
+      if (df > 0) { const tot = Math.max(c.df, df); this.fear = clamp(before.fear + tot - c.df, 0, 100); c.df = tot; }
+    }
+    else if (seen) this._apply(e, w);
+    else if ((e.killed || e.hurt) && (c ? !c.leak && (c.leak = true) && Math.random() < 0.06 : Math.random() < 0.18)) this.leaks.push({ event: ev, at: this.app.time + 40 + Math.random() * 80 });
     // witnesses react: some start filming, the rest decide what they think of him
     if (seen && this.app.crowd) this.app.crowd.witnessed(e, w);
     const d = { love: this.love - before.love, fear: this.fear - before.fear }; this.note(ev.why, d.love, d.fear, w.count + (w.count === 1 ? ' witness' : ' witnesses'));

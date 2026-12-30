@@ -202,8 +202,8 @@ class App {
       this.cam.addShake(0.8);
       this.audio.impact(e.x, e.y, e.z, 1.6); this.audio.glass(e.x, e.y + 1, e.z, 1.3);
       const v = this.player.vel;
-      this.destruction.wallHit(e.box, e.x, e.y + 0.6, e.z, e.exit ? -e.nx : e.nx, 0, e.exit ? -e.nz : e.nz, { radius: 2.6, depth: 1.2, shatter: 7.5, vel: { x: v.x, y: v.y, z: v.z }, outward: e.exit });
-      if (!e.exit && !(this.rival?.fighting && this.player.stagger > 0)) this.rep.report({ type: 'property', x: e.x, y: e.y, z: e.z, method: 'ram', detail: { what: 'building', speed: Math.round(e.speed) } });
+      this.destruction.wallHit(e.box, e.x, e.y + 0.6, e.z, e.exit ? -e.nx : e.nx, 0, e.exit ? -e.nz : e.nz, { radius: 2.6, depth: 1.2, shatter: 7.5, vel: { x: v.x, y: v.y, z: v.z }, outward: e.exit, by: this.rep.pushed ? 'rival' : undefined, light: this.rep.pushed });
+      if (!e.exit) this.rep.report({ type: 'property', x: e.x, y: e.y, z: e.z, method: 'ram', detail: { what: 'building', speed: Math.round(e.speed) } });
     });
     this.player.on('bump', e => {
       if (e.box && e.speed > 14) this.destruction.wallHit(e.box, e.x, e.y + 0.6, e.z, e.nx, 0, e.nz, { radius: 0.9, depth: Math.min(0.3, e.speed * 0.012), shatter: Math.min(4, e.speed * 0.2), debris: 0.4 });
@@ -269,7 +269,7 @@ class App {
     if (this.input.pressed('weather')) this.weather.toggle();
     if (this.input.pressed('mute')) this.phone.mute();
     if (this.input.pressed('phone')) this.phone.toggle();
-    if (this.input.pressed('map')) this.phone.toggle(this.phone.isOpen && this.phone.ui.tab === 'map' ? null : 'map');
+    if (this.input.pressed('map')) this.phone.toggle(this.phone.isOpen && !this.phone.os.front && this.phone.ui.tab === 'map' ? null : 'map');
     if (!this._ts && this.audio?.around) { this._ts = true; this.audio.around.sources.push((W, cp) => this.troubles.sounds(W, cp)); }
     if (this.input.pressed('photo')) this.photo.open();
     this.beat.step(dt); this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.bigs.step(dt); this.snipers.step(); this.family.step(dt); this.conductor.step(dt); this.rewards.step(dt); this.sun.step(dt); this.custody.step(dt);

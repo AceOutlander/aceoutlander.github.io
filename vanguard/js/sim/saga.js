@@ -12,13 +12,13 @@ import { vec3 } from 'three/tsl';
 import { EV } from '../core/events.js';
 import { PSTATE as S } from './crowd.js';
 import { placeName } from '../world/names.js';
-import { FOES, WARN, COUNT, ALLY, CHOICE, END, RADIO, TIDE } from './sagatext.js';
+import { FOES, WARN, COUNT, ALLY, CHOICE, END, RADIO, TIDE, SAY, HYP } from './sagatext.js';
 
 const V = () => new THREE.Vector3(), pick = a => a[Math.floor(Math.random() * a.length)], cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), num = (x, a, b, or) => Number.isFinite(x) ? cl(x, a, b) : or;
 export const MOVES = ['fist', 'heat', 'ram', 'car', 'shock'];
 export const RULE = 25, AWE = { finished: 100, humiliated: 100, spared: 45 };
 const RETURN = { finished: 600, humiliated: 420, spared: 540 };          // seconds of play until somebody comes
-const fresh = () => ({ warned: 0, foe: 0, round: 1, outcome: '', awe: 0, last: '', used: {}, losses: 0, wins: 0, back: 0, ally: 0, good: 0, leak: 70, roof: 190, plan: 400, heard: 0, plans: 0, sins: 0, lied: 0, done: [] });
+const fresh = () => ({ warned: 0, foe: 0, round: 1, outcome: '', awe: 0, last: '', used: {}, losses: 0, wins: 0, back: 0, ally: 0, good: 0, leak: 70, roof: 190, plan: 400, heard: 0, plans: 0, sins: 0, lied: 0, trust: 80, suspect: 0, sorry: 0, why: '', done: [] });
 
 export class Saga {
   constructor(app) {
@@ -40,7 +40,7 @@ export class Saga {
   load(d, beat = 0) {
     const s = this.s = fresh(); this.doubt = 270; this.late = 0;          /* back in a city that is still afraid: half a minute, not five */
     if (d && typeof d === 'object') {
-      for (const k of ['warned', 'foe', 'round', 'awe', 'losses', 'wins', 'back', 'ally', 'good', 'leak', 'roof', 'plan', 'heard', 'plans', 'broke', 'next', 'sins', 'lied']) s[k] = num(d[k], 0, k === 'foe' ? FOES.length - 1 : k === 'awe' ? 100 : 9999, s[k]);
+      for (const k of ['warned', 'foe', 'round', 'awe', 'losses', 'wins', 'back', 'ally', 'good', 'leak', 'roof', 'plan', 'heard', 'plans', 'broke', 'next', 'sins', 'lied', 'trust', 'suspect', 'sorry']) s[k] = num(d[k], 0, k === 'foe' ? FOES.length - 1 : k === 'awe' || k === 'trust' ? 100 : 9999, s[k]); if (typeof d.why === 'string') s.why = d.why.slice(0, 160);
       s.round = Math.max(1, s.round); if (['finished', 'spared', 'humiliated', 'peace'].includes(d.outcome)) s.outcome = d.outcome; if (MOVES.includes(d.last)) s.last = d.last; s.done = (Array.isArray(d.done) ? d.done : []).filter(q => typeof q === 'string').slice(-12).map(q => q.slice(0, 40));
       if (d.sins === undefined && s.warned && !s.wins && !s.losses && this.app.rep.history?.some(h => /killed|crushed|to death|brought down a building/.test(h.why))) s.sins = s.warned === 1 ? 2 : 9;          /* a save from before promises counted: one more is enough */
     } else if (beat > 0) { s.warned = 1; s.outcome = 'spared'; s.wins = 1; s.round = 2; s.last = 'fist'; s.back = 240; }          /* beaten before there was a story: they lived, and they remember it */
@@ -50,29 +50,63 @@ export class Saga {
 
   // ---------------------------------------------------------------- a question with up to three answers
   // o: { who, text, a: [[button, small print]], t: seconds, def: answer when the time is up, pick(i) }
-  ask(o) { this.panel = o; o.left = o.t || 16; o.t = o.left; o.wait = 0.35; const lab = this.app.input.usingPad ? ['◀', '▼', '▶'] : ['1', '2', '3']; this.el.style.setProperty('--foe', o.css || this.foe.css); this.el.innerHTML = `<div class="q"><b>${o.who}</b>${o.text}</div><div class="a n${o.a.length}">${o.a.map((a, i) => `<button data-i="${i}"><kbd>${lab[i]}</kbd>${a[0]}${a[1] ? `<small>${a[1]}</small>` : ''}</button>`).join('')}</div><i><u></u></i>`; this.el.classList.add('on'); this.app.audio?.ui?.('radio'); }
+  ask(o) { this.panel = o; o.left = o.t || 16; o.t = o.left; o.wait = 0.35; const lab = this.app.input.usingPad ? ['◀', '▼', '▶', '▲'] : ['1', '2', '3', '4']; this.el.style.setProperty('--foe', o.css || this.foe.css); this.el.innerHTML = `<div class="q"><b>${o.who}</b>${o.text}</div><div class="a n${o.a.length}">${o.a.map((a, i) => `<button data-i="${i}"><kbd>${lab[i]}</kbd>${a[0]}${a[1] ? `<small>${a[1]}</small>` : ''}</button>`).join('')}</div><i><u></u></i>`; this.el.classList.add('on'); this.app.audio?.ui?.('radio'); }
   close() { this.panel = null; this.el.classList.remove('on'); }
   _panelStep(dt, input) {
     const q = this.panel; if (!q) return; q.left -= dt; q.wait -= dt; const u = this.el.querySelector('u'); if (u) u.style.width = cl(q.left / q.t) * 100 + '%'; if (this.app.phone?.isOpen) return;
-    for (let i = 0; i < q.a.length; i++) if (q.wait <= 0 && (input.pressed('opt' + (i + 1)) || input.usingPad && input.pressed(['leftTap', 'down', 'rightTap'][i]))) { this.close(); q.pick(i); return; } if (q.left <= 0) { this.close(); q.pick(q.def ?? 0); }
+    for (let i = 0; i < q.a.length; i++) if (q.wait <= 0 && (input.pressed('opt' + (i + 1)) || input.usingPad && input.pressed(['leftTap', 'down', 'rightTap', 'up'][i]))) { this.close(); q.pick(i); return; } if (q.left <= 0) { this.close(); q.pick(q.def ?? 0); }
   }
 
   // ---------------------------------------------------------------- what he does counts
   // what he said to them the first time is held against him: warned is 1 when he promised to stop, 2 or 3 when he did not
   _word(ev) {
-    const s = this.s; if (!s.warned || s.wins || s.losses || s.broke || this.app.rival.active) return; s.sins += ev.type === EV.BUILDING_DOWN ? 5 : ev.killed || 1; if (s.sins >= (s.warned === 1 ? 3 : 10)) this._enough(s.warned);
+    const s = this.s; if (!s.warned || s.wins || s.losses || s.broke || this.app.rival.active) return; s.sins += ev.type === EV.BUILDING_DOWN ? 5 : ev.killed || 1; if (s.sins >= (s.warned === 1 ? 3 : 10)) this._enough(s.warned, ev);
   }
   // warned, not one good day since, and the city is still afraid of him: they do not wait for one more body
   _doubt(dt) { const s = this.s, r = this.app.rep; if (!s.warned || s.wins || s.losses || s.broke || s.ally || s.outcome || this.app.rival.active) return; if (s.good > 0 || r.fear < 45 && r.blood < 4) { this.doubt = Math.max(0, this.doubt - dt); return; } if ((this.doubt += dt) > 300) this._enough(2); }
-  _enough(why) {
-    const s = this.s; this.doubt = 0; s.sins = 0; s.broke = 1; s.lied = why; s.back = 30; this.app.hud.toast('Police radio', why === 1 ? 'Something just left the air base, fast. It is coming for you. You gave it your word.' : 'Something just left the air base, fast. The talking is over.', 'radio'); this.app.progress.save();
+  _enough(why, ev = null) {
+    const s = this.s, up = t => t.replace(/^./, c => c.toUpperCase()); this.doubt = 0; s.sins = 0; s.broke = 1; s.lied = why; s.back = 30;
+    /* why they are coming, in one line: it is shown when they arrive */
+    s.why = ev ? (ev.type === EV.BUILDING_DOWN ? `You brought down a building on ${ev.place}, and ${ev.witnesses} ${ev.witnesses === 1 ? 'person' : 'people'} saw you do it.` : `${up(ev.why || 'People died')} on ${ev.place}, after they warned you.`) : `They warned you, and the city is still afraid of you (Fear ${Math.round(this.app.rep.fear)}).`;
+    this.deed = ev ? { place: ev.place, n: ev.witnesses, what: ev.type === EV.BUILDING_DOWN ? 'You brought down a building' : up(ev.why || 'People died') } : null; this.app.hud.toast('Police radio', why === 1 ? 'Something just left the air base, fast. It is coming for you. You gave it your word.' : 'Something just left the air base, fast. The talking is over.', 'radio'); this.app.progress.save();
   }
   _deed(ev) {
+    if (ev.theirs) return;          /* the other one did that */
+    if (ev.unknown) { if (ev.type === EV.BUILDING_DOWN && this.s.warned && !this.app.rival.on) { this.s.suspect = 1; this.suspT = 0; this.deed = { place: ev.place }; } return; }          /* nobody can say it was him: they can suspect, not know */
     const s = this.s, by = ev.detail?.by, bad = ev.killed && ['punch', 'ram', 'throw', 'laser', 'shockwave', 'grab', 'wreck', 'car'].includes(ev.method) && ev.type !== EV.CRIME_STOPPED || ev.type === EV.BUILDING_DOWN && ev.method !== 'rival' && ev.method !== 'conductor'; if (ev.type === EV.ATTACK_POLICE || ev.type === EV.ATTACK_MILITARY) this.lastHit = this.app.time;
-    if (bad) { if (ev.type === EV.CIVILIAN_HURT || ev.type === EV.BUILDING_DOWN || ev.type === EV.ATTACK_POLICE) s.good = 0; if (s.awe > 0) s.awe = Math.min(100, s.awe + Math.min(6, 2 * (ev.killed || 1))); if (s.ally || s.outcome === 'peace') this.break(); else this._word(ev); return; }
+    if (bad && !ev.witnesses) return;          /* nobody saw it: it is not counted against his word */
+    if (bad) { if (ev.type === EV.CIVILIAN_HURT || ev.type === EV.BUILDING_DOWN || ev.type === EV.ATTACK_POLICE) s.good = Math.max(0, s.good - (ev.type === EV.BUILDING_DOWN ? 3 : 2));          /* one bad day does not wipe out every good one */ if (s.awe > 0) s.awe = Math.min(100, s.awe + Math.min(6, 2 * (ev.killed || 1))); if (s.ally || s.outcome === 'peace') this.break(); else this._word(ev); return; }
     if (!ev.witnesses || by) return; const arrest = ev.type === EV.CRIME_STOPPED && !ev.lethal && ['arrest', 'knockout'].includes(ev.method), plane = ev.type === EV.PLANE && /landed|saved/.test(ev.outcome || '');
     if (ev.type !== EV.RESCUE && !arrest && !plane) return; const was = this.rules; s.good += plane ? 3 : 1; s.awe = Math.max(0, s.awe - (plane ? 22 : ev.type === EV.RESCUE ? 6 : 5));
     if (was && !this.rules) { this.app.hud.toast('Harrow Bay', 'Somebody on the street looked at you and did not look away. They are not kneeling any more.', ''); this.app.news.push('"He helped my neighbor up." Harrow Bay slowly comes out of hiding', 'good'); }
+  }
+  // one clear line: why they are here
+  reason() { const s = this.s, r = this.app.rep, E = this.app.escalation; return s.why || (E.level >= 6 ? 'The government sent them: the threat level is at its highest.' : s.wins ? `They came back for another round: Fear is ${Math.round(r.fear)}, Love is ${Math.round(r.love)}.` : s.losses ? `They beat you once, and the city is still afraid of you (Fear ${Math.round(r.fear)}).` : 'They were sent to stop you.'); }
+  /* He is still loved and hardly feared: they do not attack on sight. They land and ask. sure: people saw him do it; otherwise
+     they only suspect, and a lie holds. */
+  question(sure) {
+    const app = this.app, R = app.rival, s = this.s, d = this.deed || {}, place = d.place || 'downtown'; s.suspect = 0; this.suspT = 0; if (!sure) s.why = `A building fell on ${place} and nobody saw who did it. They suspect you.`;
+    R.visit('ask', () => {
+      app.hud.toast('Why ' + R.name + ' is here', this.reason(), 'cold'); s.why = '';
+      this.ask({ who: R.name, text: sure ? `${d.what || 'What you did'} on ${place}. ${d.n ? d.n + (d.n === 1 ? ' person' : ' people') + ' watched you.' : 'People watched you.'} They still love you down there, so I am asking before I do anything else. Why?` : `A building fell on ${place}, and nobody saw who did it. I think it was you. Was it?`,
+        a: [['Explain', 'Say what happened'], ['Apologize', 'Promise it stops here'], ['Lie', '"That was not me"'], ['Fight', 'No more talking']], t: 26, def: 1, pick: i => this._answer(i, sure) });
+    });
+  }
+  _answer(i, sure) {
+    const app = this.app, R = app.rival, s = this.s, r = app.rep, go = (line, fight) => this._later(2.6, () => { if (!R.talking) return; R.speak(line); this._later(3.4, () => { if (!R.talking) return; if (fight) { s.back = 0; R.turnOn(); } else { s.broke = 0; s.sins = 0; s.back = Math.max(s.back, 300); R.leave(); } app.progress.save(); }); });
+    app.hud.say(['It was an accident. I was trying to stop something worse.', 'I am sorry. It will not happen again.', 'That was not me.', 'You came all this way. Let us not waste it.'][i], 'public', 3);
+    if (i === 3) return go(pick(SAY.arrive), true);
+    if (i === 0) { if (s.good >= 1 || r.love >= 70) { s.warned = s.warned || 1; return go('...I will check every word of that. If it holds, we are done here. If it does not, I come back without questions.'); } return go('That is not an explanation. That is a story you tell yourself.', true); }
+    if (i === 1) { s.sorry = (s.sorry || 0) + 1; if (s.sorry <= 2) { s.warned = 1; return go('Then I have your word. I will hold you to it. Do not make me come back.'); } return go('You have been sorry before. I counted.', true); }
+    if (!sure) return go('...I cannot prove it. I looked. I will keep looking.');
+    return go(`${this.deed?.n || 'Too many'} people watched you do it. Do not lie to me.`, true);
+  }
+  // they broke something, or hurt somebody: he can say so, out loud
+  hypocrite(ev) {
+    const app = this.app, R = app.rival; if (this.panel || this.scene || app.time - (this.hypT ?? -99) < 30) return; this.hypT = app.time;
+    this.ask({ who: 'Your move', css: '#f0b27a', text: `${ev.why}. They say they came to protect people.`, a: [['Call them a hypocrite', 'Say it where everyone can hear']], t: 8, def: 9, pick: i => {
+      if (i !== 0 || !R.fighting) return; app.hud.say(pick(HYP), 'public', 3.2); const w = app.rep.witnessesOf(R.pos.x, R.pos.y, R.pos.z, 90).count; this.s.trust = cl((this.s.trust ?? 80) - (w ? 8 : 3), 0, 100); if (w) app.rep.nudge(1, 0, 'called ' + R.name.charAt(0) + R.name.slice(1).toLowerCase() + ' out in front of everyone');
+      this._later(1.6, () => { if (!R.fighting) return; R.speak(pick(SAY.hyp)); if (!['tumble', 'haul', 'seize', 'drop', 'gloat'].includes(R.state)) { R.go('recover'); R.open = 1.6; } }); } });
   }
   get need() { return this.s.outcome === 'humiliated' ? 6 : 3; }
   get turned() { const s = this.s, r = this.app.rep; return s.warned && !s.ally && s.foe === 0 && s.outcome !== 'finished' && s.outcome !== 'peace' && s.good >= this.need && r.love >= 50 && r.fear <= 40; }
@@ -228,7 +262,10 @@ export class Saga {
     this._panelStep(dt, input); this._sceneStep(dt); this._city(dt); if (!app.playing || app.titleMode || app.intro?.on || app.debug?.noStory) return; if (s.awe > 0) s.awe = Math.max(0, s.awe - dt * 0.006); this._resist(dt); this._doubt(dt);
     if (s.back > 0) s.back -= dt; if (R.rest > 0) R.rest -= dt; this.allyT -= dt; if (R.active || this.busy || this.react || app.powers.held?.kind === 'plane' || app.bigs.live.length || app.conductor?.busy || app.powers.held?.kind === 'big' || app.airliners.ev?.blown || (R.rest || 0) > 0 || this.op || this.nest?.state === 'talk') return;
     if (this.turned && E.level <= 1) return this.offer(); if (s.ally && this.allyT <= 0 && E.level <= 1) { this.allyT = 210 + Math.random() * 80; return R.visit('follow'); }
-    const due = E.level >= 6 && this.canSend || (s.wins > 0 || s.broke || s.losses > 0 && app.rep.fear > 35) && !s.ally && s.outcome !== 'peace' && s.back <= 0 && E.level < 6 && (s.broke || app.crimes.active.length === 0 || (this.late += dt) > 40);          /* there is nearly always a crime somewhere: wait a little for a quiet moment, not for ever */
-    if (!s.warned && (E.level >= 3 || app.rep.blood >= 4 || app.rep.fear >= 45)) return this.warn(E.level >= 6 ? () => R.turnOn() : null); if (!due) return; this.late = 0; if (s.outcome === 'finished' && s.back <= 0) { s.foe = Math.min(FOES.length - 1, s.foe + 1); s.outcome = ''; s.next = 1; } s.broke = 0; if (E.level >= 6 && s.ally) return this.break(); R.start();
+    /* they do not come back on a timer alone: after a fight they need a reason he gave them */
+    const r = app.rep, cause = r.fear >= 30 || r.love < 50 || r.blood >= 3 || E.level >= 3;
+    if (s.suspect && s.warned && !s.ally && s.outcome !== 'peace' && s.back <= 0 && E.level < 3 && (this.suspT = (this.suspT || 0) + dt) > 25) return this.question(false);
+    const due = E.level >= 6 && this.canSend || (s.broke || (s.wins > 0 || s.losses > 0 && app.rep.fear > 35) && cause) && !s.ally && s.outcome !== 'peace' && s.back <= 0 && E.level < 6 && (s.broke || app.crimes.active.length === 0 || (this.late += dt) > 40);          /* there is nearly always a crime somewhere: wait a little for a quiet moment, not for ever */
+    if (!s.warned && (E.level >= 3 || app.rep.blood >= 4 || app.rep.fear >= 45)) return this.warn(E.level >= 6 ? () => R.turnOn() : null); if (!due) return; this.late = 0; if (E.level < 6 && r.love > 60 && r.fear < 20) { s.back = 90; return this.question(true); }          /* loved and not feared: they land and talk first */ if (s.outcome === 'finished' && s.back <= 0) { s.foe = Math.min(FOES.length - 1, s.foe + 1); s.outcome = ''; s.next = 1; } s.broke = 0; if (E.level >= 6 && s.ally) return this.break(); R.start();
   }
 }

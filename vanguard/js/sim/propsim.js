@@ -108,7 +108,7 @@ export class PropSim {
 
   // Something hits it at (x, y, z) moving at (vx, vy, vz). Returns true when it gave way.
   strike(p, x, y, z, vx, vy, vz, { by = null, quiet = false, snap = false } = {}) {
-    if (p.st === ST.HELD || p.dead) return false; const app = this.app, sp = Math.hypot(vx, vy, vz) || 0.01, hold = p.sp.hold * (p.sp.tree ? 0.55 + p.s * 0.6 : 1), P = app.particles; if (by) p.by = by;
+    if (p.st === ST.HELD || p.dead) return false; const app = this.app, sp = Math.hypot(vx, vy, vz) || 0.01, hold = p.sp.hold * (p.sp.tree ? 0.55 + p.s * 0.6 : 1), P = app.particles; if (by) { const was = p.by; p.by = by; if (by === 'hero' && (was !== 'hero' || !p.cause || app.rep._cur || app.time - p.cause.t > 20)) app.rep.tag(p, x, y, z); }
     const hx = vx / sp, hz = vz / sp; this.props.gust(p.i, hx, hz, Math.min(3, sp * (p.sp.tree ? 0.13 : 0.3)));
     if (p.st !== ST.FIXED) { const b = this.free(p), k = Math.min(1.1, sp / 14); b.applyImpulseAtPoint({ x: vx * p.mass * 0.7 * k, y: (Math.max(vy, 0) + sp * 0.18) * p.mass * k, z: vz * p.mass * 0.7 * k }, { x, y, z }, true); p.pv = b.linvel(); return true; }
     if (p.sp.flat) return false;
@@ -145,7 +145,7 @@ export class PropSim {
     if (!quiet) { this._report(p, x, y, z); app.crowd.alarm(x, z, 16 + sp * 0.4, sp > 15 ? 2 : 1); }
     return true;
   }
-  _report(p, x, y, z) { if (p.by === 'hero' && this._t - (this._rep || -9) > 0.6) { this._rep = this._t; this.app.rep.report({ type: EV.PROPERTY, x, y, z, method: 'smash', detail: { what: p.sp.tree ? 'tree' : 'street' } }); } }
+  _report(p, x, y, z) { if (p.by === 'hero' && this._t - (this._rep || -9) > 0.6) { this._rep = this._t; this.app.rep.report({ type: EV.PROPERTY, x, y, z, method: 'smash', cause: p.cause, detail: { what: p.sp.tree ? 'tree' : 'street' } }); } }
   // what stood on it goes everywhere
   _spill(p, vx, vy, vz) { p.spilt = true; const D = this.app.goods, n = 16; for (let i = 0; i < n; i++) { const L = A.set(p.x0 + Math.random() * (p.x1 - p.x0), p.hi * (0.25 + Math.random() * 0.7), p.z1 * 0.8).applyQuaternion(p.q); D.spawn(p.x + L.x, p.y + L.y, p.z + L.z, vx * 0.3 * Math.random() + (Math.random() - 0.5) * 4, 1.5 + Math.random() * 3, vz * 0.3 * Math.random() + (Math.random() - 0.5) * 4); } }
   _glass(p) { if (p.noGlass) return; p.noGlass = true; this.props.broken(p.i, 1); this.app.particles.glassBurst(p.x, p.y + 1.4, p.z, 0, 0.4, 0, 0.9); this.app.audio?.glass(p.x, p.y + 1, p.z, 0.9); }
@@ -184,7 +184,7 @@ export class PropSim {
   }
 
   heat(p, x, y, z, dt, dir) {
-    p.by = 'hero'; p.heat += dt; const L = this.local(p, x, y, z, C), P = this.app.particles;
+    p.by = 'hero'; this.app.rep.tag(p, x, y, z); p.heat += dt; const L = this.local(p, x, y, z, C), P = this.app.particles;
     if (p.crown && L.y > p.crown.y - p.crown.r * 0.75) { if (p.heat > 0.35) this.ignite(p); return; }
     p.burn = Math.min(0.75, p.burn + dt * 0.35); this.props.burn(p.i, p.burn); if (p.sp.glass) this._glass(p);
     const need = p.sp.tree ? 0.8 + p.pole * 2.2 : p.pole ? 0.4 : p.mass > 400 ? 1.6 : 0.8; if (p.heat < need) return; p.heat = 0;
@@ -197,7 +197,7 @@ export class PropSim {
   reach(x, y, z, r) { let best = null, bd = r; for (const p of this.near(x, z, r + 1, [])) { if (p.st === ST.HELD || p.stub || p.deco || p.sp.flat || p.type === 'roof_hut' || p.type === 'screen_wall') continue; this.local(p, x, y, z, A); const x0 = p.pole ? -p.pole : p.x0, x1 = p.pole || p.x1, z0 = p.pole ? -p.pole : p.z0, z1 = p.pole || p.z1, d = Math.hypot(Math.max(0, x0 - A.x, A.x - x1), Math.max(0, p.lo - A.y, A.y - p.hi), Math.max(0, z0 - A.z, A.z - z1)); if (d < bd) { bd = d; best = p; } } this.reachD = bd; return best; }
   lift(p) {
     const n = this.stats.broken; if (p.st === ST.FIXED) { this.strike(p, p.x, p.y + 0.25, p.z, 0, 0.5, 0, { by: 'hero', snap: true, quiet: true }); this.stats.broken = n; }
-    this._drop(p); p.st = ST.HELD; p.v = 0; const k = this.loose.indexOf(p); if (k >= 0) this.loose.splice(k, 1); p.by = 'hero';
+    this._drop(p); p.st = ST.HELD; p.v = 0; const k = this.loose.indexOf(p); if (k >= 0) this.loose.splice(k, 1); p.by = 'hero'; this.app.rep.tag(p, p.x, p.y, p.z);
     // how it lies in his hands: long things along the way he faces, the rest upright
     p.long = !!p.pole || p.hi - p.lo > 2.6; p.grip = p.long ? p.lo + (p.hi - p.lo) * (p.sp.tree ? 0.24 : 0.42) : p.lo;
   }
@@ -252,7 +252,8 @@ export class PropSim {
       for (const p of this.near(c.x, c.z, c.rad + 0.6, this._c || (this._c = [])).slice()) {
         if (p.st === ST.HELD || p.sp.flat || this._t - (p.car || -9) < 0.25) continue; this.mid(p, C); const at = B.set(p.pole ? p.x : C.x, Math.max(p.y + 0.4, Math.min(p.y + p.h, c.y + 0.6)), p.pole ? p.z : C.z); app.traffic.toLocal(c, at.x, at.y, at.z, A);
         const pr = p.pole || Math.min(p.x1 - p.x0, p.z1 - p.z0) / 2; if (Math.abs(A.x) > c.hw + pr || A.z < c.z0 - pr || A.z > c.z1 + pr || A.y > c.h + 0.4 || A.y < -0.6) continue;
-        p.car = this._t; const gave = this.strike(p, at.x, Math.max(p.y + 0.3, c.y + 0.5), at.z, v.x, Math.max(0, v.y) + 0.5, v.z, { by: c.by, quiet: false }), m = p.mass / c.mass;
+        p.car = this._t; const R = app.rep, cur = R._cur; R._cur = c.cause || cur;          /* what the car knocks over follows from whatever set the car going */
+        const gave = this.strike(p, at.x, Math.max(p.y + 0.3, c.y + 0.5), at.z, v.x, Math.max(0, v.y) + 0.5, v.z, { by: c.by, quiet: false }), m = p.mass / c.mass; R._cur = cur;
         if (gave) { const k = Math.max(0.35, 1 - Math.min(0.65, m * 0.55)); c.body.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true); if (p.mass > 100) app.traffic.damage(c, at.x, c.y + 0.6, at.z, Math.min(16, c.v * 0.6), c.by); }
         else if (p.mass > 100 && c.v > 2) { c.body.setLinvel({ x: -v.x * 0.15, y: v.y, z: -v.z * 0.15 }, true); app.traffic.damage(c, at.x, c.y + 0.6, at.z, c.v, c.by); c.pv = c.body.linvel(); c.grace = 2; }
       }
@@ -261,7 +262,7 @@ export class PropSim {
     for (let i = this.loose.length - 1; i >= 0; i--) {
       const p = this.loose[i], b = p.body; if (!b || p.st !== ST.DYN) { if (p.st !== ST.HELD && !b) this.loose.splice(i, 1); continue; }
       const t = b.translation(), q = b.rotation(), v = b.linvel(); p.x = t.x; p.y = t.y; p.z = t.z; p.q.set(q.x, q.y, q.z, q.w); p.v = Math.hypot(v.x, v.y, v.z); p.age += dt; this._grid(p); this.props.place(p.i, t.x, t.y, t.z, q.x, q.y, q.z, q.w);
-      if (p.v > 5) { const m = this.mid(p, C); app.shops?.sweep(m.x, m.y, m.z, v, p.pole ? 0.6 : p.rad * 0.7, p.by); } if (p.sp.indoor || p.room) { const r = app.shops?.roomAt(p.x, p.y, p.z) ? 1 : 0; if (r !== p.in) { p.in = r; this.props.indoor(p.i, r); } }
+      if (p.v > 5) { const m = this.mid(p, C); app.rep.within(p.cause, () => app.shops?.sweep(m.x, m.y, m.z, v, p.pole ? 0.6 : p.rad * 0.7, p.by)); } if (p.sp.indoor || p.room) { const r = app.shops?.roomAt(p.x, p.y, p.z) ? 1 : 0; if (r !== p.in) { p.in = r; this.props.indoor(p.i, r); } }
       const sev = Math.hypot(v.x - p.pv.x, v.y - p.pv.y + 9.81 * dt, v.z - p.pv.z); p.pv = v;
       if (p.grace > 0) p.grace--; else if (sev > 3) {
         const c = this.mid(p, C); if (sev > 4) app.audio?.crash?.(c.x, c.y, c.z, Math.min(1.5, sev * p.mass / 2600 + 0.15)); if (p.mass > 120 && sev > 6) app.particles.dustBurst(c.x, Math.max(0.2, c.y), c.z, 0, 0.4, 0, 0.25, [0.5, 0.48, 0.44]); if (p.sp.tree) this._leaves(p, Math.min(22, sev * 2 | 0)); if (p.sp.glass) this._glass(p);
@@ -269,9 +270,9 @@ export class PropSim {
         if (sev > 14 && p.mass > 35 && Math.abs(v.y - p.pv.y) < sev) { const w = app.solids.resolveSphere({ x: c.x, y: Math.max(1, c.y), z: c.z }, 1.8); if (w && w.box && w.box.ref && w.box.ref.type === 'building') app.destruction.wallHit(w.box, c.x, Math.max(0.8, c.y), c.z, w.nx, 0, w.nz, { radius: Math.min(2.4, 0.5 + sev * 0.03 + p.mass * 0.0008), depth: Math.min(1.2, sev * 0.03), shatter: 2 + sev * 0.15, vel: { x: -w.nx * sev, y: 0, z: -w.nz * sev } }); }
       }
       // people in its way
-      if (p.v > 5 && p.mass > 12) { const c = this.mid(p, C), r = p.pole ? Math.min(4, (p.hi - p.lo) / 2) : p.rad; for (const ag of app.crowd.around(c.x, c.z, r + 1)) { if (ag.state === 5 || ag.state === 7) continue; this.local(p, ag.x, ag.y + 0.9, ag.z, A); const w = p.pole ? p.pole + 0.35 : 0.35; if (A.y < p.lo - 0.5 || A.y > p.hi + 0.5 || A.x < (p.pole ? 0 : p.x0) - w || A.x > (p.pole ? 0 : p.x1) + w || A.z < (p.pole ? 0 : p.z0) - w || A.z > (p.pole ? 0 : p.z1) + w) continue; const dead = p.v > 9 && p.mass > 30; if (app.crowd.knock(ag, v.x * 0.7, 2 + Math.abs(v.y) * 0.2, v.z * 0.7, { dead, spin: 4 }) && p.by === 'hero') app.rep.report({ type: EV.CIVILIAN_HURT, x: ag.x, y: ag.y, z: ag.z, killed: dead ? 1 : 0, hurt: dead ? 0 : 1, method: 'debris', target: ag.kind || 'civilian', victim: ag }); } }
+      if (p.v > 5 && p.mass > 12) { const c = this.mid(p, C), r = p.pole ? Math.min(4, (p.hi - p.lo) / 2) : p.rad; for (const ag of app.crowd.around(c.x, c.z, r + 1)) { if (ag.state === 5 || ag.state === 7) continue; this.local(p, ag.x, ag.y + 0.9, ag.z, A); const w = p.pole ? p.pole + 0.35 : 0.35; if (A.y < p.lo - 0.5 || A.y > p.hi + 0.5 || A.x < (p.pole ? 0 : p.x0) - w || A.x > (p.pole ? 0 : p.x1) + w || A.z < (p.pole ? 0 : p.z0) - w || A.z > (p.pole ? 0 : p.z1) + w) continue; const dead = p.v > 9 && p.mass > 30; if (app.crowd.knock(ag, v.x * 0.7, 2 + Math.abs(v.y) * 0.2, v.z * 0.7, { dead, spin: 4 }) && (p.by === 'hero' || p.by === 'rival')) app.rep.report({ type: EV.CIVILIAN_HURT, x: ag.x, y: ag.y, z: ag.z, killed: dead ? 1 : 0, hurt: dead ? 0 : 1, method: p.by === 'rival' ? 'rival' : 'debris', target: ag.kind || 'civilian', victim: ag, cause: p.cause }); } }
       // cars it lands on or runs into
-      if (p.v > 6 && p.mass > 30) { const c = this.mid(p, C); for (const o of app.traffic.near) { if (o.mode === 4 || Math.hypot(o.x - c.x, o.z - c.z) > o.rad + 0.6 || c.y > o.y + o.h + 0.8 || this._t - (o.byProp || -9) < 0.5) continue; app.traffic.toLocal(o, c.x, c.y, c.z, A); if (Math.abs(A.x) > o.hw + 0.4 || A.z < o.z0 - 0.4 || A.z > o.z1 + 0.4) continue; o.byProp = this._t; app.traffic.damage(o, c.x, c.y, c.z, Math.min(24, p.v * Math.min(1, p.mass / 180)), p.by); if (p.mass > 80) { const f = app.traffic.free(o), k = Math.min(0.6, p.mass / o.mass); f.applyImpulse({ x: v.x * o.mass * k, y: 1.5 * o.mass * k, z: v.z * o.mass * k }, true); } } }
+      if (p.v > 6 && p.mass > 30) { const c = this.mid(p, C); for (const o of app.traffic.near) { if (o.mode === 4 || Math.hypot(o.x - c.x, o.z - c.z) > o.rad + 0.6 || c.y > o.y + o.h + 0.8 || this._t - (o.byProp || -9) < 0.5) continue; app.traffic.toLocal(o, c.x, c.y, c.z, A); if (Math.abs(A.x) > o.hw + 0.4 || A.z < o.z0 - 0.4 || A.z > o.z1 + 0.4) continue; o.byProp = this._t; app.rep.within(p.cause, () => app.traffic.damage(o, c.x, c.y, c.z, Math.min(24, p.v * Math.min(1, p.mass / 180)), p.by)); if (p.mass > 80) { const f = app.traffic.free(o), k = Math.min(0.6, p.mass / o.mass); f.applyImpulse({ x: v.x * o.mass * k, y: 1.5 * o.mass * k, z: v.z * o.mass * k }, true); } } }
       p.rest = p.v < 0.2 || b.isSleeping() ? p.rest + dt : 0; if (p.rest > 0.8 || p.age > 22 || t.y < -20) { if (t.y < -20) { this.remove(p); continue; } this._settle(p); }
     }
     // the wind of his passing

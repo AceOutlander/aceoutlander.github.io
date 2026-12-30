@@ -75,6 +75,7 @@ export class Lines {
   }
 
   noteEvent(ev) {
+    if (ev.theirs) return;
     if (ev.type === EV.CIVILIAN_HURT || ev.type === EV.ATTACK_POLICE) this.lastHarm = this.app.time;
     if (ev.type === EV.RESCUE || ev.type === EV.CRIME_STOPPED) this.lastRescue = this.app.time;
   }
