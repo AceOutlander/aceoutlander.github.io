@@ -7,7 +7,7 @@ import { EV } from '../core/events.js';
 import { params } from '../core/config.js';
 import { OLD_SUITS } from '../gfx/suits.js';
 
-const KEY = 'vanguard.save.v1';
+export const KEY = 'vanguard.save.v1';
 export const POWERS = {
   speed: { label: 'Speed', steps: [1, 1.15, 1.32, 1.5], text: ['Higher top speed, and he gets there sooner', '+15 % speed', '+32 % speed', '+50 % speed'] },
   heat: { label: 'Heat vision', steps: [1, 1.35, 1.8, 2.4], text: ['Burns through walls, cars and steel sooner', 'Burns 35 % faster', 'Burns 80 % faster', 'Burns 2.4 times as fast'] },
@@ -51,8 +51,12 @@ export class Progress {
     this.pages = (Array.isArray(d.pages) ? d.pages : []).filter(p => p && typeof p.headline === 'string').slice(-8).map(p => ({ headline: p.headline.slice(0, 200), outlet: String(p.outlet || '').slice(0, 40), date: String(p.date || '').slice(0, 30), img: typeof p.img === 'string' && p.img.startsWith('data:image/jpeg') ? p.img : null }));
     this._apply(); return true;
   }
+  // everything that is kept, as plain data (sim/slots.js puts the same thing into its saves)
+  pack() {
+    const r = this.app.rep; return { dec: this.app.decor ? this.app.decor.data() : this.decorSaved || undefined, fort: this.app.fort ? this.app.fort.data() : this.fortSaved || undefined, v: 1, r: 2, f: 1, c: 1, h: 1, crim: +r.crim.toFixed(1), before: this.before || undefined, owed: +r.owed.toFixed(2), blood: +r.blood.toFixed(2), hist: r.history.slice(0, 40).map(h => ({ at: h.at, love: +h.love.toFixed(2), fear: +h.fear.toFixed(2), why: h.why, who: h.who, n: h.n })), love: +r.love.toFixed(2), fear: +r.fear.toFixed(2), followers: r.followers, xp: this.xp, time: Math.round(this.time), suit: this.suit, sv: 2, lv: this.lv, stats: this.stats, pages: this.pages, saga: this.app.saga.data(), fam: this.app.family.data(), cond: this.app.conductor.data(), rw: this.app.rewards?.data(), ph: this.app.phone?.os?.data() };
+  }
   save() {
-    if (!this.on || this.gone) return; const r = this.app.rep, d = { dec: this.app.decor ? this.app.decor.data() : this.decorSaved || undefined, fort: this.app.fort ? this.app.fort.data() : this.fortSaved || undefined, v: 1, r: 2, f: 1, c: 1, h: 1, crim: +r.crim.toFixed(1), before: this.before || undefined, owed: +r.owed.toFixed(2), blood: +r.blood.toFixed(2), hist: r.history.slice(0, 40).map(h => ({ at: h.at, love: +h.love.toFixed(2), fear: +h.fear.toFixed(2), why: h.why, who: h.who, n: h.n })), love: +r.love.toFixed(2), fear: +r.fear.toFixed(2), followers: r.followers, xp: this.xp, time: Math.round(this.time), suit: this.suit, sv: 2, lv: this.lv, stats: this.stats, pages: this.pages, saga: this.app.saga.data(), fam: this.app.family.data(), cond: this.app.conductor.data(), rw: this.app.rewards?.data(), ph: this.app.phone?.os?.data() };
+    if (!this.on || this.gone) return; const d = this.pack();
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { try { d.pages = d.pages.map(p => ({ ...p, img: null })); localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* no storage: play on */ } }
   }
   wipe() { this.gone = true; try { localStorage.removeItem(KEY); } catch { /* ignore */ } }

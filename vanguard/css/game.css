@@ -232,3 +232,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 /* the camera under the surface (sim/water.js) */
 .under-water { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; background: radial-gradient(ellipse at 50% 0%, rgba(40, 120, 132, 0.5), rgba(5, 42, 56, 0.72) 60%, rgba(2, 20, 30, 0.86)); }
 .under-water.on { visibility: visible; }
+/* saves: cards with a picture */
+.m-panel.m-saves { width: min(1180px, 94vw); max-height: 88vh; overflow-y: auto; box-sizing: border-box; }
+.m-saves h3 { margin: 18px 0 8px; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; font-weight: 700; color: #a49f94; }
+.m-bar { display: flex; flex-wrap: wrap; gap: 6px; } .m-bar .m-btn { flex: 1 1 200px; background: rgba(255,255,255,.04); }
+.m-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.m-save { display: flex; flex-direction: column; gap: 2px; padding: 0 0 10px !important; background: rgba(255,255,255,.04); border-left: 0; outline: 2px solid transparent; }
+.m-save.focus, .m-save:hover { outline-color: var(--copper-hi); } .m-save img, .m-save .none { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #0b0c10; }
+.m-save .none { display: grid; place-items: center; font-style: normal; font-size: 34px; color: #6d6a62; } .m-save b { font-size: 12px; letter-spacing: .06em; color: #c9a57e; padding: 7px 12px 0; } .m-save span { font-size: 15.5px; padding: 0 12px; } .m-save small { padding: 0 12px; margin: 0; }
+.m-save.empty { opacity: .72; } .m-one img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; margin-bottom: 12px; } .m-one p { margin: 3px 0; font-size: 15px; color: #cfcabd; } .m-saves .m-note, .m-one .m-note { font-size: 12.5px; color: #a49f94; min-height: 1.3em; margin: 6px 0; }
+.hud-saved { position: absolute; right: 24px; top: 24px; font-size: 13px; letter-spacing: .06em; color: #ece8df; background: rgba(12,13,17,.6); padding: 5px 11px; border-radius: 3px; opacity: 0; transition: opacity .3s; pointer-events: none; } .hud-saved.on { opacity: 1; }

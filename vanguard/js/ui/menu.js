@@ -3,6 +3,7 @@ import { PRESETS, VERSION, params } from '../core/config.js';
 import { settings, saveSettings } from '../core/settings.js';
 import { POWERS } from '../sim/progress.js';
 import { perkOf } from '../sim/perks.js';
+import { MANUAL } from '../sim/slots.js';
 
 const CONTROLS = [
   ['Move', 'move'], ['Look', 'look'], ['Take off / up', 'ascend'], ['Down / land', 'descend'], ['Boost / super speed', 'boost'], ['Punch', 'punch'], ['Block (hold; X works too)', 'block'],
@@ -15,7 +16,9 @@ const upHtml = (app, btn) => { const P = app.perks, k = app.wardrobe.want, c = P
 const SKIES = { changes: 'Changes', clear: 'Clear', rain: 'Rain' };
 const HOURS = { cycle: ['Changes', 'cycle'], day: ['Day', 12.5], sunset: ['Sunset', 17.6], dusk: ['Dusk', 19.4], night: ['Night', 22.5] };
 
-const SUB = ['settings', 'controls', 'suits', 'training', 'record'];
+const SUB = ['settings', 'controls', 'suits', 'training', 'record', 'saves', 'slot'];
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const slotName = s => s.kind === 'auto' ? esc(s.why || 'Autosave') : 'Slot ' + s.id.slice(1);
 const TIERS_NAME = app => { const f = app.fort; return f ? `Tier ${f.s.tier} of 6` : ''; };
 export class Menu {
   constructor(app, root) {
@@ -25,7 +28,7 @@ export class Menu {
       if (this.screen === 'photo') return;
       if (e.code === 'Escape') { e.preventDefault(); if (SUB.includes(this.screen)) this.back(); else if (this.screen === 'pause') this.resume(); else if (!this.screen) this.pause(); return; }
       if (!this.screen) return;
-      if (e.code === 'ArrowDown' || e.code === 'KeyS') this.move(1); else if (e.code === 'ArrowUp' || e.code === 'KeyW') this.move(-1);
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') this.move(1, 1); else if (e.code === 'ArrowUp' || e.code === 'KeyW') this.move(-1, 1);
       else if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.adjust(-1); else if (e.code === 'ArrowRight' || e.code === 'KeyD') this.adjust(1);
       else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); this.activate(); }
     });
@@ -64,10 +67,19 @@ export class Menu {
     const btn = (id, label, sub = '') => `<button class="m-btn" data-act="${id}">${label}${sub ? `<small>${sub}</small>` : ''}</button>`;
     if (name === 'title') {
       R.innerHTML = `<div class="m-title"><h1>VANGUARD</h1><p class="m-tag">They love you. Keep it that way. Or don't.</p>
-        <div class="m-list">${btn('play', app.progress?.found ? 'Continue' : 'Play', app.progress?.found ? `Rank ${app.progress.rank} · love ${Math.round(app.rep.love)} · fear ${Math.round(app.rep.fear)}` : '')}${btn('settings', 'Settings')}${btn('controls', 'Controls')}${app.progress?.found ? btn('restart', 'New game', 'Start again with a clean record') : ''}</div>
+        <div class="m-list">${btn('play', app.progress?.found ? 'Continue' : 'Play', app.progress?.found ? `Rank ${app.progress.rank} · love ${Math.round(app.rep.love)} · fear ${Math.round(app.rep.fear)}` : '')}${app.slots?.on && app.slots.list.some(s => s.kind !== 'step') ? btn('saves', 'Load a save', 'Your own saves and the last autosaves') : ''}${btn('settings', 'Settings')}${btn('controls', 'Controls')}${app.progress?.found ? btn('restart', 'New game', 'Start again with a clean record') : ''}</div>
         <p class="m-foot">v${VERSION} · ${app.gfx.isWebGPU ? 'WebGPU' : 'WebGL2'} · <a href="CREDITS.md" target="_blank" rel="noopener">Credits</a></p></div>`;
     } else if (name === 'pause') {
-      R.innerHTML = `<div class="m-panel"><h2>Paused</h2><div class="m-list">${btn('resume', 'Resume')}${btn('suits', 'Suits')}${btn('training', 'Training' + (app.progress.points > 0 ? `<i class="m-badge">${app.progress.points}</i>` : ''))}${btn('record', 'Record')}${btn('forget', 'Reset reputation', 'Love, Fear, police and the mood on the street')}${btn('home', 'Go home', 'The penthouse')}${app.fort?.owned ? btn('fort', 'Go to the fortress', TIERS_NAME(app)) : ''}${btn('photo', 'Photo mode')}${btn('settings', 'Settings')}${btn('controls', 'Controls')}${btn('code', 'Enter a code')}${btn('restart', 'New game', 'Start again with a clean record')}</div></div>`;
+      R.innerHTML = `<div class="m-panel"><h2>Paused</h2><div class="m-list">${btn('resume', 'Resume')}${btn('saves', 'Save and load', 'Go back five minutes, too')}${btn('suits', 'Suits')}${btn('training', 'Training' + (app.progress.points > 0 ? `<i class="m-badge">${app.progress.points}</i>` : ''))}${btn('record', 'Record')}${btn('forget', 'Reset reputation', 'Love, Fear, police and the mood on the street')}${btn('home', 'Go home', 'The penthouse')}${app.fort?.owned ? btn('fort', 'Go to the fortress', TIERS_NAME(app)) : ''}${btn('photo', 'Photo mode')}${btn('settings', 'Settings')}${btn('controls', 'Controls')}${btn('code', 'Enter a code')}${btn('restart', 'New game', 'Start again with a clean record')}</div></div>`;
+    } else if (name === 'saves') {
+      const S = app.slots, u = S.undo, t = app.titleMode, card = (id, s, tag) => s ? `<button class="m-btn m-save" data-act="slot:${id}">${s.shot ? `<img src="${s.shot}" alt="">` : '<i class="none"></i>'}<b>${tag}</b><span>${esc(s.place)}</span><small>Day ${s.day}, ${esc(s.clock)} · ${S.when(s)}</small><small>${S.line(s)}</small></button>` : `<button class="m-btn m-save empty" data-act="${t ? 'none' : 'saveto:' + id}"><i class="none">${t ? '' : '+'}</i><b>${tag}</b><span>${t ? 'Empty' : 'Save here'}</span></button>`;
+      R.innerHTML = `<div class="m-panel m-saves"><h2>Save and load</h2><div class="m-bar">${t ? '' : btn('undo', u ? `Undo the last ${u.min === 1 ? 'minute' : u.min + ' minutes'}` : 'Undo last 5 minutes', u ? 'You, the city and everything you did since' : 'Nothing to go back to yet. It is noted once a minute')}${btn('import', 'Load from a file', 'A save you kept or were sent')}${btn('back', 'Back')}</div><p class="m-note" id="m-snote">${esc(this.note || '')}</p>
+        <h3>Your saves</h3><div class="m-grid">${Array.from({ length: MANUAL }, (_, i) => card('m' + (i + 1), S.slot('m' + (i + 1)), 'Slot ' + (i + 1))).join('')}</div>
+        <h3>Autosaves</h3><div class="m-grid">${S.autos.map(s => card(s.id, s, slotName(s))).join('') || '<p class="m-note">The game saves by itself every four minutes and before big moments. The last five are kept here.</p>'}</div></div>`; this.note = '';
+    } else if (name === 'slot') {
+      const S = app.slots, s = S.slot(this.slot); if (!s) { this.screen = null; this.show('saves'); return; } const own = s.kind === 'own';
+      R.innerHTML = `<div class="m-panel wide m-one"><h2>${slotName(s)}</h2>${s.shot ? `<img src="${s.shot}" alt="">` : ''}<p><b>${esc(s.place)}</b> Day ${s.day}, ${esc(s.clock)}</p><p>${S.line(s)}</p><p class="m-note">Saved ${S.when(s)}${own && s.why ? ' · ' + esc(s.why) : ''}</p>
+        <div class="m-list">${btn('sload', 'Load', 'What you have now is kept as an autosave first')}${own && !app.titleMode ? btn('sover', 'Overwrite', 'Put the present moment in its place') : ''}${btn('sfile', 'Save to a file', 'To keep it, or to play it in another browser')}${btn('sdel', 'Delete')}${btn('back', 'Back')}</div><p class="m-note" id="m-snote"></p></div>`;
     } else if (name === 'suits') {
       const W = app.wardrobe; R.innerHTML = `<div class="m-title m-side"><h2>Suits</h2><div class="m-list">${W.names().map(k => btn('wear:' + k, W.list[k].label + (W.want === k ? '<i class="m-badge">worn</i>' : ''), W.list[k].description + (app.perks.level(k) ? ` · level ${app.perks.level(k)}` : '') + perkHtml(k, app.perks.level(k)))).join('')}${upHtml(app, btn)}${btn('back', 'Back')}</div></div>`; this._cam = null; this.focus = W.names().indexOf(W.want);
     } else if (name === 'training') {
@@ -112,9 +124,10 @@ export class Menu {
 
   items() { return [...this.root.querySelectorAll('.m-btn, .m-focus')]; }
   paint() { this.items().forEach((el, i) => el.classList.toggle('focus', i === this.focus)); }
-  move(d) { const n = this.items().length; if (!n) return; this.focus = (this.focus + d + n) % n; this.paint(); this.app.audio.ui('tap'); }
+  move(d, cols = 0) { const n = this.items().length; if (!n) return; if (cols && this.screen === 'saves') { const L = this.items(), a = L[this.focus].getBoundingClientRect(); let b = null, bd = 1e9; L.forEach((el, i) => { const r = el.getBoundingClientRect(), dy = (r.top - a.top) * d; if (dy > 20) { const q = dy + Math.abs(r.left - a.left) * 0.6; if (q < bd) { bd = q; b = i; } } }); if (b !== null) { this.focus = b; this.paint(); L[b].scrollIntoView({ block: 'nearest' }); this.app.audio.ui('tap'); return; } if (d > 0) return; d = -this.focus; } this.focus = (this.focus + d + n) % n; this.paint(); this.app.audio.ui('tap'); }
   activate() { const el = this.items()[this.focus]; if (!el) return; if (el.classList.contains('m-btn')) this.act(el.dataset.act); else { const k = el.dataset.key; if (typeof settings[k] === 'boolean') this.set(k, !settings[k]); } }
   adjust(d) {
+    if (this.screen === 'saves') { this.move(d); return; }
     const el = this.items()[this.focus]; if (!el || !el.dataset.key) return;
     const k = el.dataset.key;
     if (k === 'quality') { const keys = Object.keys(PRESETS), i = keys.indexOf(this.app.gfx.presetName); const n = keys[i + d]; if (n) this.quality(n); return; }
@@ -150,6 +163,16 @@ export class Menu {
     if (id.startsWith('train:')) { const i = this.focus, ok = this.app.progress.buy(id.slice(6)); if (ok) this.app.audio.ui('notify'); this.show('training'); this.focus = i; this.paint(); return; }
     if (id === 'upsuit') { const i = this.focus; if (this.app.perks.buy(this.app.wardrobe.want)) this.app.audio?.ui?.('notify'); else this.app.audio?.ui?.('tap'); this.show('suits'); this.focus = i; this.paint(); return; }
     if (id === 'suits' || id === 'training' || id === 'record') { this.show(id); return; }
+    if (id === 'saves') { this.show('saves'); return; }
+    if (id === 'none') return;
+    if (id.startsWith('slot:')) { this.slot = id.slice(5); this.show('slot'); return; }
+    if (id.startsWith('saveto:')) { this._slots(S => S.save(id.slice(7)), 'Saving…', 'Saved.'); return; }
+    if (id === 'sover') { if (this._sure('sover', 'Overwrite it?', 'The old save will be gone. Press again.')) this._slots(S => S.save(this.slot), 'Saving…', 'Saved.'); return; }
+    if (id === 'sdel') { if (this._sure('sdel', 'Delete it?', 'It cannot be brought back. Press again.')) this._slots(async S => { await S.remove(this.slot); return ''; }, 'Deleting…', 'Deleted.'); return; }
+    if (id === 'sfile') { const n = this.root.querySelector('#m-snote'); this.app.slots.export(this.slot).then(e => { n.textContent = e || 'Saved to your downloads.'; }); return; }
+    if (id === 'sload') { this._slots(S => S.load(this.slot), 'Loading…', 'Loading…', true); return; }
+    if (id === 'undo') { const u = this.app.slots.undo; if (!u) return; if (this._sure('undo', 'Go back?', `Everything of the last ${u.min === 1 ? 'minute' : u.min + ' minutes'} is undone. Press again.`)) this._slots(S => S.load(u.id, { step: true }), 'Going back…', 'Going back…', true); return; }
+    if (id === 'import') { this.app.slots.pick().then(e => { this.note = e || 'The save from the file is in your list.'; if (this.screen === 'saves') this.show('saves'); }); return; }
     if (id === 'photo') { this.resume(); this.app.photo.open(); return; }
     if (id === 'home') { this.resume(); this.app.home.goto(); return; }
     if (id === 'fort') { this.resume(); this.app.fort.goto(); return; }
@@ -158,11 +181,15 @@ export class Menu {
     else if (id === 'back') this.back();
     else if (id === 'code') { const t = window.prompt('Code'); if (t) this.app.phone?.os?.redeem(t).then(m => this.app.hud?.toast('Code', m)); }
     else if (id === 'forget') { const b = this.root.querySelector('[data-act=forget]'); if (this.sure !== 'forget') { this.sure = 'forget'; b.innerHTML = 'Sure?<small>Love and Fear go back to neutral and the police go home. Your rank and record stay. Press again.</small>'; setTimeout(() => { if (this.sure === 'forget') { this.sure = null; if (b.isConnected) b.innerHTML = 'Reset reputation<small>Love, Fear, police and the mood on the street</small>'; } }, 5000); return; } this.sure = null; this.app.rep.reset('you reset your reputation'); this.app.progress.save(); this.resume(); this.app.hud.toast('Reputation reset', 'The city has not made up its mind about you. Your rank, suits and record are untouched.'); }
-    else if (id === 'restart') { if (this.sure !== 'restart') { this.sure = 'restart'; const b = this.root.querySelector('[data-act=restart]'); b.innerHTML = 'Sure?<small>Rank, training and record will be gone. Press again.</small>'; setTimeout(() => { this.sure = null; }, 4000); return; } this.app.progress.wipe(); const u = new URL(location.href); u.searchParams.set('auto', ''); location.href = u.toString().replace('auto=', 'auto'); }
+    else if (id === 'restart') { if (this.sure !== 'restart') { this.sure = 'restart'; const b = this.root.querySelector('[data-act=restart]'); b.innerHTML = 'Sure?<small>Rank, training and record will be gone. Press again.</small>'; setTimeout(() => { this.sure = null; }, 4000); return; } if (!this._wiping) { this._wiping = true; this.app.slots.auto('Before the new game').finally(() => this.act('restart')); return; } this.app.progress.wipe(); const u = new URL(location.href); u.searchParams.set('auto', ''); location.href = u.toString().replace('auto=', 'auto'); }
   }
 
+  // press twice for what cannot be taken back
+  _sure(id, label, sub) { if (this.sure === id) { this.sure = null; return true; } this.sure = id; const b = this.root.querySelector(`[data-act="${id}"]`), was = b.innerHTML; b.innerHTML = `${label}<small>${sub}</small>`; setTimeout(() => { if (this.sure === id) this.sure = null; if (b.isConnected) b.innerHTML = was; }, 4000); return false; }
+  // run something on the saves, then show the list again with what came of it
+  async _slots(f, doing, done, leave = false) { if (this._busy) return; this._busy = true; const n = this.root.querySelector('#m-snote'); if (n) n.textContent = doing; let e; try { e = await f(this.app.slots); } catch (x) { console.error(x); e = 'That did not work.'; } this._busy = false; if (leave && !e) return; this.note = e || done; this.screen = 'saves'; this.show('saves'); }
   // out of a page: to the menu it was opened from, or straight back into the game (a page opened at home)
-  back() { if (this._back) this.show(this._back); else this.resume(); }
+  back() { if (this.screen === 'slot') { this.show('saves'); return; } if (this._back) this.show(this._back); else this.resume(); }
   // a page opened from inside the game
   page(name) { const app = this.app; app.paused = true; app.input.enabled = false; document.exitPointerLock?.(); this.screen = null; this.show(name); }
   // the wardrobe looks at him from the front, wherever there is room
@@ -183,7 +210,7 @@ export class Menu {
     const x = (b(14) ? -1 : 0) + (b(15) ? 1 : 0) + (Math.abs(gp.axes[0]) > 0.55 ? Math.sign(gp.axes[0]) : 0);
     this._repeat -= dt;
     if (!x && !y) this._repeat = 0;
-    else if (this._repeat <= 0) { this._repeat = 0.22; if (y) this.move(Math.sign(y)); else this.adjust(Math.sign(x)); }
+    else if (this._repeat <= 0) { this._repeat = 0.22; if (y) this.move(Math.sign(y), 1); else this.adjust(Math.sign(x)); }
     if (hit(0)) this.activate();
     if (hit(1)) { if (SUB.includes(this.screen)) this.back(); else if (this.screen === 'pause') this.resume(); }
   }
