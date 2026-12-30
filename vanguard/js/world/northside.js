@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu';
 import { Kit, kitMaterial, lifted } from './kit.js';
 import { dice } from './north.js';
-import { zAt, TOWN, FARM, BASE, HILL, ISLES, PIER, LANES, WALL_X, PROM_X, inRect, streets } from './northland.js';
+import { zAt, TOWN, FARM, BASE, HILL, ISLES, PIER, LANES, WALL_X, PROM_X, inRect, streets, SITE } from './northland.js';
 import * as P from './northparts.js';
 import { WATER_Y } from './land.js';
 
@@ -41,7 +41,7 @@ export class North {
     for (let i = 12; i < S.p.length - 3; i++) for (const s of [-1, 1]) { const q = S.p[i], off = 14.5 + rng() * 4; if (rng() < 0.22) continue; const hx = q.x + q.nx * s * off, hz = q.z + q.nz * s * off; if (Math.hypot(hx - HILL.x, hz - HILL.z) < 45) continue; house(hx, hz, q.z > hz ? 1 : -1); }
     this.clear.push([HILL.x, HILL.z, 52]); city.spots.push({ kind: 'church', x: HILL.x + 12, z: HILL.z - 14, yaw: 0, y: land.meshAt(HILL.x + 12, HILL.z - 14) - 0.3 }, { kind: 'fountain', x: HILL.x - 14, z: HILL.z + 14, y: land.meshAt(HILL.x - 14, HILL.z + 14) - 0.1 });
     // farmhouses, silos and water towers
-    this.farms = [[1070, -1700], [1215, -2030], [905, -1430], [1060, -2300]]; for (const [x, z] of this.farms) { house(x - 22, z + 6, 1, { w: 13, d: 10, floors: 1 }); const y = land.meshAt(x + 26, z); city.spots.push({ kind: 'silo', x: x + 26, z: z - 6, r: 3, h: 15, y }, { kind: 'silo', x: x + 33.5, z: z - 6, r: 3, h: 12, y }); } city.spots.push({ kind: 'watertower', x: 1240, z: -1760, y: land.meshAt(1240, -1760) }, { kind: 'mast', x: 720, z: -2990, y: 0 }, { kind: 'lighthouse', x: ISLES[0].x - 60, z: ISLES[0].z - 50, y: land.meshAt(ISLES[0].x - 60, ISLES[0].z - 50) }, { kind: 'tank', x: 700, z: -2900, r: 7, h: 8, y: 0 }, { kind: 'tank', x: 700, z: -2875, r: 7, h: 8, y: 0 });
+    this.farms = [[1070, -1700], [1215, -2030], [905, -1430], [1060, -2300]]; for (const [x, z] of this.farms) { house(x - 22, z + 6, 1, { w: 13, d: 10, floors: 1 }); const y = land.meshAt(x + 26, z); city.spots.push({ kind: 'silo', x: x + 26, z: z - 6, r: 3, h: 15, y }, { kind: 'silo', x: x + 33.5, z: z - 6, r: 3, h: 12, y }); if (z === -2300) city.spots.length -= 2;          /* those of the last farm are not what they look like: world/silo.js */ } city.spots.push({ kind: 'watertower', x: 1240, z: -1760, y: land.meshAt(1240, -1760) }, { kind: 'mast', x: 720, z: -2990, y: 0 }, { kind: 'lighthouse', x: ISLES[0].x - 60, z: ISLES[0].z - 50, y: land.meshAt(ISLES[0].x - 60, ISLES[0].z - 50) }, { kind: 'tank', x: 700, z: -2900, r: 7, h: 8, y: 0 }, { kind: 'tank', x: 700, z: -2875, r: 7, h: 8, y: 0 });
   }
 
   // ---- everything else ----
@@ -133,6 +133,7 @@ export class North {
     for (const [z1, z0] of rows) for (const [x0, x1] of cols) {
       let kind = plan[n++ % plan.length]; if (this.farms.some(([x, z]) => x > x0 - 14 && x < x1 + 14 && z > z0 - 14 && z < z1 + 14)) kind = 'FARM'; else if (kind === 'FARM') kind = 'wheat'; this.fields.push([x0, z0, x1, z1, kind]);
       if (kind === 'pasture') { mark(x0, z0, x1, z1, [0.075, 0.12, 0.03]); for (const [a, b] of [[[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x1, z1], [x0, z1]], [[x0, z1], [x0, z0]]]) P.fence(fk, a, b, h); const sheep = rng() < 0.4; for (let i = 0; i < (sheep ? 26 : 15); i++) { const x = x0 + 8 + rng() * (x1 - x0 - 16), z = z0 + 8 + rng() * (z1 - z0 - 16); (sheep ? sh : cows[i % 4 ? 0 : 1]).push([x, h(x, z), z, rng() * TAU, 0.92 + rng() * 0.16]); } continue; }
+      if (kind === 'FARM' && z0 < SITE.z && z1 > SITE.z) { G.paint([0.09, 0.12, 0.035], 0, 0.95); const s = 2, y = (u, v) => h(u, v) + 0.08; for (let x = x0; x < x1; x += s) for (let z = z0; z < z1; z += s) { if (SITE.holes.some(q => x < q[2] && x + s > q[0] && z < q[3] && z + s > q[1])) { for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) { const a = x + i, b = z + j; if (!SITE.holes.some(q => a + 0.5 > q[0] && a + 0.5 < q[2] && b + 0.5 > q[1] && b + 0.5 < q[3])) G.quad([a, y(a, b + 1), b + 1], [a + 1, y(a + 1, b + 1), b + 1], [a + 1, y(a + 1, b), b], [a, y(a, b), b]); } continue; } G.quad([x, y(x, z + s), z + s], [x + s, y(x + s, z + s), z + s], [x + s, y(x + s, z), z], [x, y(x, z), z]); } continue; }
       if (kind === 'FARM') { mark(x0, z0, x1, z1, [0.09, 0.12, 0.035]); continue; }
       const K = KIND[kind], k = new Kit(), alongZ = n % 2 === 0; mark(x0, z0, x1, z1, kind === 'wheat' || kind === 'rape' ? K.c.map(v => v * 0.5) : [0.14, 0.095, 0.055]); const seg = 12, W = alongZ ? x1 - x0 : z1 - z0, L = alongZ ? z1 - z0 : x1 - x0, at = (u, v) => alongZ ? [x0 + v, z0 + u] : [x0 + u, z0 + v];
       for (let v = 0.8; v < W - 0.8; v += K.s) { const g = 0.86 + rng() * 0.28; k.paint(K.c.map(q => q * g), 0, 0.95); if (kind === 'wheat' && Math.abs((v % 22) - 11) < 0.6) continue; let p = null; for (let i = 0; i <= Math.ceil(L / seg); i++) { const u = Math.min(L, i * seg), q = [-K.w / 2, -K.w * 0.36, K.w * 0.36, K.w / 2].map((d, j) => { const [X, Z] = at(u, v + d), jit = (rng() - 0.5) * K.y * 0.12; return [X, h(X, Z) + (j === 0 || j === 3 ? 0 : K.y + jit), Z]; }); if (p) for (let j = 0; j < 3; j++) alongZ ? k.quad(q[j], p[j], p[j + 1], q[j + 1]) : k.quad(p[j], q[j], q[j + 1], p[j + 1]); p = q; } }

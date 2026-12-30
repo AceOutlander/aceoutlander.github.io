@@ -7,7 +7,7 @@ import {
 } from 'three/tsl';
 import { untile, untileNormal } from '../gfx/textures.js';
 import { CURB_H } from './ground.js';
-import { northCoast, northBed, northHeight, northDist, streets, WALL_X } from './northland.js';
+import { northCoast, northBed, northHeight, northDist, streets, WALL_X, SITE } from './northland.js';
 
 export const WATER_Y = -1.6;
 const PROM = 16;                 // width of the waterfront promenade
@@ -45,6 +45,16 @@ export class Land {
     return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
   }
 
+  // Where the ground is open (SITE.holes) the big cells are taken out and laid again in squares of a metre, without the hole.
+  _holes(g, X, Z, mat, scene) {
+    const n = X.length, P = g.attributes.normal, H = SITE.holes, out = new Set(), pos = [], nor = [], idx = [], cut = (a, b) => { const L = [a]; for (let v = Math.floor(a) + 1; v < b - 1e-3; v++) if (v > a + 1e-3) L.push(v); L.push(b); return L; };
+    for (let j = 0; j < Z.length - 1; j++) for (let i = 0; i < n - 1; i++) { if (!H.some(h => X[i] < h[2] && X[i + 1] > h[0] && Z[j] < h[3] && Z[j + 1] > h[1])) continue; out.add(j * (n - 1) + i); const xs = cut(X[i], X[i + 1]), zs = cut(Z[j], Z[j + 1]), base = pos.length / 3, a = j * n + i;
+      for (const z of zs) for (const x of xs) { const u = (x - X[i]) / (X[i + 1] - X[i]), v = (z - Z[j]) / (Z[j + 1] - Z[j]), e = 1e-4; pos.push(x, this.meshAt(Math.min(x, X[i + 1] - e), Math.min(z, Z[j + 1] - e)), z); for (const k of ['getX', 'getY', 'getZ']) nor.push((P[k](a) * (1 - u) + P[k](a + 1) * u) * (1 - v) + (P[k](a + n) * (1 - u) + P[k](a + n + 1) * u) * v); }
+      for (let q = 0; q < zs.length - 1; q++) for (let p = 0; p < xs.length - 1; p++) { const cx = (xs[p] + xs[p + 1]) / 2, cz = (zs[q] + zs[q + 1]) / 2; if (H.some(h => cx > h[0] && cx < h[2] && cz > h[1] && cz < h[3])) continue; const o = base + q * xs.length + p, w = xs.length; idx.push(o, o + w, o + 1, o + 1, o + w, o + w + 1); } }
+    const I = g.index.array, keep = []; for (let t = 0; t < I.length; t += 6) if (!out.has(t / 6)) for (let k = 0; k < 6; k++) keep.push(I[t + k]); g.setIndex(keep);
+    const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); s.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); s.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); s.setIndex(idx); const m = new THREE.Mesh(s, mat); m.receiveShadow = true; m.name = 'terrain by the silos'; scene.add(m);
+  }
+
   // Height of the ground. 0 on the city's level ground; negative in the bay (the sea bed).
   heightAt(x, z) {
     const f = this.flat;
@@ -78,7 +88,7 @@ export class Land {
     const warp = t => { const s = t * 2; return Math.sign(s) * (0.3 * Math.abs(s) + 0.7 * Math.pow(Math.abs(s), 3.6)) * half; };
     /* the lines of the old grid stay where they are; extra ones go in between for the beach, the islands and the hill of the north */
     const lines = more => { const L = Array.from({ length: N + 1 }, (_, i) => warp(i / N - 0.5)); for (const [a, e, s] of more) for (let i = 0; i < L.length - 1; i++) { const p = L[i], q = L[i + 1]; if (q <= a || p >= e || q - p < s * 1.5) continue; const n = Math.round((q - p) / s), add = []; for (let k = 1; k < n; k++) add.push(p + (q - p) * k / n); L.splice(i + 1, 0, ...add); i += add.length; } return Float64Array.from(L); };
-    const X = this._ax = lines([[-290, -56, 9], [-1420, -780, 15]]), Z = this._az = lines([[-2580, -2010, 14], [-3140, -2580, 26]]); this._hh = new Float32Array(X.length * Z.length);
+    const X = this._ax = lines([[-290, -56, 9], [-1420, -780, 15], [936, 1220, 12]]), Z = this._az = lines([[-2580, -2010, 14], [-3140, -2580, 26]]); this._hh = new Float32Array(X.length * Z.length);
     const g = new THREE.PlaneGeometry(1, 1, X.length - 1, Z.length - 1); g.rotateX(-Math.PI / 2); const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = X[i % X.length], z = Z[Math.floor(i / X.length)];
@@ -132,7 +142,7 @@ export class Land {
     mat.emissiveNode = sunIrradiance.mul(sand).mul(caustic).mul(0.16);
     mat.roughnessNode = float(0.94);
     mat.metalnessNode = float(0);
-    const mesh = this.terrain = new THREE.Mesh(g, mat);
+    const mesh = this.terrain = new THREE.Mesh(g, mat); this._holes(g, X, Z, mat, scene);
     mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = 'terrain';
     scene.add(mesh);
 

@@ -67,7 +67,7 @@ export class Bigs {
   // ---------------------------------------------------------------- the panel at the top
 
   _show() {
-    const h = this.app.powers.held?.kind === 'big' ? this.app.powers.held.c : null, p = this.app.player.pos, c = h || this.live.filter(q => q.panel && q.seenHero).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], v = (h && !h.blind && h.panel?.(h)) || this.app.stadium?.panel() || this.app.conductor?.panel() || (c && !c.blind && c.panel(c)) || this.app.family?.panel?.() || null; let b = this.bar;
+    const h = this.app.powers.held?.kind === 'big' ? this.app.powers.held.c : null, p = this.app.player.pos, c = h || this.live.filter(q => q.panel && q.seenHero).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], v = (h && !h.blind && h.panel?.(h)) || this.app.silo?.panel() || this.app.stadium?.panel() || this.app.conductor?.panel() || (c && !c.blind && c.panel(c)) || this.app.family?.panel?.() || null; let b = this.bar;
     if (!v) { b?.classList.remove('on'); return; } if (!b) { b = this.bar = Object.assign(document.createElement('div'), { className: 'hud-ask bar big' }); this.app.hud.root.append(b); }
     const key = v.title + '|' + v.text + '|' + Math.round(v.k * 100) + (v.hot ? '!' : ''); if (key !== this._key) { this._key = key; b.innerHTML = `<div class="q"><b>${v.title}</b>${v.text}</div><i${v.hot ? ' class="hot"' : ''}>${v.zone ? `<s style="left:${v.zone[0] * 100}%;width:${(v.zone[1] - v.zone[0]) * 100}%"></s>` : ''}<u style="${v.dot ? `margin-left:${cl(v.k) * 97}%;width:3%` : `width:${cl(v.k) * 100}%`}"></u></i>`; } b.classList.add('on');
   }
@@ -140,7 +140,7 @@ export class Bigs {
   }
   // after the traffic has moved, so that both ends of the step are known when the frames in between are drawn
   late() { for (const c of this.live) if (c.v && !c.own && !c.v.dead) this._heliPose(c); }
-  frame() { const h = this.app.powers.held; if (h?.kind === 'big' && h.c.m) { const v = this.app.player.view; h.c.m.position.set(v.x, v.y + 2.02, v.z); } }
+  frame() { const h = this.app.powers.held; if (h?.kind === 'big' && h.c.m) { const v = this.app.player.view; if (h.c.pose) return h.c.pose(v); h.c.m.position.set(v.x, v.y + 2.02, v.z); } }
   _heliPose(c) { const v = c.v; v.px = v.x; v.py = v.y; v.pz = v.z; v.pq.copy(v.q); v.x = c.x; v.y = c.y; v.z = c.z; v.yaw = c.yaw; v.q.setFromEuler(E.set(c.held ? 0 : 0.12, c.yaw, c.roll, 'YXZ')); this.app.traffic.V.rotor(v.id, c.rot); }
   _heliDown(c, s) {
     const app = this.app, p = app.player; app.powers.held = null; c.held = false; c.landed = 0.01; c.sinkAt = s; const f = -Math.sin(app.cam.yaw), h = -Math.cos(app.cam.yaw); let x = p.pos.x + f * 4.6, z = p.pos.z + h * 4.6; if (app.solids.boxAt(x, p.pos.y + 1, z)) { x = p.pos.x; z = p.pos.z; } c.x = x; c.z = z; c.y = app.solids.groundAt(x, z); c.roll = 0; c.w = 0; app.particles.dustBurst(x, c.y + 0.2, z, 0, 0.6, 0, 1.4); app.audio?.groan?.(x, c.y + 1, z, 0.6); app.cam.addShake(cl(s / 12));

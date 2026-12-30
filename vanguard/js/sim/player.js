@@ -108,7 +108,7 @@ export class Player {
         this.vel.y = Math.max(this.vel.y - 260 * dt, this.slam.big ? -230 : -75);
       } else {
         // throttle builds while boost is held and he is pushing forward; it bleeds off otherwise
-        const pushing = boost && move.y > 0.3;
+        const pushing = boost && (move.y > 0.3 || (big && up > 0.5));          /* straight up with something heavy: Space and Shift are enough */
         this.throttle = Math.max(0, Math.min(1, this.throttle + (pushing ? dt / 4.5 * (this.app.progress?.k.speed || 1) : -dt / 1.2)));
         const fast = (boost ? CRUISE + (MAX_SPEED * (this.app.progress?.k.speed || 1) - CRUISE) * this.throttle * this.throttle : gd ? HOVER_SPEED * 0.5 : HOVER_SPEED) * (this.pep || 1);
         const lim = big?.top || 1e9; const w = this._wish.set(

@@ -266,7 +266,7 @@ export class Powers {
     const app = this.app, p = app.player, rep = app.rep, F = app.progress.k.strength, fx = s.dir.x, fy = s.dir.y, fz = s.dir.z, heavy = s.heavy, ox = p.pos.x, oy = p.pos.y + 1.25, oz = p.pos.z, reach = ARM.reach;
     if (this._enemyAhead(ox, oy, oz, fx, fz, reach + 0.7)) return null;          /* somebody who means harm is within reach: the fist is for him, not for the car beside him */
     if (app.shops.shatter(ox + fx * 0.7, oy, oz + fz * 0.7, 0.35, fx * 22, fy * 22 + 2, fz * 22, 'hero')) { app.cam.addShake(0.25); return 'shop window'; }
-    const ray = app.solids.raycast(ox, oy, oz, fx, fy, fz, reach, this._ray, p.inside), far = ray ? ray.t : reach;
+    const ray = app.solids.raycast(ox, oy, oz, fx, fy, fz, reach, this._ray, p.inside), far = ray ? ray.t : reach; if (ray?.box?.ref?.type === 'bunker') { app.silo?.strike(ray.box.ref, heavy ? 1 : 0.35); app.particles.sparks(ray.x, ray.y, ray.z, ray.nx, 0.2, ray.nz, 8); app.audio?.punch(ox, oy, oz, 1); app.cam.addShake(0.3); return 'wall'; }
     const hit = {}, car = app.traffic.rayHit(ox, oy - 0.45, oz, fx, fy, fz, far, hit) || (!ray && app.traffic.reach(ox + fx * 0.75, oy - 0.5, oz + fz * 0.75, 0.3));
     const ph = {}, prop = app.props.rayHit(ox, oy - 0.2, oz, fx, fy, fz, car ? Math.min(far, hit.t || far) : far, ph) || (!car && !ray && app.props.reach(ox + fx * 0.75, oy - 0.4, oz + fz * 0.75, 0.3));
     if (prop) {

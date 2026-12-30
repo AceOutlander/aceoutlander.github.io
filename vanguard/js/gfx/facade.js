@@ -157,7 +157,7 @@ export function createFacadeMaterial(env, wallSetName, structured = false, piece
   const lod = log2(max(dist.mul(0.00095 * 512).div(roomW), 1));
   const lightsOn = step(r5.y.mul(0.999), litShare.mul(mix(float(1), mix(float(0.55), float(1.1), usage), env.nightU)).min(0.8));
   const pic = env.picture(cell, vec3(xr.sub(roomW.mul(0.5)), q.y, 0.02), ray, vec3(roomW, cellH.sub(0.45), mix(6.2, 4.6, usage)), lod, step(dist, 42), sign(r4.y.sub(0.5)));
-  const interior = pic.mul(mix(vec3(0.17, 0.2, 0.25), vec3(mix(0.62, 1.0, r5.x)).mul(env.lampK).mul(mix(vec3(1), mix(vec3(1.2, 0.86, 0.5), vec3(1, 0.97, 0.9), step(mix(float(0.42), float(0.78), usage), r5.x)), env.nightU)), lightsOn)).mul(mix(vec3(1.0, 0.96, 0.9), vec3(0.93, 1.0, 1.05), r5.x));
+  const interior = pic.mul(mix(vec3(0.17, 0.2, 0.25), vec3(mix(0.62, 1.0, r5.x)).mul(env.lampK).mul(mix(vec3(1), mix(vec3(1.2, 0.86, 0.5), vec3(1, 0.97, 0.9), step(mix(float(0.42), float(0.78), usage), r5.x)), env.nightU)), lightsOn)).mul(env.cutU).mul(mix(vec3(1.0, 0.96, 0.9), vec3(0.93, 1.0, 1.05), r5.x));
   // blinds: some windows have them part-way down
   const ownBlind = step(0.86, h5.y);                                        // a few panes do their own thing
   const blindPick = mix(r5.x, h4.x, ownBlind);

@@ -47,7 +47,7 @@ export class NightLights {
   put(x, z, yaw, w, l, shift, kind, r, g, b) { const i = this.n * 4; if (this.n >= MAX) return; const P = this.P.array, Q = this.Q.array, C = this.C.array; P[i] = x; P[i + 1] = z; P[i + 2] = Math.sin(yaw); P[i + 3] = Math.cos(yaw); Q[i] = w; Q[i + 1] = l; Q[i + 2] = shift; Q[i + 3] = kind; C[i] = r; C[i + 1] = g; C[i + 2] = b; C[i + 3] = 1; this.n++; }
 
   frame() {
-    const app = this.app, k = U.k.value = app.daytime?.night || 0; if (k < 0.01 && this.ready) return; const c = app.gfx.camera, px = SPAN / N; this.n = 0;
+    const app = this.app, k = U.k.value = (app.daytime?.night || 0) * (app.daytime?.cut ?? 1); if (k < 0.01 && this.ready) return; const c = app.gfx.camera, px = SPAN / N; this.n = 0;
     c.getWorldDirection(this.v); const cx = Math.round((c.position.x + this.v.x * 110) / px) * px, cz = Math.round((c.position.z + this.v.z * 110) / px) * px, R = SPAN / 2 + 14, near = (x, z) => Math.abs(x - cx) < R && Math.abs(z - cz) < R;
     U.org.value.set(cx - SPAN / 2, cz - SPAN / 2); U.base.value = app.solids.groundAt ? app.solids.groundAt(app.player.pos.x, app.player.pos.z) || 0 : 0;
     for (const p of this.lamps) if (p.st === 0 && !p.dead && near(p.x, p.z)) { const cs = Math.cos(p.yaw), sn = Math.sin(p.yaw), ax = p.x1 > 1 ? 1.6 : p.x0 < -1 ? -1.6 : 0, az = ax ? 0 : p.z1 > 1 ? 1.6 : -1.6; this.put(p.x + ax * cs + az * sn, p.z + az * cs - ax * sn, 0, 46, 46, 0, 0, 10, 7.2, 4.3); }

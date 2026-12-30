@@ -39,6 +39,9 @@ import { Rewards } from './sim/rewards.js';
 import { SponsorWorld } from './sim/sponsorworld.js';
 import { Staff } from './sim/staff.js';
 import { Slots } from './sim/slots.js';
+import { SITE, under } from './world/northland.js';
+import { SiloSite } from './world/silo.js';
+import { Silo } from './sim/silo.js';
 import { Cameras } from './sim/cameras.js';
 import { AdQuads } from './gfx/adquads.js';
 import { Helmets } from './gfx/helmets.js';
@@ -152,7 +155,7 @@ class App {
     for (const b of this.city.blocks) if (!b.common) this.solids.addPad(b.x0, b.z0, b.x1, b.z1, 0.15); else for (const [x0, z0, x1, z1] of [[b.x0, b.z0, b.x1, b.z0 + SIDEWALK], [b.x0, b.z1 - SIDEWALK, b.x1, b.z1], [b.x0, b.z0, b.x0 + SIDEWALK, b.z1], [b.x1 - SIDEWALK, b.z0, b.x1, b.z1]]) this.solids.addPad(x0, z0, x1, z1, 0.15);
     { const r = this.land.promRect; this.solids.addPad(r.x0, r.z0, r.x1, r.z1, r.h); }
     // outside the street grid the ground is the terrain; over the bay it is the water surface (he can stand ankle-deep)
-    this.solids.terrain = (x, z) => this.solids.sub ? Math.min(this.land.meshAt(x, z), this.land.heightAt(x, z)) : Math.max(WATER_Y - 0.15, this.land.meshAt(x, z));          /* sub: whoever asks is in the water and wants the bed (sim/water.js) */
+    this.solids.terrain = (x, z) => x > SITE.dig.x0 && x < SITE.dig.x1 && under(x, z) ? SITE.floor : this.solids.sub ? Math.min(this.land.meshAt(x, z), this.land.heightAt(x, z)) : Math.max(WATER_Y - 0.15, this.land.meshAt(x, z));          /* sub: whoever asks is in the water and wants the bed (sim/water.js) */
     this.outland.addSolids(this.solids); this.railway.addSolids(this.solids); { const b = this.city.bounds; this.solids.flat = [b.x0, b.z0, b.x1, b.z1]; } this.districtMix = (x, z) => this.outland.mix(x, z); this.landUse = (x, z) => this.outland.use(x, z);
     progress(0.56, 'Starting physics');
     this.env.solids = this.solids;
@@ -203,7 +206,7 @@ class App {
     this.missions = new Missions(this); this.airliners = new Airliners(this); this.water = new Water(this); this.rafts = new Rafts(this);
     this.phone = new Phone(this);
     this.beat = new Beat(this); this.handhelds = new Handhelds(this); this.plumes = new Plumes(this, this.outland.places.smoke); this.snaps = new Snapshots(this); this.appearances = new Appearances(this);
-    this.mods = new Mods(this); this.perks = new Perks(this); this.stores = new Stores(this); this.stadium = this.bowl ? new Stadium(this) : null; this.saga = new Saga(this); this.sponsorWorld = new SponsorWorld(this); this.staff = new Staff(this); this.cameras = new Cameras(this); this.adquads = new AdQuads(this); this.helmets = new Helmets(this); this.statue = new Statue(this); this.slamRing = new SlamRing(this); this.decor = new Decor(this); this.decor.addPlace('home', 'Penthouse', (x, y, z) => this.penthouse.inside(x, y, z) || this.penthouse.onTerrace(x, y, z)); if (this.progress?.decorSaved) this.decor.load(this.progress.decorSaved); this.fort = new Fort(this); if (this.progress?.fortSaved) this.fort.load(this.progress.fortSaved); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.rewards = new Rewards(this); this.cape = new Cape(this); this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
+    this.mods = new Mods(this); this.perks = new Perks(this); this.stores = new Stores(this); this.stadium = this.bowl ? new Stadium(this) : null; this.saga = new Saga(this); this.sponsorWorld = new SponsorWorld(this); this.staff = new Staff(this); this.cameras = new Cameras(this); this.siloSite = new SiloSite(this); this.silo = new Silo(this); this.silo.load(this.siloSaved); this.adquads = new AdQuads(this); this.helmets = new Helmets(this); this.statue = new Statue(this); this.slamRing = new SlamRing(this); this.decor = new Decor(this); this.decor.addPlace('home', 'Penthouse', (x, y, z) => this.penthouse.inside(x, y, z) || this.penthouse.onTerrace(x, y, z)); if (this.progress?.decorSaved) this.decor.load(this.progress.decorSaved); this.fort = new Fort(this); if (this.progress?.fortSaved) this.fort.load(this.progress.fortSaved); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.rewards = new Rewards(this); this.cape = new Cape(this); this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
     this.photo = new PhotoMode(this); this.menu = new Menu(this, el('overlay')); this.home = new Home(this).build();
     this.intro = new Intro(this); if (params.intro || (!params.auto && !params.nolock && !params.debug && !params.spot)) this.intro.place(); if (params.intro) this.intro.begin();
     this.slots = new Slots(this); this.slots.resume(); this.slots.ready.then(() => { if (this.menu.screen === 'title') this.menu.show('title'); });
@@ -224,6 +227,7 @@ class App {
       if (!e.exit) this.rep.report({ type: 'property', x: e.x, y: e.y, z: e.z, method: 'ram', detail: { what: 'building', speed: Math.round(e.speed) } });
     });
     this.player.on('bump', e => {
+      if (e.box?.ref?.type === 'bunker') { this.silo?.strike(e.box.ref, e.speed > 70 ? 3 : e.speed > 25 ? 2 : 0); return; }
       if (e.box && e.speed > 14) this.destruction.wallHit(e.box, e.x, e.y + 0.6, e.z, e.nx, 0, e.nz, { radius: 0.9, depth: Math.min(0.3, e.speed * 0.012), shatter: Math.min(4, e.speed * 0.2), debris: 0.4 });
     });
     this.player.on('sonicBoom', () => { this.cam.addShake(0.7); const p = this.player.pos; this.audio.boom(p.x, p.y, p.z); if (p.altitude < 70) this.props.blast(p.x, 0, p.z, 26, 0.55, { by: 'hero', breaks: false }); this.crowd.alarm(p.x, p.z, p.altitude < 120 ? 90 : 0, 1); });
@@ -269,7 +273,7 @@ class App {
     const p = this.player.view, S = this.solids; let q = this.hShadow;
     if (!q) { const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(0.45, 'rgba(0,0,0,.75)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
       q = this.hShadow = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false })); q.renderOrder = 30; q.frustumCulled = false; q.name = 'heightShadow'; this.gfx.scene.add(q); }
-    if (this.titleMode || p.y > 400 || this.penthouse?.inside(p.x, p.y + 0.5, p.z) || this.shops?.roomAt?.(p.x, p.y + 0.5, p.z)) { q.visible = false; return; } const r = this._hs || (this._hs = {});
+    if (this.titleMode || p.y > 400 || this.penthouse?.inside(p.x, p.y + 0.5, p.z) || this.siloSite?.inside(p.x, p.y + 0.5, p.z) || this.shops?.roomAt?.(p.x, p.y + 0.5, p.z)) { q.visible = false; return; } const r = this._hs || (this._hs = {});
     let y = S.groundAt(p.x, p.z); const hit = S.raycast(p.x, p.y + 0.6, p.z, 0, -1, 0, 90, r); if (hit && !hit.ground && hit.y > y) y = hit.y; const ry = S.roofAt(p.x, p.z); if (ry !== null && ry > y && ry < p.y + 0.6) y = ry;
     for (const t of [this.traffic?.topAt(p.x, p.z, p.y + 0.3), this.props?.topAt(p.x, p.z, p.y + 0.3)]) if (t !== null && t !== undefined && t > y && t < p.y + 0.6) y = t;
     const h = Math.max(0, p.y - y); if (h > 80) { q.visible = false; return; } const k = Math.min(1, h / 40), w = 0.42 + h * 0.05;
@@ -280,7 +284,7 @@ class App {
     this.time += dt;
     this.frame++; this.airliners.keep();
     this.railway.step(dt); this.guard.step(dt, this.input); this.player.step(dt, this.input, this.cam);
-    this.stores.keys(this.input); this.stadium?.keys(this.input); this.staff.keys(this.input); this.fort.keys(this.input); this.home.step(dt, this.input); this.intro.step(dt); this.crowd.mine = true; this.powers.step(dt, this.input); this.crowd.mine = false;
+    this.stores.keys(this.input); this.stadium?.keys(this.input); this.staff.keys(this.input); this.fort.keys(this.input); this.silo?.keys(this.input); this.home.step(dt, this.input); this.intro.step(dt); this.crowd.mine = true; this.powers.step(dt, this.input); this.crowd.mine = false;
     this.rep.update(dt);
     if (this.input.pressed('speak')) this.lines.speak();
     if (this.input.pressed('later')) this.daytime.later();
@@ -291,7 +295,7 @@ class App {
     if (this.input.pressed('map')) this.phone.toggle(this.phone.isOpen && !this.phone.os.front && this.phone.ui.tab === 'map' ? null : 'map');
     if (!this._ts && this.audio?.around) { this._ts = true; this.audio.around.sources.push((W, cp) => this.troubles.sounds(W, cp)); }
     if (this.input.pressed('photo')) this.photo.open();
-    this.beat.step(dt); this.mods.step(dt); this.perks.step(dt); this.staff.step(dt); this.slots.step(dt); this.cameras.step(dt); this.stores.step(dt); this.stadium?.step(dt); this.locals.step(dt); this.outland.north.update(dt, this.gfx.camera.position); this.helmets.step(dt); this.slamRing.step(dt); this.decor.step(dt); this.fort.step(dt); this.sponsorWorld.step(dt); if (!this._stOff) try { this.statue.step(dt); } catch (e) { this._stOff = true; console.error(e); } this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.bigs.step(dt); this.snipers.step(); this.family.step(dt); this.conductor.step(dt); this.rewards.step(dt); this.sun.step(dt); this.custody.step(dt);
+    this.beat.step(dt); this.mods.step(dt); this.perks.step(dt); this.staff.step(dt); this.slots.step(dt); this.cameras.step(dt); this.silo?.step(dt); this.stores.step(dt); this.stadium?.step(dt); this.locals.step(dt); this.outland.north.update(dt, this.gfx.camera.position); this.helmets.step(dt); this.slamRing.step(dt); this.decor.step(dt); this.fort.step(dt); this.sponsorWorld.step(dt); if (!this._stOff) try { this.statue.step(dt); } catch (e) { this._stOff = true; console.error(e); } this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.bigs.step(dt); this.snipers.step(); this.family.step(dt); this.conductor.step(dt); this.rewards.step(dt); this.sun.step(dt); this.custody.step(dt);
     this.missions.step(); this.rival.step(dt, this.input); this.saga.step(dt, this.input); this.appearances.step(dt, this.input);
     this.escalation.step(dt);
     this.news.update(dt); this.broadcast.update(dt);
@@ -356,9 +360,9 @@ class App {
     this.propGfx.update(fdt, this.gfx.camera); this.wallArt?.update(this.gfx.camera);
     this.particles.update(fdt, this.gfx.camera);
     this.buildings.flushDamage(this.gfx.renderer);
-    this.cameras.frame(); this.hud.markers(this.gfx.camera, onPhone || this.titleMode); this.hud._stareMark(this.gfx.camera);
+    this.siloSite.frame(Math.min(0.1, dtMs / 1000)); this.cameras.frame(); this.hud.markers(this.gfx.camera, onPhone || this.titleMode); this.hud._stareMark(this.gfx.camera);
     this.worstMs = Math.max(this.worstMs || 0, dtMs);
-    this.weather.frame(fdt); this.daytime.frame(fdt); this.sky.update(); this.nightlights.frame();
+    this.weather.frame(fdt); this.daytime.frame(fdt); this.silo?.lights(); this.sky.update(); this.nightlights.frame();
     const undo = this.warming ? this.snaps.openAll() : null;
     this.cape.frame(this.menu.screen === 'suits' || this.photo.on ? dtMs / 1000 : fdt);          /* last of all: the cape is sewn to the pose that is about to be drawn */
     this.gfx.render(dtMs);

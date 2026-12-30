@@ -24,7 +24,7 @@ export class Sky {
     this.zenith = uniform(new THREE.Color(1, 1, 1));
     this.warpK = uniform(1);                     // see warp()
     this.yawB = uniform(0); this.warpB = uniform(1); this.gainA = uniform(new THREE.Color(1, 1, 1)); this.gainB = uniform(new THREE.Color(1, 1, 1)); this.mixK = uniform(0);
-    this.moonDirU = uniform(new THREE.Vector3(0, 1, 0)); this.moonK = uniform(0); this.cloudK = uniform(1); this.sunK = uniform(1); this.glowK = uniform(1);
+    this.moonDirU = uniform(new THREE.Vector3(0, 1, 0)); this.moonK = uniform(0); this.upU = uniform(0);          /* how far out of the air he is: 1 = space */ this.cloudK = uniform(1); this.sunK = uniform(1); this.glowK = uniform(1);
   }
 
   // The photograph's sun is lower than the game's. Elevations are remapped smoothly (view -> photograph) so the
@@ -126,7 +126,8 @@ export class Sky {
     const sunDir = this.sunDirU;
     mat.colorNode = Fn(() => {
       const d = normalize(positionLocal);
-      let col = this.radiance(d);
+      const up = this.upU; let col = this.radiance(d).mul(mix(float(1), mix(float(0.012), float(1), smoothstep(0.10, -0.10, d.y)), up)).toVar();
+      /* the thin blue edge of the world */ col = col.add(vec3(0.16, 0.42, 1).mul(exp(d.y.add(0.045).abs().mul(-17)).mul(0.8).add(exp(d.y.add(0.045).abs().mul(-60)).mul(1.1))).mul(up).mul(this.brightness).mul(mix(float(0.35), float(1), this.sunK.min(1))));
       // The sun itself: a small bright disc and a tight glow (the photograph's own sun is clipped by the encoding).
       const c = dot(d, sunDir);
       const disc = smoothstep(0.99996, 0.99999, c);
@@ -135,8 +136,8 @@ export class Sky {
       // the moon: half a degree and a bit, a few dark seas, a soft ring; and stars too fine for the photograph
       const M = this.moonDirU, mr = normalize(vec3(M.z, 0, M.x.negate())), mu = mr.cross(M), q = vec2(dot(d, mr), dot(d, mu)).div(0.0085), r = length(q), seas = mx_fractal_noise_float(vec3(q.mul(1.3), 4.2), 3, 2, 0.5).mul(0.35).add(0.8);
       const face = smoothstep(1.0, 0.94, r).mul(step(0.5, dot(d, M))), halo = pow(saturate(dot(d, M)), 700.0).mul(0.05).add(pow(saturate(dot(d, M)), 40.0).mul(0.012));
-      const sp = d.mul(210), si = sp.floor(), sf = sp.fract().sub(0.5), sh = fract(sin(dot(si, vec3(12.9898, 78.233, 37.719))).mul(43758.5453)), star = step(0.9965, sh).mul(smoothstep(0.2, 0.02, length(sf))).mul(fract(sh.mul(913.7)).mul(0.9).add(0.15)).mul(smoothstep(0.03, 0.3, d.y));
-      col = col.add(vec3(0.72, 0.82, 1).mul(face.mul(seas).mul(1.5).add(halo).add(star.mul(face.oneMinus()).mul(0.5))).mul(this.moonK));
+      const sp = d.mul(210), si = sp.floor(), sf = sp.fract().sub(0.5), sh = fract(sin(dot(si, vec3(12.9898, 78.233, 37.719))).mul(43758.5453)), star = step(0.9965, sh).mul(smoothstep(mix(float(0.2), float(0.3), up), 0.02, length(sf))).mul(fract(sh.mul(913.7)).mul(0.9).add(0.15)).mul(smoothstep(0.03, 0.3, d.y));
+      col = col.add(vec3(0.72, 0.82, 1).mul(face.mul(seas).mul(1.5).add(halo).add(star.mul(face.oneMinus()).mul(0.5))).mul(this.moonK.max(up.mul(1.6).mul(step(0, d.y)))));
       // dither against banding in the smooth gradients
       const dn = interleavedGradientNoise(screenCoordinate.xy).sub(0.5).div(160.0);
       return vec4(col.add(col.mul(dn).mul(4.0)), 1);
@@ -149,6 +150,8 @@ export class Sky {
     dome.matrixAutoUpdate = true;
     scene.add(dome);
     this.dome = dome;
+    // seen from very high up, what lies past the edge of the map is sea and weather
+    { const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, transparent: true }), d = normalize(positionLocal), g = d.xz.div(d.y.negate().max(0.02)), w = vec2(mx_noise_float(vec3(g.mul(0.5), 3.3)), mx_noise_float(vec3(g.mul(0.5), 9.1))).mul(0.5), n1 = mx_fractal_noise_float(vec3(g.add(w).mul(1.1), 1.7), 5, 2.1, 0.55), n2 = mx_noise_float(vec3(g.mul(0.3), 7.1)), c = smoothstep(0.02, 0.4, n1.add(n2.mul(0.6))), lit = vec3(0.85, 0.92, 1).mul(this.brightness).mul(this.hazeAway.g).mul(2.3), sea = vec3(0.016, 0.055, 0.105).mul(this.brightness).mul(this.hazeAway.g.mul(1.6)); m.colorNode = mix(mix(sea, lit, c.mul(0.85)), lit.mul(vec3(0.5, 0.72, 1)).mul(0.8), smoothstep(-0.3, -0.04, d.y).mul(0.8)); m.opacityNode = this.upU.mul(smoothstep(-0.035, -0.07, d.y)); const s = this.sea = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 16, 0, TAU, Math.PI / 2, Math.PI / 2), m); s.name = 'sea and weather'; s.scale.setScalar(11800); s.frustumCulled = false; s.renderOrder = -999; s.visible = false; scene.add(s); }
     const bake = new THREE.MeshBasicNodeMaterial({ depthTest: false, depthWrite: false, fog: false }); bake.toneMapped = false;
     bake.colorNode = Fn(() => { const q = uv(), az = q.x.mul(TAU), el = q.y.mul(Math.PI / 2 + 0.06).sub(0.06); return vec4(this.radiance(vec3(cos(el).mul(cos(az)), sin(el), cos(el).mul(sin(az)))).add(vec3(0.72, 0.82, 1).mul(this.moonK).mul(pow(saturate(dot(vec3(cos(el).mul(cos(az)), sin(el), cos(el).mul(sin(az))), this.moonDirU)), 4000.0)).mul(3)), 1); })();
     this._bake = new THREE.QuadMesh(bake); this.bakeMap();
@@ -158,7 +161,7 @@ export class Sky {
   bakeMap() { const r = this.gfx.renderer, o = r.getRenderTarget(), m = r.getMRT(); r.setMRT(null); r.setRenderTarget(this.map); this._bake.render(r); r.setRenderTarget(o); r.setMRT(m); this.mapDirty = false; }
 
   update() {
-    this.dome.position.copy(this.gfx.camera.position); if (this.mapDirty) this.bakeMap();
+    { const t = Math.min(1, Math.max(0, (this.gfx.camera.position.y - 2600) / 6800)); this.upU.value = t * t * (3 - 2 * t); this.sea.visible = t > 0; this.sea.position.copy(this.gfx.camera.position); } this.dome.position.copy(this.gfx.camera.position); if (this.mapDirty) this.bakeMap();
   }
 
   // Image-based lighting from the same photograph: decoded on the CPU into a small float equirect map,

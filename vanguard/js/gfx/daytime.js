@@ -22,7 +22,7 @@ export class Daytime {
     this.app = app; this.hour = GOLDEN; this.day = 1; this.rate = 1 / 75;         // hours a second: a day lasts half an hour
     this.mode = 'cycle'; this._shown = -99; this._env = -99; this.night = 0; this.dir = new THREE.Vector3(); this.moon = new THREE.Vector3(0.52, 0.62, -0.58).normalize(); this.sunCol = new THREE.Color();
   }
-  static uniforms() { return { nightU: uniform(0), lampU: uniform(0) }; }
+  static uniforms() { return { nightU: uniform(0), lampU: uniform(0), cutU: uniform(1) };          /* cutU: 0 when the power is out */ }
   static phase(h) { for (const [a, b, p, q] of CROSS) { if (h < a) return [p, p, 0]; if (h < b) return [p, q, ss(a, b, h)]; } return ['night', 'night', 0]; }
   sunAt(h, out) { const t = (h - RISE) / (SET - RISE), up = h > 1 && h < 23 ? Math.sin(Math.PI * cl(t, -0.3, 1.3)) : -0.8, el = 50 * up, az = (2 + 181.3 * cl(t, -0.02, 1.02)) * RAD, e = Math.max(el, 0.8) * RAD; out.set(Math.cos(e) * Math.cos(az), Math.sin(e), Math.cos(e) * Math.sin(az)); return el; }
   clock() { const h = Math.floor(this.hour), m = Math.floor((this.hour - h) * 60); return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
