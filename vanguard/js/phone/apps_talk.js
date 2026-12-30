@@ -30,7 +30,7 @@ const pings = {
   },
 };
 
-const LINES = [['police', 'Harrow Bay Police', 'Hand a crime to the police', C.blue, os => os.police(false)], ['ambulance', 'Ambulance', 'For injured people near you', '#e0453a', os => os.ambulance()], ['crew', 'Meridian 7 news desk', 'Bring a camera crew to where you stand', C.gold, os => os.crew()], ['ally', 'Halcyon', 'Only picks up if he is on your side', '#b9a4ff', os => os.ally()]];
+const LINES = [['police', 'Harrow Bay Police', 'Hand a crime to the police', C.blue, os => os.police(false)], ['ambulance', 'Ambulance', 'For injured people near you', '#e0453a', os => os.ambulance()], ['visit', 'St. Brigid Hospital', 'Visit the people in the beds', '#5fc0b0', os => os.app.amends?.visit()], ['press', 'City Hall press office', 'Call a press conference', '#d8c28a', os => os.app.amends?.press()], ['crew', 'Meridian 7 news desk', 'Bring a camera crew to where you stand', C.gold, os => os.crew()], ['ally', 'Halcyon', 'Only picks up if he is on your side', '#b9a4ff', os => os.ally()]];
 const dial = {
   name: 'Dial', col: '#3fae5a',
   draw(os, H) {

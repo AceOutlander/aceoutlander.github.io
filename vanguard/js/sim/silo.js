@@ -45,7 +45,7 @@ export class Silo {
   _hint() {
     const s = this.s, app = this.app; s.st = 'hint'; s.next = 420; app.phone?.os?.text('chief', 'Odd one for you. A grain store on the farm road before Fort Tolliver takes deliveries at three in the morning. The trucks go in heavy and come out light. There has been no grain there since before I had this job. Have a look, if you are up that way.'); this._mission('The co-op that sells no grain', 'open', 1e6);
   }
-  _mission(what, state, secs) { const app = this.app; if (this.m && (this.m.state === 'open' || this.m.state === 'active')) this._mend('over'); const m = this.m = { id: 'silo' + Math.round(app.time), kind: 'visit', what, place: 'Tolliver farm road', pos: { x: SITE.x, y: 3, z: SITE.z + 104 }, state, t: app.time, until: app.time + secs, saved: 0, postAt: 0 }; app.missions.list.push(m); app.phone?.os && (app.phone.os.H.dirty = true); return m; }
+  _mission(what, state, secs) { const app = this.app; if (this.m && (this.m.state === 'open' || this.m.state === 'active')) this._mend('over'); const m = this.m = { id: 'silo' + Math.round(app.time), kind: 'visit', what, on: () => this.m === m, place: 'Tolliver farm road', pos: { x: SITE.x, y: 3, z: SITE.z + 104 }, state, t: app.time, until: app.time + secs, saved: 0, postAt: 0 }; app.missions.list.push(m); app.phone?.os && (app.phone.os.H.dirty = true); return m; }
   _mend(state) { const m = this.m; if (!m) return; m.state = state; m.t = this.app.time; if (this.app.waypoint?.mission === m) this.app.waypoint = null; this.m = null; }
 
   // ---------------------------------------------------------------- somebody has it

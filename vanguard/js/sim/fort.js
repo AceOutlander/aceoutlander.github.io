@@ -1,13 +1,14 @@
 // Owning the fortress: which tier, on which site, what was paid; going there; the people who work in it and what each room does;
 // saved with the game.
 import { Fortress, TIERS, HALF } from '../world/fortress.js';
+import { HoloMap } from '../world/holomap.js';
 import { DISTRICTS } from '../world/city.js';
 import * as THREE from 'three/webgpu';
 
 export const SITES = { cliffs: ['Under the sea cliffs', 'South of the city, with a wall of rock behind it.'], mountain: ['On the mountain', 'The highest ground outside the city.'], sky: ['Above the clouds', 'A rock that hangs over the bay.'] };
 export { TIERS };
 const WHO = { guard: ['soldier_m_01', 'soldier_m_02'], armorer: ['fire_m_01'], trainer: ['civ_m_track'], analyst: ['biz_f_black'], scientist: ['biz_f_red', 'biz_m_check'], prisoner: ['thug_m_beanie', 'thug_m_hood', 'thug_m_hoodie'], patient: ['civ_m_shirt', 'civ_f_tee'], medic: ['medic_f_01'], petitioner: ['civ_f_skirt', 'civ_m_blazer', 'civ_f_purple', 'civ_m_denim', 'biz_m_navy'], pilot: ['soldier_m_03'] };
-const DOES = { gate: 'Back to the city', record: 'Read the record', armory: 'Change suit', arena: 'Train', map: 'Look at the crime map', lab: 'Run an experiment', prison: 'Talk to the prisoners', medbay: 'See the patients', throne: 'Hold court', hangar: 'Take off' };
+const DOES = { gate: 'Back to the city', record: 'Read the record', armory: 'Change suit', arena: 'Train', map: 'Look at the crime map', lab: 'Run an experiment', prison: 'Talk to the prisoners', medbay: 'See the patients', throne: 'Hold court', hangar: 'Take off', bed: 'Sleep', library: 'Sit down and read', trophies: 'Look at the trophies' };
 const pickOne = L => L[Math.floor(Math.random() * L.length)];
 const dollars = n => '$' + Math.round(n).toLocaleString('en-US');
 
@@ -48,6 +49,7 @@ export class Fort {
   _court(act, s, go) { const L = this.staff.filter(a => a.fort?.who === 'petitioner'), P = this.app.people; for (const a of L) P.play(a.id, act, 0.3, { restart: true }); this.court = { L, t: s, go }; }
   // red lights on the crime map: what is happening now, where it is in the city
   _pins() {
+    if (this.F.model.holo) { if (this.pins) this.pins.visible = false; const H = this.map || (this.map = new HoloMap(this.app)); H.pins(this.here ? this.calls() : []); return; }
     const T = this.F.table, app = this.app, b = app.city.bounds; if (!T) { if (this.pins) this.pins.visible = false; return; } if (!this.pins) { this.pins = new THREE.Group(); const g = new THREE.SphereGeometry(0.075, 12, 8).translate(0, 0.62, 0), s = new THREE.CylinderGeometry(0.008, 0.008, 0.6, 5).translate(0, 0.3, 0), r = new THREE.MeshBasicMaterial({ color: 0xff2a18 }); r.color.multiplyScalar(2.2); for (let i = 0; i < 6; i++) { const o = new THREE.Group(); o.add(new THREE.Mesh(g, r), new THREE.Mesh(s, r)); this.pins.add(o); } app.gfx.scene.add(this.pins); }
     this.pins.visible = this.here; const L = this.calls(); this.pins.position.set(T.x, T.y, T.z); this.pins.children.forEach((o, i) => { const c = L[i]; o.visible = !!c; if (c) { let x = ((c.x - b.x0) / (b.x1 - b.x0) - 0.5) * 4.2, z = ((c.z - b.z0) / (b.z1 - b.z0) - 0.5) * 4.2; const l = Math.hypot(x, z); if (l > 2.4) { x *= 2.4 / l; z *= 2.4 / l; } o.position.set(x, 0, z); } });
   }
@@ -68,8 +70,8 @@ export class Fort {
   }
   // before his powers: E in front of a station belongs to the station
   keys(input) {
-    const app = this.app, p = app.player.pos; this.near = null; if (!this.at || app.siege?.on || app.decor?.on || app.home.asleep || app.saga?.panel || app.player.mode !== 'ground' || p.y > this.F.at.y + 3.5) return; const ag = this._hands(); if (app.powers.held && !ag) return;
-    let best = 1; for (const s of this.F.stations) { if (ag && s.id !== 'prison' && s.id !== 'medbay') continue; const d = Math.hypot(s.x - p.x, s.z - p.z) / s.r; if (d < best) { best = d; this.near = s; } }
+    const app = this.app, p = app.player.pos; this.near = null; if (!this.at || app.siege?.on || app.decor?.on || app.home.asleep || app.saga?.panel || app.player.mode !== 'ground' || p.y > this.F.at.y + 12.5) return; const ag = this._hands(); if (app.powers.held && !ag) return;
+    let best = 1; for (const s of this.F.stations) { if (Math.abs(p.y - s.y) > 3.4 || (ag && s.id !== 'prison' && s.id !== 'medbay')) continue; const d = Math.hypot(s.x - p.x, s.z - p.z) / s.r; if (d < best) { best = d; this.near = s; } }
     if (this.near && input.pressed('grab')) { input.state.grab.pressed = false; if (ag) this._hand(this.near.id, ag); else this.use(this.near.id); }
   }
   _ready(id, s) { const t = this.app.time, k = this.cd[id]; if (k && t < k) { this.app.hud.toast('Fortress', `Not yet. Try again in ${Math.ceil((k - t) / 60)} minute${k - t > 60 ? 's' : ''}.`); return false; } this.cd[id] = t + s; return true; }
@@ -84,6 +86,9 @@ export class Fort {
   use(id) {
     const app = this.app, S = app.saga, ask = (who, text, a, pick) => S.ask({ who, text, css: '#9bd2ff', t: 25, def: a.length - 1, a, pick });
     if (id === 'armory') app.menu.page('suits'); else if (id === 'arena') app.menu.page('training'); else if (id === 'record') app.menu.page('record');
+    else if (id === 'bed') app.home.rest();
+    else if (id === 'trophies') this._trophies();
+    else if (id === 'library') this._read();
     else if (id === 'gate') this._go('city');
     else if (id === 'map') { const L = this.calls().slice(0, 3); if (!L.length) { app.hud.toast('Crime map', 'The map is quiet. Nothing is burning, for once.'); return; } ask('Crime map', `${L.length === 1 ? 'One red light' : L.length + ' red lights'} on the map. Which one?`, [...L.map(c => [c.place, c.what + '. Go there now']), ['None', 'Let the police have it']], i => { const c = L[i]; if (c) this._go('at', c.x, c.z, c.y > 200 ? c.y + 20 : 160); }); }
     else if (id === 'lab') { const cost = 250000; ask('Laboratory', `We learn something about you every time, and so do you. One run costs ${dollars(cost)}.`, [['Run it', '60 experience'], ['Not now', 'Leave them to their glassware']], i => { if (i !== 0) return; if (!this._ready('lab', 300)) return; if (!this.os?.spend(cost, 'Fortress laboratory')) { this.cd.lab = 0; app.hud.toast('Laboratory', 'There is not enough money for that.'); return; } app.progress.gain?.(60); app.hud.toast('Laboratory', 'The numbers came out strange. That is good news.'); }); }
@@ -95,7 +100,20 @@ export class Fort {
     }
     else if (id === 'medbay') ask('Medical bay', `${this.s.healed ? this.s.healed + ' treated so far. ' : ''}Bring anybody who is hurt, and the medics take over.`, [['Sit with them a while', 'They would like that'], ['Send flowers and pay', '$20,000 for the families'], ['Leave them to rest', 'Quietly']], i => { if (i > 1) return; if (i === 1) { if (!this._ready('flowers', 600)) return; if (!this.os?.spend(20000, 'Medical bay: help for the families')) { this.cd.flowers = 0; app.hud.toast('Medical bay', 'There is not enough money for that.'); return; } app.rep.nudge(2, 0, 'paid for the families of his patients'); app.hud.toast('Medical bay', 'Every table has flowers on it by the evening.'); return; } if (!this._ready('medbay', 300)) return; app.rep.nudge(1.5, 0, 'sat with the patients in his medical bay'); app.hud.toast('Medical bay', pickOne(['"Is it true you can hear a heart from here? How is mine?" It is fine.', '"My daughter will not believe this. Can you wave?" You wave.', '"I dreamt about the flight. In the dream I was not screaming."'])); });
     else if (id === 'hangar') { const D = this._towns(); ask('Hangar', 'She is fuelled. Where to?', [...D.map(d => [d.name, 'Drop out over it']), ['Stay', 'Not today']], i => { const d = D[i]; if (d) this._go('at', d.x, d.z, 420); }); }
-    else if (id === 'throne') ask('The great hall', this.staff.some(a => a.fort?.who === 'petitioner') ? 'People have come a long way to stand in front of you.' : 'Word goes out: the Fortress is open to anybody who wants to ask.', [['Hear them out', 'Kindness travels'], ['Let them kneel', 'So does fear'], ['Send them home', 'Another day']], i => { if (i > 1) { this._court('wave', 2.5, true); return; } if (!this._ready('throne', 420)) return; this._court(i ? 'kneel' : 'talk_a', i ? 14 : 11, true); if (i === 0) { app.rep.nudge(3, -0.5, 'heard people out in his great hall'); app.hud.toast('The great hall', 'You listen until the last of them has spoken.'); } else { app.rep.nudge(-2, 4, 'made people kneel in his great hall'); app.hud.toast('The great hall', 'Nobody says a word. They will talk about it for years.'); } });
+    else if (id === 'throne') ask('The great hall', this.staff.some(a => a.fort?.who === 'petitioner') ? 'People have come a long way to stand in front of you.' : 'Word goes out: the Fortress is open to anybody who wants to ask.', [['Hear them out', 'Kindness travels'], ['Let them kneel', 'So does fear'], ...(app.mine?.count ? [['Repair the damage', app.mine.cost ? dollars(app.mine.cost) + ', at once' : 'Free: your engineer sees to it']] : []), ['Send them home', 'Another day']], i => { if (i === 2 && app.mine?.count) { app.hud.toast('The Fortress', app.mine.fix(), 'good'); return; } if (i > 1) { this._court('wave', 2.5, true); return; } if (!this._ready('throne', 420)) return; this._court(i ? 'kneel' : 'talk_a', i ? 14 : 11, true); if (i === 0) { app.rep.nudge(3, -0.5, 'heard people out in his great hall'); app.hud.toast('The great hall', 'You listen until the last of them has spoken.'); } else { app.rep.nudge(-2, 4, 'made people kneel in his great hall'); app.hud.toast('The great hall', 'Nobody says a word. They will talk about it for years.'); } });
+  }
+  // the trophy hall tells what he has really done
+  _trophies() {
+    const app = this.app, s = app.progress.stats, n = (v, one, many, none) => v > 0 ? `${Math.round(v).toLocaleString('en-US')} ${v === 1 ? one : many}` : none;
+    app.saga.ask({ who: 'Trophy hall', text: 'Everything in here was given to you, or left behind. Which one?', css: '#ffd98a', t: 25, def: 3, a: [['The engine fan', n(s.planes, 'airliner brought down safely', 'airliners brought down safely', 'Its plate is still blank')], ['The vault door', n(s.crimes, 'criminal stopped', 'criminals stopped', 'Its plate is still blank')], ['The key to the city', n(s.saved, 'person saved', 'people saved', 'Its plate is still blank')], ['The whole record', 'Every number, from the first day']], pick: i => {
+      if (i === 3) { app.menu.page('record'); return; }
+      app.hud.toast('Trophy hall', [s.planes > 0 ? 'The blades are bent where the birds went in. Everybody on board sends a card every year.' : 'An empty place waits for an airliner that needs you.', s.crimes > 0 ? 'Four dents in the steel, exactly the size of your fingers.' : 'The bank lent it. They would like to see it earned.', s.saved > 0 ? 'It opens nothing at all. It is the one thing in here you would carry out of a fire.' : 'The mayor left it with a note: "Whenever you are ready."'][i]);
+    } });
+  }
+  // an hour in the library: something learned, once in a while
+  _read() {
+    const app = this.app, B = [['The history of the two cities', 'Port Calder was here first, and has never let anybody forget it.'], ['On the strength of materials', 'A wall fails at its corners first. You knew that already, but now you know why.'], ['Weather for pilots', 'Climb through the cloud, never along it. The author had clearly been told that too late.']];
+    app.saga.ask({ who: 'Library', text: 'Four thousand books, and somebody has read every one of them. Not you. Not yet.', css: '#9bd2ff', t: 25, def: 3, a: [...B.map(b => [b[0], '40 experience']), ['Just sit a while', 'The fire is lit']], pick: i => { if (i > 2) return; if (!this._ready('library', 300)) return; app.home.dark(() => { app.progress.gain?.(40); app.hud.toast('Library', B[i][1]); app.progress.save(); }, 500); } });
   }
   // out of the hall by the south door, one behind the other
   _walk(g) { const P = this.app.people; P.play(g.id, 'walk', 0.25, { time: 'random' }); (this.walkers = this.walkers || []).push(g); g.wx = this.F.at.x + (Math.random() - 0.5) * 2.4; }
@@ -105,7 +123,7 @@ export class Fort {
   _go(kind, x, z, h = 160) { const app = this.app; if (kind === 'city') { x = app.home.pos.x; z = app.home.pos.z + 30; h = 140; } app.home.dark(() => { app.player.teleport(x, Math.max(h, app.solids.groundAt(x, z) + h), z); app.player.mode = 'air'; app.player.vel.set(0, 0, 0); app.cam.pitch = -0.35; }, 350); }
 
   step(dt) {
-    if (this.walkers?.length) this._steps(dt); if ((this.t -= dt) > 0) return; this.t = 1; const app = this.app; if (!app.city || !app.playing) return; this._build(); if (!this.owned) return;
+    if (this.walkers?.length) this._steps(dt); this.F.model.step(dt); this.map?.step(dt, this.F.model); if (this.F.beam?.visible) this.F.beam.rotation.y += dt * 0.32; if ((this.t -= dt) > 0) return; this.t = 1; const app = this.app; if (!app.city || !app.playing) return; this._build(); if (!this.owned) return;
     const r = app.rep, a = this.F.at, p = app.player.pos, d = Math.hypot(p.x - a.x, p.y - a.y, p.z - a.z); this.F.paint(r.fear > r.love + 10 || r.fear > 60 ? 'tyrant' : 'hero');
     if (d < 190 && !this.here) this._arrive(); else if (d > 260 && this.here) this._leave(); if (this.here) this._suits(); this._pins(); if (this.here && !!app.siege?.on !== !!this.alert) this.alarm(!!app.siege?.on); const c = this.court; if (c && (c.t -= 1) <= 0) { this.court = null; if (c.go) { for (const g of c.L) if (this.staff.includes(g)) { g.out = 1; } } } for (const g of this.staff.filter(g => g.out)) if (Math.hypot(g.x - p.x, g.z - p.z) > 26 || g.out++ > 22) { app.crowd.remove(g); this.staff.splice(this.staff.indexOf(g), 1); } else if (g.out === 2) this._walk(g);
   }

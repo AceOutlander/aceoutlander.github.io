@@ -410,7 +410,7 @@ export class Crowd {
   // the street forgets: nobody runs, hides or films any more
   calm() { this._alarms.length = 0; for (const ag of this.list) { ag.seen = 0; ag.fleeAfter = false; if (ag.kind || (ag.state !== S.FLEE && ag.state !== S.COWER && ag.state !== S.WATCH && ag.state !== S.FROZEN)) continue; ag.filming = false; if (ag.b) { ag.state = S.WALK; ag.t = 8 + this.rng() * 10; this._gait(ag); } } }
 
-  alarm(x, z, radius, level = 1) { this._alarms.push({ x, z, radius, level }); this.app.traffic?.alarm(x, z, radius, level); }
+  alarm(x, z, radius, level = 1) { if (this.app.mine?.hush(x, z)) return; this._alarms.push({ x, z, radius, level }); this.app.traffic?.alarm(x, z, radius, level); }
 
   _nextTarget(ag) {
     // reached corner ag.to: go on round the block, or cross to the neighbouring block
@@ -478,7 +478,7 @@ export class Crowd {
       if (ag.state === S.DOWN) { ag.x = P.px[ag.id]; ag.y = P.py[ag.id] - 0.9; ag.z = P.pz[ag.id]; if (ag.flung && !ag.hang) this._through(ag); if (!ag.dead && !ag.afloat) this._lying(ag, dt); continue; }
       if (ag.state === S.HELD) { P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); continue; }        // in his hand: no running from alarms
       if (ag.dodge && !this._yields(ag)) ag.dodge = null;
-      if (ag.state === S.SCRIPT || ag.state === S.ARRESTED) { P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); continue; }      // driven by a scenario (crimes, police)
+      if (ag.state === S.SCRIPT || ag.state === S.ARRESTED) { if (ag.fort) P.indoor[ag.id] = this.app.fort.F.model.lightAt(ag.x, ag.y + 0.5, ag.z); P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); continue; }      // driven by a scenario (crimes, police)
       if (ag.despawnAt && this.app.time > ag.despawnAt && Math.hypot(hx - ag.x, hz - ag.z) > 60) { this._gone.push(ag); continue; }
       ag.t -= dt;
       // ---- alarms ----

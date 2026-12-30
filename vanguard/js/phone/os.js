@@ -75,7 +75,7 @@ export class PhoneOS {
   place(c) { return c ? placeName(c.x, c.z) : 'the avenue'; }
   nearCrime(max = 1e9) { const p = this.app.player.pos; let best = null, bd = max; for (const c of this.app.crimes.active) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = c; } } return best; }
   mark(x, z, label) { this.app.waypoint = { x, z, label, t: this.app.time }; this.say('Marked on your map: ' + label); }
-  appear(kind) { const A = this.app.appearances; if (!A || A.state !== 'none' || !A.start(kind)) return 'There is no room for a stage near you right now. Ask me again from a wider street.'; }
+  appear(kind) { const A = this.app.appearances; if (!A || A.state !== 'none' || !A.start(kind, { mine: true })) return 'There is no room for a stage near you right now. Ask me again from a wider street.'; }
   fanPost() { const F = this.phone.feed; F.post({ author: F._witness(), text: 'HE SHARED MY ART. I am never washing this phone. #Vanguard', tone: 'good', weight: 1.5 }); this.rep(0.6, 0, 'shared a fan\'s work'); }
   interview(kind) {
     const c = this.phone.feed.context().ctx; this.sponsors.mention(kind);
@@ -96,10 +96,12 @@ export class PhoneOS {
   // ---- texts
   text(who, t, o = {}) {
     const s = this.s, L = s.th[who] || (s.th[who] = []); L.push({ m: o.me ? 1 : 0, t, f: o.from }); if (L.length > 30) L.shift();
-    if (!o.me && !(this.phone.isOpen && this.cur === 'pings' && this.arg === who)) { s.un[who] = (s.un[who] || 0) + 1; if (!o.silent) this.notify(o.from || CONTACTS[who].name, t, 'pings', { arg: who }); }
+    if (!o.me && !(this.phone.isOpen && this.cur === 'pings' && this.arg === who)) { s.un[who] = (s.un[who] || 0) + 1; if (!o.silent) this.notify(o.from || CONTACTS[who].name, t, 'pings', { arg: who, hush: o.hush }); }
     this.H.dirty = true;
   }
-  beat(b) { const t = typeof b.text === 'function' ? b.text(this) : pick(b.text); this.s.ask[b.who] = b.id; this.cd[b.id] = this.app.time + b.cd; this.text(b.who, t); }
+  // a question put to him by something other than the clock, in one quiet message
+  ask(id) { const b = BEATS.find(q => q.id === id); if (b) this.beat(b, true); }
+  beat(b, hush) { this.app.calm?.took(1); const t = typeof b.text === 'function' ? b.text(this) : pick(b.text); this.s.ask[b.who] = b.id; this.cd[b.id] = this.app.time + b.cd; this.text(b.who, t, { hush }); }
   answer(who, i) {
     const b = BEATS.find(q => q.id === this.s.ask[who]) || this.sponsors.beat(this.s.ask[who]), o = b?.opts[i]; if (!o) return; delete this.s.ask[who]; this.text(who, o.l, { me: 1 });
     const over = o.run?.(this), r = typeof over === 'string' ? over : o.r; if (r) this.q.push({ t: 1.1, f: () => this.text(who, r, { silent: this.phone.isOpen }) }); this.save();
@@ -129,7 +131,7 @@ export class PhoneOS {
     const ph = this.phone, mode = ph.notify, A = this.app; if (appId) this.badge[appId] = (this.badge[appId] || 0) + 1;
     if (ph.isOpen) { if (this.cur !== appId || o.arg && this.arg !== o.arg) { this.banner = { title, text, app: appId, arg: o.arg, t: 3.4 }; if (mode !== 'muted') A.audio?.ui('notify'); } this.H.dirty = true; return; }
     if (mode === 'muted' || (o.soft && mode !== 'all')) return;
-    A.hud?.toast(title, `${String(text).slice(0, 140)} <span style="opacity:.6">· ${A.input.label('phone')}</span>`); A.audio?.ui('buzz'); A.input?.rumble?.(0.2, 120);
+    A.hud?.toast(title, `${String(text).slice(0, 140)} <span style="opacity:.6">· ${A.input.label('phone')}</span>`); if (!o.hush) { A.audio?.ui('buzz'); A.input?.rumble?.(0.2, 120); }
   }
   ring() { const a = this.app.audio; if (!a?.ready || this.phone.notify === 'muted') return; for (const [f, d] of RINGS[this.s.ring][1]) a._tone(a.uiOut, { f0: f, gain: 0.05, decay: 0.14, delay: d }); }
 
@@ -165,9 +167,9 @@ export class PhoneOS {
       else if (k.st === 'reply' && k.t > (k.line ? 3.6 : 0.6)) { k.st = 'done'; this.call = null; H.dirty = true; }
     } else if ((this.callT -= dt) <= 0) {
       this.callT = 280 + Math.random() * 200; const ok = !app.snaps?.selfieOn && !app.rival?.fighting && !app.conductor?.busy && app.appearances?.state !== 'on' && (app.escalation?.level || 0) < 2;
-      const L = ok ? CALLS.filter(c => (this.cd[c.id] || 0) <= app.time && c.when(this)) : []; if (L.length) this.ringUp(pick(L));
+      const L = ok ? CALLS.filter(c => (this.cd[c.id] || 0) <= app.time && c.when(this)) : []; if (!L.length) { } else if (app.calm && !app.calm.can(2)) this.callT = 30; else { app.calm?.took(2); this.ringUp(pick(L)); }
     }
-    if ((this.msgT -= dt) <= 0) { this.msgT = 80 + Math.random() * 70; const L = BEATS.filter(b => !this.s.ask[b.who] && (this.cd[b.id] || 0) <= app.time && b.when(this)); if (L.length && !this.call) this.beat(pick(L)); }
+    if ((this.msgT -= dt) <= 0) { this.msgT = 80 + Math.random() * 70; const L = BEATS.filter(b => !this.s.ask[b.who] && (this.cd[b.id] || 0) <= app.time && b.when(this)); if (L.length && !this.call) { if (app.calm && !app.calm.can(1)) this.msgT = 25; else this.beat(pick(L)); } }
     if ((this.achT -= dt) <= 0) { this.achT = 3; for (const [id, name, , test] of ACH) if (!this.s.ach[id] && test(this)) { this.s.ach[id] = 1; this.notify('Achievement', name, 'record'); app.audio?.ui('notify'); this.save(); } }
     if (this.phone.isOpen && !k) { const A = this.reg[this.cur]; if (A?.step?.(this, dt, H)) H.dirty = true; }
   }

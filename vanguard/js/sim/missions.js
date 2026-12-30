@@ -11,7 +11,7 @@ export class Missions {
 
   accept(m) {
     if (m.state !== 'open') return;
-    m.state = 'active';
+    m.state = 'active'; m.yes = true;
     if (m.crime && !m.extended) { m.extended = true; m.crime.limit += 45; m.until += 45; }     // time to get there
   }
 
@@ -20,12 +20,12 @@ export class Missions {
     for (const c of app.crimes.list) {
       if (this.byCrime.has(c.id) || c.state !== 'active' || c.quiet) continue;
       const m = { id: ++this.count, kind: c.kind, crime: c, what: c.what || WHAT[c.id % WHAT.length], place: c.place, pos: { x: c.x, y: c.y || 0, z: c.z }, state: 'open', t: app.time, until: app.time + c.limit - c.t, saved: 0, postAt: app.time + 3 };
-      this.byCrime.set(c.id, m); this.list.push(m);
+      this.byCrime.set(c.id, m); this.list.push(m); if (app.calm) app.calm.last = app.time;
       if (this.list.length > 24) this.byCrime.delete(this.list.shift().crime?.id);
     }
     for (const m of this.list) {
       if (m.state !== 'open' && m.state !== 'active') continue;
-      const c = m.crime; if (!c) continue;                    // the others say themselves when they are over
+      const c = m.crime; if (!c) { if (m.on && !m.on()) this._end(m, 'over'); continue; }                    // the others say themselves when they are over, and `on` checks that they did
       if (c.state === 'escaped') this._end(m, 'failed');
       else if (c.state !== 'active') { m.saved = c.saved ?? c.victims.length - (c.lost || 0); this._end(m, 'done'); }
       else {
@@ -33,7 +33,7 @@ export class Missions {
         if (m.postAt && app.time > m.postAt) { m.postAt = 0; app.phone.feed.helpCall(m); }
       }
     }
-    const w = app.waypoint, p = app.player.pos;
+    const w = app.waypoint, p = app.player.pos; if (w?.mission && w.mission.state !== 'open' && w.mission.state !== 'active') app.waypoint = null;
     if (w && !w.mission && Math.hypot(w.x - p.x, w.z - p.z) < 10 && Math.abs(p.y - (w.y || 0)) < 30) app.waypoint = null;
   }
 

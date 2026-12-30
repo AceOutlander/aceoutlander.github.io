@@ -27,8 +27,7 @@ export class Hud {
       <div class="hud-line"></div>
       <div class="hud-flight"></div>
       <div class="hud-phone"></div>
-      <div class="hud-way call"><i></i><span></span></div>
-      <div class="hud-way call"><i></i><span></span></div>
+      ${'<div class="hud-way call"><i></i><span></span></div>'.repeat(6)}
       <div class="hud-way"><i></i><span></span></div>
       <div class="hud-hints"></div>`;
     const q = s => root.querySelector(s);
@@ -43,18 +42,20 @@ export class Hud {
     if (!ev.witnesses && !ev.killed && this.app.rival?.fighting) return;          /* no small change while they fight */
     if (ev.unknown && ev.type === 'property') return;          /* one line for the deaths is enough */
     if (ev.theirs) { if (ev.type === 'property' || this.app.time - (this._theirT || -9) < 3) return; this._theirT = this.app.time; const t = document.createElement('div'); t.className = 'toast cold'; t.innerHTML = `<b>${ev.why.replace(/^./, c => c.toUpperCase())}${ev.killed ? ' · ' + ev.killed + ' killed' : ''}</b>That is on them, not on you. ${ev.witnesses ? ev.witnesses + (ev.witnesses === 1 ? ' witness' : ' witnesses') : 'Nobody saw it'}.`; const box = this.el.toasts; box.prepend(t); while (box.children.length > 5) box.lastChild.remove(); setTimeout(() => t.classList.add('out'), 5200); setTimeout(() => t.remove(), 5800); return; }
+    { const k = (ev.why || ev.type) + (ev.witnesses > 0), L = this._last, n = performance.now(); if (L && L.k === k && n - L.at < 9000 && L.el.isConnected && !L.el.classList.contains('out')) { ev = { ...ev, killed: (ev.killed || 0) + (L.ev.killed || 0), hurt: (ev.hurt || 0) + (L.ev.hurt || 0), saved: (ev.saved || 0) + (L.ev.saved || 0), witnesses: Math.max(ev.witnesses, L.ev.witnesses), filmed: Math.max(ev.filmed || 0, L.ev.filmed || 0), why: ev.why }; d = { love: (d.love || 0) + (L.d.love || 0), fear: (d.fear || 0) + (L.d.fear || 0) }; L.el.remove(); ev.n = (L.ev.n || 1) + 1; } this._last = { k, at: n, ev, d, el: null }; }
     const t = document.createElement('div');
     const seen = ev.witnesses > 0;
     const bad = (d.love || 0) < 0;
     t.className = 'toast' + (seen ? (bad ? ' bad' : '') : ' unseen');
-    const parts = [];
+    this._last.el = t;
+    const parts = []; if (ev.n) parts.push('×' + ev.n);
     if (ev.killed) parts.push(ev.killed + ' killed');
     if (ev.hurt) parts.push(ev.hurt + ' hurt');
     if (ev.saved) parts.push(ev.saved + ' saved');
     const who = !seen ? (ev.unknown ? 'Nobody saw who did it. Cause unknown.' : 'No witnesses. Nobody will know.') : ev.witnesses + (ev.witnesses === 1 ? ' witness' : ' witnesses') + (ev.filmed ? ', ' + ev.filmed + ' filming' : '');
     const delta = seen ? ` <span style="color:${bad ? '#ff8f7d' : '#f0b27a'}">${fmt(d.love, 'Love')}${fmt(d.fear, 'Fear')}</span>` : '';
     const moved = [['Love', d.love], ['Fear', d.fear]].filter(q => Math.abs(q[1] || 0) >= 0.05).map(([n, v]) => `${n} ${v > 0 ? '+' : '−'}${Math.abs(v) >= 9.95 ? Math.round(Math.abs(v)) : Math.abs(v).toFixed(1).replace(/\.0$/, '')}`).join(', ');
-    if (seen && moved) t.innerHTML = `<b style="color:${bad ? '#ff8f7d' : '#f0b27a'}">${moved}</b>${(ev.why || LABEL[ev.type] || ev.type).replace(/^./, c => c.toUpperCase())}, ${who}`;
+    if (seen && moved) t.innerHTML = `<b style="color:${bad ? '#ff8f7d' : '#f0b27a'}">${moved}</b>${(ev.why || LABEL[ev.type] || ev.type).replace(/^./, c => c.toUpperCase())}${ev.n ? ' ×' + ev.n : ''}, ${who}`;
     else t.innerHTML = `<b>${LABEL[ev.type] || ev.type}${parts.length ? ' · ' + parts.join(', ') : ''}</b>${who}${delta}`;
     const box = this.el.toasts;
     box.prepend(t);
@@ -100,28 +101,31 @@ export class Hud {
     this._lineT = seconds;
   }
 
-  // Markers over places in the world: two for calls for help, one for a place marked on the map. A place out of view
+  // Labels that would cover each other are moved apart.
+  // Markers over places in the world: the two that matter most (sim/calm.js; all of them with "Show all"), one for a place marked on the map. A place out of view
   // sits at the edge of the screen on the side to turn to.
   markers(cam, hide) {
     { const n = performance.now(); this._threats(cam, Math.min(0.1, (n - (this._thrT || n)) / 1000), hide); this._thrT = n; }
     const app = this.app, calls = app.missions.live(), w = app.waypoint, p = app.player.pos, W = innerWidth, H = innerHeight;
-    const rv = app.rival, foe = rv?.on && !['gone', 'scene', 'down'].includes(rv.state) ? (this._foe || (this._foe = { pos: rv.view, get what() { return rv.name; }, get kind() { return ['ally', 'follow', 'leave'].includes(rv.visiting) ? 'visit' : 'foe'; } })) : null, lead = app.stadium?.lead() || app.conductor?.lead() || app.family?.lead() || app.rewards?.tributes.lead(), at = [foe || calls[0] || lead, foe ? calls[0] || lead : calls[0] ? lead || calls[1] : calls[1], w && !w.mission ? w : null];
-    for (let i = 0; i < 3; i++) {
+    const rv = app.rival, foe = rv?.on && !['gone', 'scene', 'down'].includes(rv.state) ? (this._foe || (this._foe = { pos: rv.view, get what() { return rv.name; }, get kind() { return ['ally', 'follow', 'leave'].includes(rv.visiting) ? 'visit' : 'foe'; } })) : null, lead = app.stadium?.lead() || app.conductor?.lead() || app.family?.lead() || app.rewards?.tributes.lead(), N = this.el.ways.length - 1, at = app.calm.pick(calls, [[9.5, foe], [6, lead]]); at.length = N; at[N] = w && !w.mission ? w : null;
+    const placed = this._placed || (this._placed = []); placed.length = 0;
+    for (let i = 0; i <= N; i++) {
       const el = this.el.ways[i], m = at[i], on = !!m && !hide && !(m.kind === 'plane' && app.powers.held?.kind === 'plane');
       if (el._on !== on) { el._on = on; el.classList.toggle('on', on); }
       if (!on) continue;
-      const x = i < 2 ? m.pos.x : m.x, z = i < 2 ? m.pos.z : m.z;
-      const v = PV.set(x, i < 2 ? (m.pos.y || 0) + (m.kind === 'plane' ? 9 : 2.5) : (m.y || 0) + 2.5, z).applyMatrix4(cam.matrixWorldInverse), t = Math.tan(cam.fov * Math.PI / 360), behind = v.z > -0.1, d = Math.max(0.1, Math.abs(v.z));
+      const x = i < N ? m.pos.x : m.x, z = i < N ? m.pos.z : m.z;
+      const v = PV.set(x, i < N ? (m.pos.y || 0) + (m.kind === 'plane' ? 9 : 2.5) : (m.y || 0) + 2.5, z).applyMatrix4(cam.matrixWorldInverse), t = Math.tan(cam.fov * Math.PI / 360), behind = v.z > -0.1, d = Math.max(0.1, Math.abs(v.z));
       let sx = W / 2 + v.x / (d * t * cam.aspect) * W / 2, sy = H / 2 - v.y / (d * t) * H / 2;
       if (behind) { sx = v.x < 0 ? -1 : W + 1; sy = H * 0.55; }
       const x0 = 34, x1 = W - 40, y0 = 130, y1 = H - 110, side = sx < x0 ? -1 : sx > x1 ? 1 : 0;
       sx = Math.max(x0, Math.min(x1, sx)); sy = Math.max(y0, Math.min(y1, sy));
       // clear of the meters on the left and of the messages on the right
       const ui = this._ui || (this._ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1); if (sx < 330 * ui) sy = Math.max(sy, 196 * ui); else if (sx > W - 400 * ui && this.el.toasts.children.length) sy = Math.max(sy, (30 + this.el.toasts.offsetHeight) * ui + 40);
-      const dist = Math.hypot(x - p.x, z - p.z), text = (i < 2 ? m.what.split(',')[0] : m.label) + ' · ' + (dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km') + (side < 0 ? '  ◀' : side > 0 ? '  ▶' : '');
+      const dist = Math.hypot(x - p.x, z - p.z), text = (i < N ? m.what.split(',')[0] : m.label) + ' · ' + (dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km') + (side < 0 ? '  ◀' : side > 0 ? '  ▶' : '');
       if (el._text !== text) { el._text = text; el.lastElementChild.textContent = text; }
       const flip = sx > W - 260;                       // near the right edge the label goes on the left of the pin
       if (el._flip !== flip) { el._flip = flip; el.classList.toggle('flip', flip); }
+      { const w = 40 + text.length * 7.4 * ui, a0 = flip ? sx - w : sx, a1 = flip ? sx : sx + w, step = 34 * ui; let down = true; for (let t = 0; t < 6; t++) { const o = placed.find(o => a0 < o[1] && a1 > o[0] && Math.abs(sy - o[2]) < step - 1); if (!o) break; if (down && o[2] + step > y1) down = false; sy = o[2] + (down ? step : -step); } placed.push([a0, a1, sy]); }
       el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(${flip ? 'calc(-100% + 10px)' : '-10px'}, -100%)`;
     }
   }

@@ -78,7 +78,8 @@ export class Powers {
         }
       } else if (ray && this._acc > 0.045) {
         this._acc = 0;
-        if (ray.box && ray.box.ref && ray.box.ref.type === 'building') {
+        if (app.mine?.burn(h, ray)) { /* a wall of his own */ }
+        else if (ray.box && ray.box.ref && ray.box.ref.type === 'building') {
           // the longer it stays on one place the deeper it cuts
           const depth = Math.min(1.1, 0.1 + this.burnT * 0.55);
           app.collapse.heat(ray.box.ref.b, h.x, h.y, h.z, ray.nx, ray.nz, 0.045 * K.heat); app.buildings.damageAt(ray.box, h.x, h.y, h.z, ray.nx, ray.nz, 0.5 + Math.min(0.9, this.burnT * 0.4), depth, 1.4);
@@ -281,6 +282,7 @@ export class Powers {
       const A0 = this._arcOut(car, fx, fy, fz, F * 1.4); car.warned = A0.people > 0; app.traffic.punch(car, hit.x, hit.y, hit.z, fx, fy, fz, F * 1.4); app.cam.addShake(0.7); app.audio?.punch(ox, oy, oz, 1.5);
       if (A0.people > 0) { app.slowT = 1.5; app.hud?.toast('It is going to land on people', 'Catch it: fly to it and grab it.', 'bad'); } return 'car';
     }
+    if (ray?.box && app.mine?.strike(ray, heavy ? 1.2 : 0.62, 'punch')) { app.cam.addShake(heavy ? 0.55 : 0.3); app.audio?.punch(ox, oy, oz, heavy ? 1.4 : 0.9); return 'wall'; }
     if (ray && ray.box && ray.box.ref && ray.box.ref.type === 'building') {
       app.destruction.wallHit(ray.box, ray.x, ray.y, ray.z, ray.nx, 0, ray.nz, { radius: 1.6 * Math.sqrt(F), depth: 0.9 * F, shatter: 5 * F, vel: { x: fx * 30, y: fy * 30, z: fz * 30 } });
       app.cam.addShake(0.5); rep.report({ type: EV.PROPERTY, x: ray.x, y: ray.y, z: ray.z, method: 'punch', detail: { what: 'building' } }); return 'wall';

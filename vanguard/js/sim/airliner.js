@@ -95,7 +95,7 @@ export class Airliners {
   _blow(e) {
     const app = this.app, p = e.p; e.blown = true; e.t = 0; p.parts.engine.material = this.burnt; const w = this._at(p, -5.9, -1.9, 3); app.audio?.explosion(w.x, w.y, w.z, 1.6); app.audio?.play?.('engine_blow', w.x, w.y, w.z, { gain: 1, ref: 80, wet: 0.4 }); for (let i = 0; i < 26; i++) app.particles.fire(w.x + (Math.random() - 0.5) * 5, w.y + (Math.random() - 0.5) * 5, w.z + (Math.random() - 0.5) * 5, 2.6);
     app.hud?.toast('Air traffic control', 'Mayday, mayday. Harrow Bay 417, engine explosion, one hundred eighty-three on board. We are losing her.', 'radio');
-    const m = e.mission = { id: 'p' + e.id, kind: 'plane', what: 'Airliner going down', place: 'over ' + (app.placeName?.(p.x, p.z) || 'the city'), pos: { x: p.x, y: p.y, z: p.z }, state: 'open', t: app.time, until: app.time + 95, saved: 0, postAt: 0 }; app.missions.list.push(m); if (app.missions.list.length > 24) app.missions.byCrime.delete(app.missions.list.shift().crime?.id); app.phone?.feed.helpCall(m); app.crowd.alarm(p.x, p.z, 60, 0);
+    const m = e.mission = { id: 'p' + e.id, kind: 'plane', what: 'Airliner going down', on: () => this.ev === e, place: 'over ' + (app.placeName?.(p.x, p.z) || 'the city'), pos: { x: p.x, y: p.y, z: p.z }, state: 'open', t: app.time, until: app.time + 95, saved: 0, postAt: 0 }; app.missions.list.push(m); if (app.missions.list.length > 24) app.missions.byCrime.delete(app.missions.list.shift().crime?.id); app.phone?.feed.helpCall(m); app.crowd.alarm(p.x, p.z, 60, 0);
     app.log.add({ type: EV.MISSION, pos: { x: p.x, y: p.y, z: p.z }, place: m.place, witnesses: 0, detail: { kind: 'plane', place: m.place } });
   }
   _at(p, x, y, z, o = V) { return o.set(x, y, z).applyEuler(E.set(-p.pitch, p.yaw, p.roll, 'YXZ')).add(V2.set(p.x, p.y, p.z)); }
@@ -135,7 +135,7 @@ export class Airliners {
   step(dt) {
     const app = this.app, e = this.ev; if (!this._snd && app.audio?.around) { this._snd = true; app.audio.around.sources.push((W, cp) => { for (const p of this.planes) if (p.on && p.v > 1 && Math.hypot(p.x - cp.x, p.y - cp.y, p.z - cp.z) < 1600) W.want('pl' + p.i, p.mode === 'rescue' && this.ev?.blown ? 'jet_strain' : 'jet_loop', { x: p.x, y: p.y, z: p.z, vx: Math.sin(p.yaw) * p.v, vz: Math.cos(p.yaw) * p.v, gain: 1, ref: 60, roll: 0.9 }); }); } this.timer -= dt; if (this.timer <= 0) { this.timer = 55 + Math.random() * 70; const f = this.planes[1]; if (!f.on) this._ambient(f); }
     for (const p of this.planes) if (p.on && (p.mode === 'land' || p.mode === 'takeoff')) this._fly(p, dt);
-    if (!app.debug?.noCrime && !this.ev && app.time > this.nextRescue && app.escalation.level < 3) this.start(); if (this.ev && this.ev.state === 'over' && app.time > this.nextRescue && app.escalation.level < 3) this.start();
+    if (!app.debug?.noCrime && !this.ev && app.time > this.nextRescue && app.escalation.level < 3 && (app.calm.all || !app.bigs.live.length)) this.start(); if (this.ev && this.ev.state === 'over' && app.time > this.nextRescue && app.escalation.level < 3 && (app.calm.all || !app.bigs.live.length)) this.start();
     if (e && e.state !== 'over') this._rescue(e, dt);
   }
   _rescue(e, dt) {

@@ -19,6 +19,7 @@ const SUB = ['settings', 'controls', 'suits', 'training', 'gear', 'record', 'sav
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const slotName = s => s.kind === 'auto' ? esc(s.why || 'Autosave') : 'Slot ' + s.id.slice(1);
 const TIERS_NAME = app => { const f = app.fort; return f ? `Tier ${f.s.tier} of 6` : ''; };
+const SORRY = [['on', 'On'], ['rare', 'Rare'], ['off', 'Off']];
 export class Menu {
   constructor(app, root) {
     this.app = app; this.root = root; this.screen = null; this.focus = 0; this._padPrev = {}; this._repeat = 0;
@@ -104,6 +105,9 @@ export class Menu {
         <div class="m-row m-focus" data-key="daytime"><span>Time of day</span><div class="m-seg">${Object.keys(HOURS).map(k => `<button data-hour="${k}" class="${k === s.daytime ? 'on' : ''}">${HOURS[k][0]}</button>`).join('')}</div></div>
         <div class="m-row m-focus" data-key="weather"><span>Weather</span><div class="m-seg">${Object.keys(SKIES).map(k => `<button data-weather="${k}" class="${k === s.weather ? 'on' : ''}">${SKIES[k]}</button>`).join('')}</div></div>
         <div class="m-row m-focus" data-key="notify"><span>Phone notifications</span><div class="m-seg">${[['all', 'All'], ['important', 'Important only'], ['muted', 'Muted']].map(([k, l]) => `<button data-notify="${k}" class="${k === (s.phoneNotify || 'important') ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        <div class="m-row m-focus" data-key="apology"><span>Apology events</span><div class="m-seg">${SORRY.map(([k, l]) => `<button data-sorry="${k}" class="${k === s.apology ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        <p class="m-note">After something really bad, one message on the phone, at most one in half an hour. Off: none at all. You can always ring the hospital or the press office yourself.</p>
+        ${toggle('showAll', 'Show all mission markers')}
         ${toggle('dynRes', 'Dynamic resolution')}
         ${slider('master', 'Master volume', 0, 1, 0.05)}${slider('sfx', 'Effects', 0, 1, 0.05)}${slider('ambience', 'Ambience', 0, 1, 0.05)}${slider('music', 'Music', 0, 1, 0.05)}
         ${slider('sensitivity', 'Look sensitivity', 0.3, 2.5, 0.05)}${toggle('invertY', 'Invert vertical look')}${toggle('hints', 'Control hints')}
@@ -120,6 +124,7 @@ export class Menu {
       else if (t.dataset.hour) this.hours(t.dataset.hour);
       else if (t.dataset.notify) this.app.phone?.setNotify(t.dataset.notify, true);
       else if (t.dataset.weather) this.skies(t.dataset.weather);
+      else if (t.dataset.sorry) this.sorry(t.dataset.sorry);
     };
     R.oninput = e => { const row = e.target.closest('[data-key]'); if (row && e.target.type === 'range') this.set(row.dataset.key, parseFloat(e.target.value), true); };
     R.onmousemove = e => { const f = e.target.closest('.m-btn, .m-focus'); if (f) { const i = this.items().indexOf(f); if (i >= 0 && i !== this.focus) { this.focus = i; this.paint(); } } };
@@ -156,6 +161,7 @@ export class Menu {
     if (k === 'quality') { const keys = Object.keys(PRESETS), i = keys.indexOf(this.app.gfx.presetName); const n = keys[i + d]; if (n) this.quality(n); return; }
     if (k === 'weather') { const keys = Object.keys(SKIES), n = keys[keys.indexOf(settings.weather) + d]; if (n) this.skies(n); return; }
     if (k === 'notify') { const keys = ['all', 'important', 'muted'], n = keys[keys.indexOf(settings.phoneNotify || 'important') + d]; if (n) this.app.phone?.setNotify(n, true); return; }
+    if (k === 'apology') { const keys = SORRY.map(q => q[0]), n = keys[keys.indexOf(settings.apology) + d]; if (n) this.sorry(n); return; }
     if (k === 'daytime') { const keys = Object.keys(HOURS), n = keys[keys.indexOf(settings.daytime) + d]; if (n) this.hours(n); return; }
     if (typeof settings[k] === 'boolean') { this.set(k, d > 0); return; }
     const inp = el.querySelector('input'); const v = Math.min(+inp.max, Math.max(+inp.min, settings[k] + d * +inp.step)); this.set(k, +v.toFixed(2));
@@ -168,6 +174,7 @@ export class Menu {
     const inp = row.querySelector('input'); if (inp) { if (!fromInput) inp.value = value; row.querySelector('em').textContent = fmtVal(key, value); }
   }
 
+  sorry(v) { settings.apology = v; saveSettings(); this.root.querySelectorAll('[data-sorry]').forEach(b => b.classList.toggle('on', b.dataset.sorry === v)); }
   skies(name) { settings.weather = name; saveSettings(); this.app.weather.set(name); this.root.querySelectorAll('[data-weather]').forEach(b => b.classList.toggle('on', b.dataset.weather === name)); }
   notifyChanged(mode) { this.root?.querySelectorAll('[data-notify]').forEach(b => b.classList.toggle('on', b.dataset.notify === mode)); }
   hours(name) { settings.daytime = name; saveSettings(); this.apply(); this.root.querySelectorAll('[data-hour]').forEach(b => b.classList.toggle('on', b.dataset.hour === name)); }

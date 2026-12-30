@@ -98,7 +98,7 @@ export class Crimes {
   step(dt) {
     const app = this.app, crowd = app.crowd, P = app.people, rng = crowd.rng, hero = app.player, hp = hero.pos, rep = app.rep;
     this.timer -= dt;
-    if (this.timer <= 0) { this.timer = 38 + rng() * 34; if (this.active.length < this.maxActive && !app.debug?.noCrime && !app.conductor?.busy && !(((this.turn = (this.turn || 0) + 1) % 4 === 1 ? this.start() : app.troubles.next()) || this.turn % 4 === 3 && this.start())) this.timer = 4; }
+    if (this.timer <= 0) { this.timer = 38 + rng() * 34; if (this.active.length < this.maxActive && app.calm.room && !app.debug?.noCrime && !app.conductor?.busy && !(((this.turn = (this.turn || 0) + 1) % 4 === 1 ? this.start() : app.troubles.next()) || this.turn % 4 === 3 && this.start())) this.timer = 4; }
     if (app.input.pressed('arrest')) this.arrest();
     this.flash.intensity *= Math.exp(-dt * 40);
     for (let k = this.list.length - 1; k >= 0; k--) {

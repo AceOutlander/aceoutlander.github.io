@@ -122,11 +122,12 @@ export class Reputation {
     if (e.type === EV.CIVILIAN_HURT && e.target === 'police') e.type = EV.ATTACK_POLICE;
     else if (e.type === EV.CIVILIAN_HURT && e.target === 'military') e.type = EV.ATTACK_MILITARY;
     if ([EV.CIVILIAN_HURT, EV.BUILDING_DOWN, EV.PROPERTY, EV.ATTACK_POLICE, EV.ATTACK_MILITARY].includes(e.type) && (e.method === 'rival' || this.pushed && ['ram', 'smash', 'shockwave'].includes(e.method))) return this._theirs(e);
+    if (this.app.mine?.own(e)) return this.app.mine.report(e);          /* his own walls, his own furniture: nobody else's business (sim/mine.js) */
     if (e.type === EV.CIVILIAN_HURT && e.target === 'thug' && !e.killed) return null;          /* knocked down, not killed: the crime itself says how it ended */
     if (e.type === EV.CIVILIAN_HURT && e.target === 'thug') { e.type = EV.CRIME_STOPPED; e.lethal = true; e.method = e.method || 'lethal'; }
     if (e.type === EV.CRIME_STOPPED && !e.detail?.by) this.word({ scare: 6, arrest: 2, knockout: 3, lethal: 7, sun: 12, released: -3 }[e.method] ?? 2, { scare: 'One of them gave up to a look', arrest: 'Another one in cuffs', knockout: 'One punch', lethal: 'One of them is dead', sun: 'One of them went into the sun' }[e.method] || 'They talk');
     { const R = this.app.rival; if (R?.fighting) this.duelT = this.app.time; e.duel = this.app.time - (this.duelT ?? -99) < 6 && (e.type === EV.PROPERTY || e.type === EV.INTIMIDATE || (e.type === EV.CIVILIAN_HURT && !['punch', 'laser', 'throw', 'grab', 'shockwave'].includes(e.method))); }          /* two of them were fighting: he gets a part of the blame, not all of it */
-    const c = e.cause || this._cur || null, w = e.witnesses !== undefined ? e.witnesses : c ? c.w : this.witnessesOf(e.x, e.y, e.z, e.radius || 70, e.victim);
+    const c = e.cause || this._cur || null, w0 = e.witnesses !== undefined ? e.witnesses : c ? c.w : this.witnessesOf(e.x, e.y, e.z, e.radius || 70, e.victim); const w = !w0.count && [EV.CIVILIAN_HURT, EV.ATTACK_POLICE, EV.ATTACK_MILITARY].includes(e.type) && this.app.mine?.at(e.x, e.y, e.z) ? { count: 2, filmed: 0, ids: [] } : w0;          /* somebody hurt in his own house: the household knows, always */
     const seen = w.count > 0;
     const ev = this.app.log.add({
       type: e.type, pos: { x: e.x, y: e.y, z: e.z }, place: this.app.placeName?.(e.x, e.z) || '', saved: e.saved || 0, hurt: e.hurt || 0, killed: e.killed || 0,

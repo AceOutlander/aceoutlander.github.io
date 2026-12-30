@@ -88,7 +88,7 @@ export class Home {
 
   frame() {
     const app = this.app, c = app.gfx.camera.position, d = Math.hypot(c.x - this.pos.x, c.y - this.pos.y, c.z - this.pos.z), on = app.warming || d < 90 && c.y > this.pos.y - 6; if (!this.group) return; this.group.visible = on;
-    if (on) for (const s of this.stands) s.o.visible = app.warming || s.name !== (app.wardrobe.now || 'standard'); this.lit.value = 0.62 - 0.2 * app.env.nightU.value;
+    if (on) for (const s of this.stands) s.o.visible = app.warming || s.name !== (app.wardrobe.now || 'standard'); this.lit.value = app.fort?.here ? 1.5 : 0.62 - 0.2 * app.env.nightU.value;
     if (this.dirty && d < 420) { this.dirty = false; const L = app.progress.pages.slice().reverse(); for (let i = 0; i < 8; i++) this._hang(i, L[i]); }
   }
   _hang(i, p) {

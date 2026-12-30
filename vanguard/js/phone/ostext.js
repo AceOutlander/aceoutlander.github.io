@@ -22,6 +22,9 @@ export const THREADS = ['mgr', 'chief', 'fans', 'press', 'rival', 'fam', 'deals'
 // A text that wants an answer. `when` decides whether it can arrive; each option says what he sends, what comes back,
 // and what it changes in the city.
 export const BEATS = [
+  /* sent by sim/amends.js after something really bad, never by the clock */
+  { id: 'sorry', who: 'mgr', cd: 0, when: () => false, text: o => o.app.amends.letter(),
+    opts: [{ l: 'I will visit them', r: 'It is on your map. No cameras.', run: o => o.app.amends.visit() }, { l: 'I will say sorry in public', r: 'Microphones are going up.', run: o => o.app.amends.press() }, { l: 'Leave it', r: 'Understood. I will not bring it up again.' }] },
   { id: 'mgr_fans', who: 'mgr', cd: 520, when: o => quiet(o) && o.app.appearances?.state === 'none' && o.app.rep.love >= 40,
     text: ['The fan club has been camping outside the office again. Twenty minutes with them and they go home happy. Yes?', 'Fans. Lots of them. They made signs. One of the signs is anatomically ambitious. Shall I set up a meet?'],
     opts: [{ l: 'Set it up', r: 'Done. It is on your map. Smile like you mean it.', run: o => o.appear('fans') }, { l: 'Not today', r: 'I will tell them you are saving the world. Again.', run: o => o.rep(-0.3, 0, 'cancelled on the fan club') }] },

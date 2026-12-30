@@ -65,7 +65,7 @@ export class Destruction {
   // The ground is struck (a landing, something heavy falling): dust ring, chips of road thrown up.
   groundHit(x, y, z, power = 1) {
     const { debris, particles } = this.app;
-    this.app.audio?.debris(x, y, z, power);
+    this.app.audio?.debris(x, y, z, power); if (this.app.mine?.at(x, y, z)) { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; particles.dustBurst(x + Math.cos(a) * power, y + 0.2, z + Math.sin(a) * power, Math.cos(a) * 2, 0.06, Math.sin(a) * 2, 0.1 * power, [0.62, 0.6, 0.56], 4); } this.app.mine.strike({ x, y, z, nx: 0, ny: 1, nz: 0, ground: true }, 1 + power * 0.7, 'slam'); return; }          /* a floor of his own */
     /* on grass and gravel it is earth that flies, not slabs of road */
     const use = Math.abs(y - this.app.solids.groundAt(x, z)) < 0.6 ? this.app.outland?.use(x, z) : 'concrete', soft = use === 'grass' || use === 'gravel', dust = soft ? (use === 'grass' ? [0.3, 0.23, 0.15] : [0.48, 0.42, 0.33]) : [0.5, 0.48, 0.44];
     if (soft) this._c.setRGB(0.075, 0.048, 0.026); else this._c.setRGB(0.2, 0.2, 0.2);

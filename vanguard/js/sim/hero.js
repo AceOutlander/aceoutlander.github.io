@@ -291,7 +291,7 @@ export class Hero {
 
   update(dt, player) {
     const p = player;
-    if (this.indoor) { const r = this.app.shops?.roomAt(p.view.x, p.view.y + 0.5, p.view.z) ? 1 : this.app.penthouse?.inside(p.view.x, p.view.y + 0.5, p.view.z) ? 0.45 + 0.35 * this.app.env.nightU.value : 0; this.indoor.value += (r - this.indoor.value) * (1 - Math.exp(-6 * dt)); }
+    if (this.indoor) { const r = this.app.shops?.roomAt(p.view.x, p.view.y + 0.5, p.view.z) ? 1 : this.app.penthouse?.inside(p.view.x, p.view.y + 0.5, p.view.z) ? 0.45 + 0.35 * this.app.env.nightU.value : this.app.fort?.F.model?.lightAt(p.view.x, p.view.y + 0.5, p.view.z) || 0; this.indoor.value += (r - this.indoor.value) * (1 - Math.exp(-6 * dt)); }
     { const cam = this.app.cam, n = this.app.cameraHeld || this.app.phone?.isOpen ? 0 : Math.max(0, Math.min(0.78, (1.75 - (cam.close ?? 9)) / 1.0)); this.thin.value += (n - this.thin.value) * (1 - Math.exp(-10 * dt)); if (this.thin.value < 0.004) this.thin.value = 0; if (this.app.gfx.traaPass) this.turn.value = (this.turn.value + 1) % 32; }
     this.nightK.value = this.app.env.nightU.value * (1 - this.indoor.value);
     this.root.position.copy(p.view);
