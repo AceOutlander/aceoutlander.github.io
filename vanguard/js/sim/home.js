@@ -31,11 +31,12 @@ export class Home {
       const c = this._maps ||= []; const t = texture(std.map, uv()); c.push(t); m.aoNode = float(0.22); m.emissiveNode = t.rgb.mul(vec3(0.94, 0.98, 1.05)).mul(lamp.add(edge).add(front).add(0.12)).mul(this.lit); 
       const o = new THREE.Mesh(this.geo, m), p = new THREE.Mesh(this.capGeo, cap); o.add(p); o.position.set(a.x, a.y, a.z); o.rotation.y = a.yaw; o.castShadow = false; o.receiveShadow = false; g.add(o); this.stands.push({ o, m, t, name: a.name.toLowerCase().replace(/\s/g, '') }); void i;
     }
+    if (app.helmets?.ready) for (const s of this.stands) app.helmets.stand(s.name, this.sk, this.boneAt).then(h => s.o.add(h)).catch(e => console.warn('stand helmet', e));
     app.gfx.scene.add(g); return this;
   }
   _bake(mesh, sk) {
     const G = mesh.geometry, P = G.attributes.position, N = G.attributes.normal, n = P.count, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), inv = this.app.hero.root.matrixWorld.clone().invert().multiply(mesh.matrixWorld), nm = new THREE.Matrix3().setFromMatrix4(inv);
-    const hi = sk.bones.findIndex(q => q.name === 'head'), under = new Set(); sk.bones.forEach((q, j) => { for (let k = q; k; k = k.parent) if (k === sk.bones[hi]) { under.add(j); break; } });
+    const hi = sk.bones.findIndex(q => q.name === 'head'), under = new Set(); this.boneAt = {}; for (const q of sk.bones) if (q.name === 'head' || q.name === 'neck') this.boneAt[q.name] = this.app.hero.root.matrixWorld.clone().invert().multiply(q.matrixWorld); this.sk = sk; sk.bones.forEach((q, j) => { for (let k = q; k; k = k.parent) if (k === sk.bones[hi]) { under.add(j); break; } });
     const J = G.attributes.skinIndex, W = G.attributes.skinWeight, isHead = new Uint8Array(n), neck = sk.bones.find(q => /^neck/.test(q.name)), nk = neck ? sk.bones.indexOf(neck) : -1; let low = 1e9;
     for (let i = 0; i < n; i++) {
       a.fromBufferAttribute(P, i); b.fromBufferAttribute(N, i).multiplyScalar(0.01).add(a); mesh.applyBoneTransform(i, a); mesh.applyBoneTransform(i, b); b.sub(a).applyMatrix3(nm).normalize(); a.applyMatrix4(inv); a.toArray(pos, i * 3); b.toArray(nor, i * 3);

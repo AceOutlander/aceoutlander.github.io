@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { settings, saveSettings } from '../core/settings.js';
 
-const READY = false;          /* true once all five have passed their checks in the game */
+const READY = true;           /* true once all five have passed their checks in the game */
 const ON = { helmet: 'head', crest: 'head', neckpiece: 'neck' };
 
 export class Helmets {
@@ -20,11 +20,18 @@ export class Helmets {
     p.catch(() => this.protos.delete(name)); this.protos.set(name, p); return p;
   }
   // a node of the file, hung on a bone so that it sits where it was modelled: the file's origin is the head bone at rest
-  _attach(sk, boneName, node) {
-    const at = n => sk.bones.findIndex(b => b.name === n), k = at(boneName); if (k < 0) return null; const rest = new THREE.Matrix4().copy(sk.boneInverses[k]).invert();
+  place(sk, boneName, g) {
+    const at = n => sk.bones.findIndex(b => b.name === n), k = at(boneName); if (k < 0) return -1; const rest = new THREE.Matrix4().copy(sk.boneInverses[k]).invert();
     const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); rest.decompose(p, q, s); q.invert();
-    const H = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[at('head')]).invert()), g = new THREE.Group(), k1 = 1 / (s.x || 1);
-    g.quaternion.copy(q); g.scale.setScalar(k1); g.position.copy(H.sub(p)).applyQuaternion(q).multiplyScalar(k1); g.add(node); sk.bones[k].add(g); return g;
+    const H = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[at('head')]).invert()), k1 = 1 / (s.x || 1);
+    g.quaternion.copy(q); g.scale.setScalar(k1); g.position.copy(H.sub(p)).applyQuaternion(q).multiplyScalar(k1); return k;
+  }
+  _attach(sk, boneName, node) { const g = new THREE.Group(), k = this.place(sk, boneName, g); if (k < 0) return null; g.add(node); sk.bones[k].add(g); return g; }
+  // the same helmet for a suit stand at home: where the bones stood when the stand was cast (matrices relative to the stand)
+  async stand(name, sk, at) {
+    const src = await this.proto(name), out = new THREE.Group();
+    for (const [n, bone] of Object.entries(ON)) { const o = src.getObjectByName(n), m = at[bone]; if (!o || !m) continue; const g = new THREE.Group(); if (this.place(sk, bone, g) < 0) continue; g.updateMatrix(); const w = new THREE.Group(); w.matrixAutoUpdate = false; w.matrix.copy(m).multiply(g.matrix); const c = o.clone(true); c.traverse(x => { if (x.isMesh) x.castShadow = false; }); w.add(c); out.add(w); }
+    return out;
   }
   async _make(name) {
     const src = await this.proto(name), sk = this.app.hero.meshes[0].skeleton, h = { parts: [], eyes: [] }, mats = new Map();
