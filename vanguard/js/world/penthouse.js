@@ -36,6 +36,7 @@ export class Penthouse {
 
   // ---- frames ----
   world(x, y, z) { return [this.x + x * this.cs + z * this.sn, this.y + y, this.z - x * this.sn + z * this.cs]; }
+  get poolRect() { return POOL; }
   local(x, y, z) { const a = x - this.x, b = z - this.z; return [a * this.cs - b * this.sn, y - this.y, a * this.sn + b * this.cs]; }
   inside(x, y, z) { if (Math.abs(x - this.x) > 20 || Math.abs(z - this.z) > 20) return false; const p = this.local(x, y, z); return Math.abs(p[0]) < HX && p[1] > -0.3 && p[1] < CEIL && p[2] > ZB && p[2] < ZF; }
   onTerrace(x, y, z) { const p = this.local(x, y, z); return Math.abs(p[0]) < this.RX && Math.abs(p[2]) < this.RZ && p[1] > -0.4 && p[1] < 4 && !this.inside(x, y, z); }

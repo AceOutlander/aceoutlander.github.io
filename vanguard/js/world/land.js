@@ -129,7 +129,7 @@ export class Land {
     // ---- water ----
     {
       const wg = new THREE.PlaneGeometry(1, 1, 1, 1); wg.rotateX(-Math.PI / 2);
-      const wm = new THREE.MeshBasicNodeMaterial();
+      const wm = new THREE.MeshBasicNodeMaterial(); wm.side = THREE.DoubleSide;          /* it has an underside too: he dives */
       const t = time;
       const lay = (scale, vx, vz, ch) => {
         const p = wp.mul(scale).add(vec2(t.mul(vx), t.mul(vz))), e = 0.012;

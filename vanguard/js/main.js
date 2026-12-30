@@ -40,6 +40,7 @@ import { Helmets } from './gfx/helmets.js';
 import { Statue } from './gfx/statue.js';
 import { SlamRing } from './gfx/slamring.js';
 import { Decor } from './sim/decor.js';
+import { Fort } from './sim/fort.js';
 import { Cape } from './gfx/cape.js';
 import { SunThrow } from './sim/sunthrow.js';
 import { Snipers } from './sim/snipers.js';
@@ -81,6 +82,8 @@ import { GameAudio } from './audio/audio.js';
 import { Escalation } from './sim/escalation.js';
 import { Menu } from './ui/menu.js';
 import { Land, WATER_Y } from './world/land.js';
+import { Water } from './sim/water.js';
+import { Rafts } from './sim/rafts.js';
 import { News } from './sim/news.js';
 import { Phone } from './phone/phone.js';
 import { Snapshots } from './phone/snapshots.js';
@@ -140,7 +143,7 @@ class App {
     for (const b of this.city.blocks) if (!b.common) this.solids.addPad(b.x0, b.z0, b.x1, b.z1, 0.15); else for (const [x0, z0, x1, z1] of [[b.x0, b.z0, b.x1, b.z0 + SIDEWALK], [b.x0, b.z1 - SIDEWALK, b.x1, b.z1], [b.x0, b.z0, b.x0 + SIDEWALK, b.z1], [b.x1 - SIDEWALK, b.z0, b.x1, b.z1]]) this.solids.addPad(x0, z0, x1, z1, 0.15);
     { const r = this.land.promRect; this.solids.addPad(r.x0, r.z0, r.x1, r.z1, r.h); }
     // outside the street grid the ground is the terrain; over the bay it is the water surface (he can stand ankle-deep)
-    this.solids.terrain = (x, z) => Math.max(WATER_Y - 0.15, this.land.meshAt(x, z));
+    this.solids.terrain = (x, z) => this.solids.sub ? Math.min(this.land.meshAt(x, z), this.land.heightAt(x, z)) : Math.max(WATER_Y - 0.15, this.land.meshAt(x, z));          /* sub: whoever asks is in the water and wants the bed (sim/water.js) */
     this.outland.addSolids(this.solids); this.railway.addSolids(this.solids); { const b = this.city.bounds; this.solids.flat = [b.x0, b.z0, b.x1, b.z1]; } this.districtMix = (x, z) => this.outland.mix(x, z); this.landUse = (x, z) => this.outland.use(x, z);
     progress(0.56, 'Starting physics');
     this.env.solids = this.solids;
@@ -188,10 +191,10 @@ class App {
     this.news.on(item => this.hud.headline(item)); this.broadcast = new Broadcast(this);
     this.seed = params.seed;
     if (!this.placeName) this.placeName = placeName;
-    this.missions = new Missions(this); this.airliners = new Airliners(this);
+    this.missions = new Missions(this); this.airliners = new Airliners(this); this.water = new Water(this); this.rafts = new Rafts(this);
     this.phone = new Phone(this);
     this.beat = new Beat(this); this.handhelds = new Handhelds(this); this.plumes = new Plumes(this, this.outland.places.smoke); this.snaps = new Snapshots(this); this.appearances = new Appearances(this);
-    this.saga = new Saga(this); this.sponsorWorld = new SponsorWorld(this); this.helmets = new Helmets(this); this.statue = new Statue(this); this.slamRing = new SlamRing(this); this.decor = new Decor(this); this.decor.addPlace('home', 'Penthouse', (x, y, z) => this.penthouse.inside(x, y, z) || this.penthouse.onTerrace(x, y, z)); if (this.progress?.decorSaved) this.decor.load(this.progress.decorSaved); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.rewards = new Rewards(this); this.cape = new Cape(this); this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
+    this.saga = new Saga(this); this.sponsorWorld = new SponsorWorld(this); this.helmets = new Helmets(this); this.statue = new Statue(this); this.slamRing = new SlamRing(this); this.decor = new Decor(this); this.decor.addPlace('home', 'Penthouse', (x, y, z) => this.penthouse.inside(x, y, z) || this.penthouse.onTerrace(x, y, z)); if (this.progress?.decorSaved) this.decor.load(this.progress.decorSaved); this.fort = new Fort(this); if (this.progress?.fortSaved) this.fort.load(this.progress.fortSaved); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.rewards = new Rewards(this); this.cape = new Cape(this); this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
     this.photo = new PhotoMode(this); this.menu = new Menu(this, el('overlay')); this.home = new Home(this).build();
     this.intro = new Intro(this); if (params.intro || (!params.auto && !params.nolock && !params.debug && !params.spot)) this.intro.place(); if (params.intro) this.intro.begin();
     if (!params.auto && !params.nolock && !params.debug) this.menu.title();
@@ -267,7 +270,7 @@ class App {
     this.time += dt;
     this.frame++; this.airliners.keep();
     this.railway.step(dt); this.guard.step(dt, this.input); this.player.step(dt, this.input, this.cam);
-    this.home.step(dt, this.input); this.intro.step(dt); this.crowd.mine = true; this.powers.step(dt, this.input); this.crowd.mine = false;
+    this.fort.keys(this.input); this.home.step(dt, this.input); this.intro.step(dt); this.crowd.mine = true; this.powers.step(dt, this.input); this.crowd.mine = false;
     this.rep.update(dt);
     if (this.input.pressed('speak')) this.lines.speak();
     if (this.input.pressed('later')) this.daytime.later();
@@ -278,7 +281,7 @@ class App {
     if (this.input.pressed('map')) this.phone.toggle(this.phone.isOpen && !this.phone.os.front && this.phone.ui.tab === 'map' ? null : 'map');
     if (!this._ts && this.audio?.around) { this._ts = true; this.audio.around.sources.push((W, cp) => this.troubles.sounds(W, cp)); }
     if (this.input.pressed('photo')) this.photo.open();
-    this.beat.step(dt); this.helmets.step(dt); this.slamRing.step(dt); this.decor.step(dt); this.sponsorWorld.step(dt); if (!this._stOff) try { this.statue.step(dt); } catch (e) { this._stOff = true; console.error(e); } this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.bigs.step(dt); this.snipers.step(); this.family.step(dt); this.conductor.step(dt); this.rewards.step(dt); this.sun.step(dt); this.custody.step(dt);
+    this.beat.step(dt); this.helmets.step(dt); this.slamRing.step(dt); this.decor.step(dt); this.fort.step(dt); this.sponsorWorld.step(dt); if (!this._stOff) try { this.statue.step(dt); } catch (e) { this._stOff = true; console.error(e); } this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.bigs.step(dt); this.snipers.step(); this.family.step(dt); this.conductor.step(dt); this.rewards.step(dt); this.sun.step(dt); this.custody.step(dt);
     this.missions.step(); this.rival.step(dt, this.input); this.saga.step(dt, this.input); this.appearances.step(dt, this.input);
     this.escalation.step(dt);
     this.news.update(dt); this.broadcast.update(dt);
@@ -286,7 +289,7 @@ class App {
     this.props.step(dt);
     this.physics.step(this.player);
     this.ragdolls.update(dt);
-    this.goods.update(dt); this.debris.update(dt);
+    this.goods.update(dt); this.debris.update(dt); this.water.step(dt); this.rafts.step(dt);
     this.destruction.update(dt); this.collapse.step(dt); this.airliners.step(dt);
   }
 
@@ -330,13 +333,14 @@ class App {
     }
     if (!this.titleMode) this.saga.camera(this.gfx.camera); this.menu.camera(this.gfx.camera, dtMs / 1000); this.photo.frame(dtMs / 1000);
     if (!this.cameraHeld) this.cam.update(dtMs / 1000, this.input, this.player, this.gfx.camera);
+    this.water.frame(this.gfx.camera);
     let onPhone = !this.cameraHeld && this.phone.camera(this.gfx.camera);
     if (!this.cameraHeld && this.snaps.selfieOn) { this.snaps.selfieCamera(this.gfx.camera); onPhone = true; }
     this.gfx.camera.updateMatrixWorld();
     // the camera pressed up against him (backed into a wall): do not look out through his head
     this.hero.setLod(this.gfx.camera);
     this.hero.root.visible = this.cameraHeld || onPhone || this.gfx.camera.position.distanceToSquared(this.powers.eyeMid) > 0.55;
-    this.people.update(fdt, this.gfx.camera, this.gfx.renderer); this.handhelds.frame();
+    this.people.update(fdt, this.gfx.camera, this.gfx.renderer); this.handhelds.frame(); this.rafts.frame();
     this.collapse.frame(); this.vehicles.update(this.gfx.camera);
     this.shops.update(fdt, this.gfx.camera); this.penthouse.frame(fdt); this.home.frame(); this.decor.frame2(); this._heightShadow();
     this.propGfx.update(fdt, this.gfx.camera); this.wallArt?.update(this.gfx.camera);

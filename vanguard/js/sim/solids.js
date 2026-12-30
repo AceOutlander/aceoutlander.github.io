@@ -54,8 +54,9 @@ export class Solids {
   _landAt(x, z) { const F = this.flat; return F && x > F[0] && x < F[2] && z > F[1] && z < F[3] ? 0 : this.terrain(x, z); }
 
   // Height of the walkable ground at a point (road level, the top of a sidewalk block, a heap of rubble).
-  groundAt(x, z) { const g = this._flatAt(x, z); if (!this.mounds.length) return g; const h = this.groundY + this.moundAt(x, z); return h > g ? h : g; }
+  groundAt(x, z) { const g = this._flatAt(x, z); if (!this.mounds.length) return g; if (this.sub && this.lakeBed) { const b = this.lakeBed(x, z); if (b !== null) return b; } const m = this.moundAt(x, z), h = this.groundY + m; return m > 0 && h > g ? h : g; }          /* no mound: no floor at street level out over the bay */
   _flatAt(x, z) {
+    if (this.sub && this.lakeBed) { const b = this.lakeBed(x, z); if (b !== null) return b; }
     const pads = this.padGrid && this.padGrid.get(Math.floor(x / 64) * 4096 + Math.floor(z / 64));
     if (pads) for (let i = 0; i < pads.length; i++) { const p = pads[i]; if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return this.groundY + (p.fn ? p.fn(x, z) : p.h); }
     return this.groundY + (this.terrain ? this.terrain(x, z) : 0);
@@ -85,11 +86,11 @@ export class Solids {
     let best = maxT, hitBox = null, nx = 0, ny = 0, nz = 0;
     // ground plane
     if (dy < -EPS) {
-      const t = (this.groundY - oy) / dy;
-      if (t >= 0 && t < best) { best = t; hitBox = null; nx = 0; ny = 1; nz = 0; out.ground = true; }
+      const t = ((this.sub ? this._flatAt(ox, oz) : this.groundY) - oy) / dy;          /* sub: in the water, the bed under him */
+      if (t >= 0 && t < best && (this.sub || !this.terrain || this._flatAt(ox + dx * t, oz + dz * t) > this.groundY - 0.25)) {          /* there is no floor at street level out over the bay */ best = t; hitBox = null; nx = 0; ny = 1; nz = 0; out.ground = true; }
     }
     // the land outside town: steps as long as the height above it allows
-    if (this.terrain && best > 0) {
+    if (this.terrain && best > 0 && !this.sub) {
       const F = this.flat, e = Math.min(best, 2600), ex = ox + dx * e, ez = oz + dz * e; if (!F || ox < F[0] || oz < F[1] || ox > F[2] || oz > F[3] || ex < F[0] || ez < F[1] || ex > F[2] || ez > F[3]) {
         let t = 0, was = 0; for (let n = 0; n < 160 && t <= e; n++) {
           const gap = oy + dy * t - this.groundY - this._landAt(ox + dx * t, oz + dz * t);

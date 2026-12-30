@@ -93,10 +93,10 @@ export class Hud {
   }
 
   // Vanguard speaks. mode: 'public' or 'private'
-  say(text, mode = 'public', seconds = 3.6) {
+  say(text, mode = 'public', seconds = 3.6, who = 'VANGUARD') {
     const l = this.el.line;
     l.className = 'hud-line on' + (mode === 'private' ? ' private' : '');
-    l.innerHTML = `<small>VANGUARD${mode === 'private' ? ' · UNHEARD' : ''}</small>${text}`;
+    l.innerHTML = `<small>${who}${mode === 'private' ? ' · UNHEARD' : ''}</small>${text}`;
     this._lineT = seconds;
   }
 
@@ -188,6 +188,7 @@ export class Hud {
     else if (pw.held) hints = [['grab', 'Put down'], ['punch', pw.held.kind === 'person' ? 'Tap: toss · Hold: throw' : 'Throw'], ['ascend', 'Take them up']];
     else if (p.slam) hints = [];
     else if (app.rival?.fighting && app.rival.state !== 'arrive') hints = [['punch', 'Punch'], ['heat', 'Heat vision'], ['block', app.guard.broken ? 'Guard broken' : 'Block', app.guard.tell && !app.guard.broken], ['boost', 'Boost'], p.mode === 'air' ? ['slam', 'Tap: soft landing · hold: shockwave'] : ['ascend', 'Fly']];
+    else if (p.mode === 'swim') hints = [['ascend', 'Out of the water'], ['descend', 'Dive'], ['boost', 'Swim fast'], ['grab', 'Grab']];
     else if (p.mode === 'air') hints = [['boost', 'Boost'], ['slam', 'Tap: soft landing · hold: shockwave'], ['heat', 'Heat vision'], ['stare', 'Stare'], ['descend', 'Down']];
     else {
       const near = app.crowd.nearest(p.pos.x, p.pos.y + 1, p.pos.z, 2.4);

@@ -5,6 +5,7 @@ import { ACH } from './ostext.js';
 import { BRANDS, brand, PERIOD, JOBS, STYLES, PRODUCTS, NAME_A, NAME_B, COLORS, BRAND_COST, REBRAND_COST, WEAR_TIME } from './sponsors.js';
 import { LINES } from './brandtext.js';
 import { CATALOG } from '../gfx/furniture.js';
+import { SITES, TIERS as FORT } from '../sim/fort.js';
 import { WALLS, CASES, RINGS, TINTS } from './os.js';
 import { STATS } from '../sim/progress.js';
 import { CLUES, clueText } from '../sim/famtext.js';
@@ -26,6 +27,9 @@ const calder = {
       for (const x of s.tx) y += row(H, y, x.w, x.c, (x.n > 0 ? '+' : '') + money(x.n), null, { rcol: x.n > 0 ? C.green : C.text, h: 84 });
     } else if (t === 'shop') {
       y = head(H, 'Suit finish', y); for (const [i, [name, , price]] of TINTS.entries()) { const own = !price || s.own['t' + i], on = s.tint === i; y += row(H, y, name, on ? 'Wearing it now' : own ? 'Yours. Tap to wear' : 'A wash of colour over whichever suit you wear', on ? 'On' : own ? 'Wear' : money(price), () => { if (!own && !os.spend(price, `Suit finish: ${name}`)) return; s.own['t' + i] = 1; s.tint = i; os.applyTint(); os.save(); }, { rcol: on ? C.green : own ? C.text : C.gold, h: 84 }); }
+      { const f = os.app.fort; y = head(H, 'The Vanguard Fortress', y + 14);
+        if (f && !f.owned) { y = para(H, `Your own stronghold: ${FORT[1].text} You choose where it stands. ${money(FORT[1].cost)}.`, PAD + 8, y - 6, 21, 400, C.dim) + 10; for (const k in SITES) y += row(H, y, SITES[k][0], SITES[k][1], 'Build', () => { if (!f.buy(k)) os.say('You cannot afford it yet.'); }, { rcol: C.gold, h: 84 }); }
+        else if (f) { const T = f.next; y = para(H, `Tier ${f.s.tier} of 6: ${FORT[f.s.tier].name}. It stands ${SITES[f.s.site][0].toLowerCase()}. Pause the game to go there.`, PAD + 8, y - 6, 21, 400, C.dim) + 10; if (T) y += row(H, y, `Upgrade: ${T.name}`, T.text, money(T.cost), () => { if (!f.upgrade()) os.say('You cannot afford it yet.'); }, { rcol: C.gold, h: 110 }); else y += row(H, y, 'Fully built', 'There is nothing higher to build.', 'Max', null, { rcol: C.green, h: 84 }); for (const k in SITES) if (k !== f.s.site) y += row(H, y, `Move it: ${SITES[k][0].toLowerCase()}`, SITES[k][1], money(f.moveCost()), () => { if (!f.move(k)) os.say('You cannot afford it yet.'); }, { rcol: C.text, h: 84 }); } }
       y = head(H, 'For the penthouse', y + 14); y = para(H, 'Bought pieces go into storage. At home, press ' + os.app.input.label('slam') + ' to decorate.', PAD + 8, y - 6, 21, 400, C.dim) + 10;
       for (const [id, name, price] of HOME) { const own = s.own['p_' + id]; y += row(H, y, name, own ? (os.app.decor?.items.some(i => i.id === id) ? 'Placed' : 'In storage') : '', own ? 'Owned' : money(price), own ? null : () => { if (os.spend(price, name)) { s.own['p_' + id] = 1; os.save(); os.say(`${name} delivered to storage.`); } }, { rcol: own ? C.green : C.gold, h: own ? 84 : 70 }); }
       y = para(H, 'Phone cases and wallpapers are in Settings.', PAD + 8, y + 8, 21, 400, C.dim);

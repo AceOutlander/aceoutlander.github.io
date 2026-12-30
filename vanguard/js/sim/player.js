@@ -63,8 +63,30 @@ export class Player {
     if (this.app.powers?.held?.kind === 'plane') return this.app.airliners.steer(dt, input, cam, this);      // he goes where the airliner goes
     const big = this.app.powers?.held?.kind === 'big' ? this.app.powers.held.big : null; if (big?.steer) return big.steer(dt, input, cam, this);
 
-    if (this.mode === 'ground') {
-      const top = (boost ? SPRINT * (this.app.progress?.k.speed || 1) : gd ? WALK * 0.7 : WALK) * (this.pep || 1);          /* a sponsor's drink: a short, small lift */
+    // in the water? The bed is what holds him up there, not the surface (sim/water.js)
+    const W = this.app.water, wet = this._wet(W); solids.sub = !!wet; try { this._move(dt, input, cam, wet, big, { move, lookX, lookY, lookZ, flatX, flatZ, rightX, rightZ, G, gd, boost }); } finally { solids.sub = false; }
+  }
+  // the water he is in or right over, kept for this step
+  _wet(W) { const w = W?.at(this.pos.x, this.pos.z, this.pos.y, this._ww || (this._ww = { y: 0, bed: 0, kind: '' })); this.water = w && this.pos.y < w.y + (this.mode === 'ground' ? 0.3 : -0.35) ? w : null; return w && this.pos.y < w.y + 3 + Math.max(0, -this.vel.y) * 0.03 ? w : null; }
+  _swim(dt, input, wet, v) {
+    const { move, lookX, lookY, lookZ, rightX, rightZ, boost } = v, S0 = this.app.water, top = boost ? 34 * (this.app.progress?.k.speed || 1) : 6.5, up = (input.down('ascend') ? 1 : 0) - (input.down('descend') ? 1 : 0), high = this.pos.y > wet.y - 1.9, dive = !high || lookY < -0.45 || up < 0;
+    const w = this._wish.set(lookX * move.y + rightX * move.x, (dive || lookY > 0.2 ? lookY * move.y : 0) + up, lookZ * move.y + rightZ * move.x), l = w.length(); if (l > 1) w.multiplyScalar(1 / l); w.multiplyScalar(top); const go = Math.min(1, Math.hypot(this.vel.x, this.vel.z) / 5);
+    if (high && !dive && w.y <= 0.01) w.y = Math.max(-6, Math.min(5, (wet.y - 1.5 + 0.42 * go + Math.sin(this.app.time * 1.7) * 0.05 - this.pos.y) * 4));          /* he floats, head and shoulders out, flatter when he swims */
+    if (!high && !up && l < 0.1) w.y = 1.8;          /* let go, and he rises */
+    const k = this.speed > 60 ? 2.4 : 3.2; this.vel.x = damp(this.vel.x, w.x, k, dt); this.vel.y = damp(this.vel.y, w.y, k + 1, dt); this.vel.z = damp(this.vel.z, w.z, k, dt);
+    if ((input.pressed('ascend') && high) || (this.vel.y > 7 && this.pos.y > wet.y - 0.9)) {          /* out of the water and up */
+      const f = Math.min(1, this.speed / 34); this.mode = 'air'; this.water = null; this.vel.y = Math.max(this.vel.y * 1.2, 11 + 14 * f); this.takeoffT = 0.5; S0.splash(this.pos.x, wet.y, this.pos.z, 1 + 1.4 * f, this.vel.x, this.vel.z); this.emit('takeoff', { speed: this.speed, water: true }); return; }
+    const hs = Math.hypot(this.vel.x, this.vel.z), sp = this.vel.length(), lean = Math.min(1, sp / 4.5); this.yaw = angleDamp(this.yaw, hs > 1 ? Math.atan2(-this.vel.x, -this.vel.z) : Math.atan2(-lookX, -lookZ), 6, dt); this.pitch = damp(this.pitch, lean * (-Math.PI / 2 + 0.16) + lean * Math.atan2(this.vel.y, Math.max(hs, 0.01)) * (high && !dive ? 0.2 : 1), 5, dt); this.roll = damp(this.roll, 0, 5, dt);
+  }
+  _move(dt, input, cam, wet, big, v) {
+    const solids = this.app.solids, { move, lookX, lookY, lookZ, flatX, flatZ, rightX, rightZ, G, gd, boost } = v, depth = wet ? wet.y - wet.bed : 0;
+    if (wet && this.mode !== 'swim' && depth > 1.2 && this.pos.y < wet.y - (this.mode === 'air' ? 0.75 : 1.15) + (wet.kind === 'pool' && this.mode === 'ground' ? 3 : 0) && !this.app.powers?.held?.big && this.takeoffT <= 0) {          /* in he goes */
+      const hard = -this.vel.y, big = !!this.slam?.big; if (this.mode === 'air' || wet.kind === 'pool') { this.app.water.splash(this.pos.x, wet.y, this.pos.z, Math.min(3, 0.7 + this.speed / 30 + (big ? 1.5 : 0)), this.vel.x, this.vel.z); if (hard > 20) this.app.cam.addShake(Math.min(0.7, hard / 120)); } this.mode = 'swim'; this.onGround = false; this.slam = null; this.charge = null; this.throttle = 0; this.vel.multiplyScalar(0.55); }
+    else if (this.mode === 'swim' && (!wet || (depth < 1.05 && this.pos.y < wet.bed + 0.5))) { this.mode = wet || this.pos.y - solids.groundAt(this.pos.x, this.pos.z) < 0.8 ? 'ground' : 'air'; if (this.mode === 'ground') this.pos.y = solids.groundAt(this.pos.x, this.pos.z); }
+    if (this.mode === 'swim') this._swim(dt, input, wet, v);
+    else if (this.mode === 'ground') {
+      const wade = wet && depth > 0.15 && this.pos.y < wet.y ? 1 - 0.55 * Math.min(1, depth / 1.2) : 1;
+      const top = wade * (boost ? SPRINT * (this.app.progress?.k.speed || 1) : gd ? WALK * 0.7 : WALK) * (this.pep || 1);          /* a sponsor's drink: a short, small lift */
       const wx = (flatX * move.y + rightX * move.x) * top, wz = (flatZ * move.y + rightZ * move.x) * top;
       const k = boost ? 3.2 : 9;
       this.vel.x = damp(this.vel.x, wx, k, dt); this.vel.z = damp(this.vel.z, wz, k, dt);
@@ -116,6 +138,7 @@ export class Player {
 
     // ---- move and collide ----
     const speedBefore = this.vel.length();
+    const pool = this.mode === 'swim' && wet?.kind === 'pool' ? this.app.penthouse : null;
     const steps = Math.max(1, Math.min(8, Math.ceil(speedBefore * dt / 0.45)));
     const sdt = dt / steps;
     const c = { x: 0, y: 0, z: 0 };
@@ -124,6 +147,7 @@ export class Player {
     if (shop) this.app.shops.guide(shop, this, dt);
     for (let i = 0; i < steps; i++) {
       this.pos.addScaledVector(this.vel, sdt);
+      if (pool) { this._inPool(pool, wet); continue; }
       c.x = this.pos.x; c.y = this.pos.y + HALF_H; c.z = this.pos.z;
       if (this.inside && !pointInBox(c, this.inside, RADIUS)) { const b = solids.boxAt(c.x, c.y, c.z); if (b && b.ref === this.inside.ref) this.inside = b; }      // still in the same building
       if (this.inside && !pointInBox(c, this.inside, RADIUS)) {      // came out the other side
@@ -206,6 +230,12 @@ export class Player {
     if (this.mode === 'air' && sp > 3) this.fwd.copy(this.vel).multiplyScalar(1 / sp);
   }
 
+  // The pool is a basin let into the roof: its walls and floor hold him, and pushing on at the edge he climbs out.
+  _inPool(H, wet) {
+    const q = H.poolRect, l = H.local(this.pos.x, this.pos.y, this.pos.z), m = 0.35, x = Math.max(q.x0 + m, Math.min(q.x1 - m, l[0])), z = Math.max(q.z0 + m, Math.min(q.z1 - m, l[2])), out = Math.hypot(l[0] - x, l[2] - z); this.pos.y = Math.max(wet.bed + 0.05, this.pos.y);
+    this.edgeT = out > 0.004 && this.pos.y > wet.y - 1.75 && this.speed > 0.8 ? (this.edgeT || 0) + 1 / 60 : 0; if (this.edgeT > 0.45) { this.edgeT = 0; const e = H.world(l[0] + Math.sign(l[0] - x) * 0.75, 0, l[2] + Math.sign(l[2] - z) * 0.75); this.pos.set(e[0], e[1] + 0.02, e[2]); this.mode = 'ground'; this.water = null; this.app.water.splash(e[0], wet.y, e[2], 0.5); return; } if (out > 0.001) { const e = H.world(x, l[1], z); this.pos.x = e[0]; this.pos.z = e[2]; }
+  }
+
   // The landing key. A tap is the small, safe landing: people stumble and nobody is hurt. Held for half a second it charges the
   // shockwave, and letting go drops him; Block (or Backspace) calls it off.
   _slamKey(dt, input) {
@@ -251,6 +281,9 @@ export class ChaseCamera {
   update(dt, input, player, camera) {
     this.yaw -= input.look.x;
     this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - input.look.y));
+    this.app.solids.sub = player.mode === 'swim'; try { this._chase(dt, input, player, camera); } finally { this.app.solids.sub = false; }
+  }
+  _chase(dt, input, player, camera) {
     const sp = player.speed;
     const fast = Math.min(1, sp / 300);
     const wantDist = (player.mode === 'air' ? 5.6 : 4.4) + fast * 3.2;
@@ -277,7 +310,7 @@ export class ChaseCamera {
     // in a shop: out through the window or the door is fine, through the wall above them is not
     { const S = this.app.shops, u = S?.roomAt?.(pv.x, pv.y + 0.6, pv.z); if (u) { const o0 = S.local(u, this.target.x, this.target.z)[1], o1 = S.local(u, this.target.x + dx * d, this.target.z + dz * d)[1], lim = -0.42; if (o1 > lim && o1 > o0 + 1e-3) { const t = Math.max(0, (lim - o0) / (o1 - o0)) * d; if (this.target.y + dy * t > 2.9) d = Math.max(0.35, Math.min(d, t)); } } }
     this.pos.set(this.target.x + dx * d, this.target.y + dy * d, this.target.z + dz * d);
-    if (this.pos.y < 0.25) this.pos.y = 0.25;
+    { const W = this.app.water, w = W?.at(this.pos.x, this.pos.z, this.pos.y), hw = player.mode === 'swim' ? player.water : null, low = hw && pv.y + 1.5 < hw.y - 0.35; if (w && w.kind !== 'pool') { if (low) this.pos.y = Math.max(w.bed + 0.4, Math.min(w.y - 0.3, this.pos.y)); else if (this.pos.y < w.y + 0.35) this.pos.y = w.y + 0.35; } else if (this.pos.y < 0.25 && !w) this.pos.y = Math.max(this.pos.y, Math.min(0.25, this.app.solids.groundAt(this.pos.x, this.pos.z) + 0.25)); }
     // a car in the way: over its roof, not through it, and high enough to see him behind it
     let lift = 0; const T = this.app.traffic; if (T && this.pos.y < 6 && !player.inside) for (const c of T.cars) { if (c.dead || Math.abs(c.x - this.pos.x) > 7 || Math.abs(c.z - this.pos.z) > 7 || this.app.powers?.held?.c === c) continue; const L = T.toLocal(c, this.pos.x, this.pos.y, this.pos.z, this._w || (this._w = new THREE.Vector3())); if (Math.abs(L.x) < c.hw + 0.45 && L.z > c.z0 - 0.45 && L.z < c.z1 + 0.45 && L.y < c.h + 0.55 && L.y > -1) lift = Math.max(lift, c.h + 0.55 - L.y);
       const cxl = L.x, cyl = L.y, czl = L.z, H = T.toLocal(c, pv.x, pv.y + 1.15, pv.z, this._w), hx = c.hw + 0.05; let t0 = 0, t1 = 1; for (const [o, e, lo, hi] of [[H.x, cxl - H.x, -hx, hx], [H.z, czl - H.z, c.z0 * 0.9, c.z1 * 0.72]]) { if (Math.abs(e) < 1e-4) { if (o < lo || o > hi) t1 = -1; continue; } const a = (lo - o) / e, b = (hi - o) / e; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }

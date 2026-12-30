@@ -5,6 +5,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, float, vec3, mix, texture, step, fract, positionGeometry, smoothstep } from 'three/tsl';
 import { Kit } from '../world/kit.js';
 import { EV } from '../core/events.js';
+import { WATER_Y } from '../world/land.js';
 import { P as PART } from '../gfx/particles.js';
 import { PSTATE as S } from './crowd.js';
 import { TYRES, BODY, fall, verdict, predict, pieces } from './touchdown.js';
@@ -66,7 +67,7 @@ export class Airliners {
     this.slides = [[1, 12.4], [-1, 12.4], [1, -9.6], [-1, -9.6]].map(([side, z]) => ({ side, z, m: show(c.mesh(mat, 'slide')), from: new THREE.Vector3(), to: new THREE.Vector3() }));
   }
   // everything a finished flight left behind
-  clear(e) { for (const w of this.wreck) w.m.visible = false; for (const q of this.slides) q.m.visible = false; for (const ag of e.out || []) if (this.app.crowd.byPerson.get(ag.id) === ag) this.app.crowd.remove(ag); e.out = []; const p = e.p; p.parts.gear.position.y = 0; p.parts.hull.visible = p.parts.engine.visible = true; }
+  clear(e) { if (this.app.rafts?.run?.e === e) this.app.rafts.stop(); for (const w of this.wreck) w.m.visible = false; for (const q of this.slides) q.m.visible = false; for (const ag of e.out || []) if (this.app.crowd.byPerson.get(ag.id) === ag) this.app.crowd.remove(ag); e.out = []; const p = e.p; p.parts.gear.position.y = 0; p.parts.hull.visible = p.parts.engine.visible = true; }
   _make(i) { const G = new THREE.Group(), p = { i, G, on: false, o: { x: 0, y: -500, z: 0, yaw: 0, pitch: 0, roll: 0 }, x: 0, y: -500, z: 0, yaw: 0, pitch: 0, roll: 0, v: 0, vy: 0, t: 0, mode: 'off', parts: {} }; for (const n of ['hull', 'gear', 'engine']) { const m = p.parts[n] = new THREE.Mesh(this.geo[n], this.mat); m.castShadow = m.receiveShadow = true; m.name = 'plane_' + n; G.add(m); } G.visible = false; this.app.gfx.scene.add(G); return p; }
   // drawn between the last two steps, like him: otherwise it trembles against his hands
   keep() { for (const p of this.planes) if (p.on) { const o = p.o; o.x = p.x; o.y = p.y; o.z = p.z; o.yaw = p.yaw; o.pitch = p.pitch; o.roll = p.roll; p.fresh = false; } }
@@ -112,7 +113,7 @@ export class Airliners {
   }
   // the lowest part of it and how far that is from the ground or the water
   _low(e) {
-    const p = e.p, app = this.app, L = e.low || (e.low = {}); L.h = 1e9; const try_ = (q, tyre) => { const w = this._at(p, q[0], q[1], q[2]), wet = w.x < app.land.coastX(w.z), g = wet ? 0 : app.solids.groundAt(w.x, w.z), h = w.y - g; if (h < L.h) { L.h = h; L.x = w.x; L.z = w.z; L.g = g; L.wet = wet; L.tyre = tyre; } };
+    const p = e.p, app = this.app, L = e.low || (e.low = {}); L.h = 1e9; const try_ = (q, tyre) => { const w = this._at(p, q[0], q[1], q[2]), wet = w.x < app.land.coastX(w.z), g = wet ? WATER_Y : app.solids.groundAt(w.x, w.z), h = w.y - g; if (h < L.h) { L.h = h; L.x = w.x; L.z = w.z; L.g = g; L.wet = wet; L.tyre = tyre; } };
     if (e.wheels > 0.9) for (const q of TYRES) try_(q, true); for (const q of BODY) try_(q, false); return L;
   }
   // what would happen if he let go now, for the read-out: gentle | hard | crash | severe | room
@@ -172,7 +173,7 @@ export class Airliners {
   }
   _slide(e, dt) {
     const app = this.app, p = e.p; e.slideT += dt; this._slip(e, dt); if (e.col) { this._burn(e, dt); this._scatter(e, dt); } if (!e.done && e.kind === 'gentle' && !e.wet) this._roll(e, dt); else if (!e.done) {
-      p.v = Math.max(0, p.v - (e.wet ? 13 : 9) * dt); p.vy = 0; p.x += Math.sin(p.yaw) * p.v * dt; p.z += Math.cos(p.yaw) * p.v * dt; const g = e.wet ? -0.15 : app.solids.groundAt(p.x, p.z); p.y += (g - HULL.belly + (e.wet ? -0.75 : 0.02) - p.y) * Math.min(1, dt * 3); p.roll += ((e.lean || 0) - p.roll) * Math.min(1, dt * 2.6); p.pitch += (0 - p.pitch) * Math.min(1, dt * 2);
+      p.v = Math.max(0, p.v - (e.wet ? 13 : 9) * dt); p.vy = 0; p.x += Math.sin(p.yaw) * p.v * dt; p.z += Math.cos(p.yaw) * p.v * dt; const g = e.wet ? WATER_Y - 0.1 : app.solids.groundAt(p.x, p.z); p.y += (g - HULL.belly + (e.wet ? -0.75 : 0.02) - p.y) * Math.min(1, dt * 3); p.roll += ((e.lean || 0) - p.roll) * Math.min(1, dt * 2.6); p.pitch += (0 - p.pitch) * Math.min(1, dt * 2);
       if (p.v > 3) for (let i = 0; i < 7; i++) { const s = Math.random() < 0.5 ? -1 : 1, eng = Math.random() < 0.4, w = this._at(p, s * (eng ? 5.9 : 1.2 + Math.random()), HULL.belly, eng ? 3 : -9 + Math.random() * 16), q = p.v / 45, ox = Math.cos(p.yaw) * s, oz = -Math.sin(p.yaw) * s, u = 5 + Math.random() * 9; if (e.wet) { app.particles.spawn(PART.DUST, w.x, 0.5, w.z, { size: 1.5 + Math.random() * 1.6, grow: 4 * q + 0.8, life: 1.1 + Math.random() * 0.9, alpha: 0.55, vx: ox * u * q + Math.sin(p.yaw) * p.v * 0.35, vy: (4 + Math.random() * 8) * q, vz: oz * u * q + Math.cos(p.yaw) * p.v * 0.35, drag: 1.1, gravity: 5, color: [0.86, 0.9, 0.92] }); } else { app.particles.sparks(w.x, w.y + 0.1, w.z, 0, 0.5, 0, 4); if (i === 0) app.particles.dustBurst(w.x, w.y, w.z, 0, 0.6, 0, 0.7); } }
       if (!e.wet) for (const ag of app.crowd.around(p.x, p.z, 19)) { const lx = (ag.x - p.x) * Math.cos(p.yaw) - (ag.z - p.z) * Math.sin(p.yaw); if (Math.abs(lx) < 3 && p.v > 5 && ag.state !== S.DOWN) { if (app.crowd.knock(ag, Math.sin(p.yaw) * p.v * 0.6, 5, Math.cos(p.yaw) * p.v * 0.6, { dead: true })) e.ground = (e.ground || 0) + 1; } }
       if (p.v <= 0.05 && e.slideT > 1.5) { e.done = true; this._saved(e); }
@@ -220,7 +221,7 @@ export class Airliners {
     const app = this.app, p = e.p, crowd = app.crowd, hard = e.kind === 'hard'; e.slideT = 0; e.out = []; e.sent = 0; const outcome = hard ? 'hard_landing' : e.wet ? 'landed_water' : 'landed_road', runway = !e.wet && Math.abs(p.z - app.outland.airport.runway.z) < 60, hurt = hard ? e.hurt : 0;
     if (!e.wet) {          /* the slides on every side that has room */
       const g = app.solids.groundAt(p.x, p.z); e.way = this.slides.filter(q => { this._at(p, q.side * 1.95, -0.55, q.z, q.from); const L = 1.5 + (q.from.y - g) * 1.25; this._at(p, q.side * (1.95 + L), 0, q.z, q.to); q.to.y = app.solids.groundAt(q.to.x, q.to.z) + 0.12; q.set = false; q.wait = Math.random() * 0.4; return !app.solids.boxAt(q.to.x, q.to.y + 1, q.to.z); }); if (hard) app.destruction.startFire?.(this._at(p, -5.9, -1.9, 3).x, g + 1, V.z, 0.9, 40);
-    } else for (let i = 0; i < 16; i++) {          /* on to the wings when it floats */
+    } else if (app.rafts) app.rafts.start(e); else for (let i = 0; i < 16; i++) {          /* on to the wings when it floats */
       const s = i % 2 ? 1 : -1, w = this._at(p, s * (2.6 + Math.random() * 4.2), -0.62, 2.2 - Math.random() * 2.6), ag = crowd._add(null, w.x, w.z, Math.atan2(app.player.pos.x - w.x, app.player.pos.z - w.z), S.SCRIPT, { act: 'wave' }); if (!ag) continue; ag.y = w.y + 0.12; app.people.play(ag.id, hard && i % 3 === 0 ? 'crouch_idle' : ['cheer_a', 'wave', 'film', 'take_photo'][i % 4], 0.3, { time: 'random' }); app.people.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); e.out.push(ag); }
     const place = app.placeName?.(p.x, p.z) || 'the street', w = app.rep.witnessesOf(p.x, p.y, p.z, 240); w.count += e.souls; w.filmed += 24; app.rep.report({ type: EV.PLANE, x: p.x, y: Math.max(1, p.y), z: p.z, saved: e.souls, hurt, killed: e.ground || 0, outcome, witnesses: w, method: 'carry', detail: { flight: 'HB 417', runway, wet: e.wet, sink: +e.sink.toFixed(1), where: e.wet ? 'in the bay' : runway ? 'at the airport' : 'at ' + place } }); if (e.mission) { e.mission.saved = e.souls; app.missions._end(e.mission, 'done'); }
     if (!hard) crowd.cheer(p.x, p.z, 90); app.audio?.cheer?.(p.x, 2, p.z, hard ? 0.8 : 2); const spot = e.wet ? 'on the bay' : runway ? 'on the runway' : 'at ' + place;

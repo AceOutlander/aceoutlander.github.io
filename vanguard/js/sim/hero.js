@@ -235,6 +235,20 @@ export class Hero {
     aim('upperarm_r', 'forearm_r', 0.04 - 0.03 * s3, 0.3 + 0.03 * s1, -1, 0.85); aim('forearm_r', 'hand_r', 0.3, 0.12, -1, 0.85);
   }
 
+  // In the water: treading it upright, a front crawl along the top, and at speed or below it arms back and legs together.
+  _stroke(dt, p) {
+    const on = p.mode === 'swim' && !this.oneShot && !this.app.powers?.held && !this.app.phone?.isOpen; this.swm = (this.swm || 0) + ((on ? 1 : 0) - (this.swm || 0)) * (1 - Math.exp(-dt * 6)); const w = this.swm; if (w < 0.02) return;
+    const go = Math.min(1, p.speed / 4), fast = Math.max(0, Math.min(1, (p.speed - 10) / 8)), t = this.swT = (this.swT || 0) + dt * (1 + go * 1.1), B = this.bones, yaw = this.root.rotation.y, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), a = -p.pitch, ca = Math.cos(a), sa = Math.sin(a); this.root.updateMatrixWorld(true);
+    /* directions in his own frame: f out of his chest, u towards his head, r to his right */
+    const aim = (n, c, f, r, u, k) => { if (B[n] && B[c] && k > 0.01) this._aimBone(B[n], B[c], HD.set(fx * (f * ca + u * sa) + rx * r, u * ca - f * sa, fz * (f * ca + u * sa) + rz * r).normalize(), k * w); };
+    for (const [s, m, ph] of [['l', -1, 0], ['r', 1, Math.PI]]) {
+      const q = t * 3.1 + ph, kick = Math.sin(t * 9 + ph) * 0.24, tread = Math.sin(t * 2.4 + ph), c = go * (1 - fast);
+      const cf = Math.sin(q), cu = Math.cos(q), af = c * cf + (1 - go) * 0.35 + fast * 0.02, au = c * cu + (1 - go) * -0.35 - fast, ar = m * (c * 0.22 + (1 - go) * (0.85 + 0.12 * tread) + fast * 0.2);
+      aim('upperarm_' + s, 'forearm_' + s, af, ar, au, 0.95); const bend = c * Math.max(0, -Math.sin(q)) * 0.7; aim('forearm_' + s, 'hand_' + s, af + bend + (1 - go) * (0.5 + 0.3 * tread), ar * (0.6 + 0.4 * go) * (1 - 0.5 * bend), au - bend * 0.3, 0.95);
+      aim('thigh_' + s, 'calf_' + s, go * kick * (1 - 0.6 * fast) + (1 - go) * (0.45 + 0.3 * tread), m * (0.06 + (1 - go) * 0.2), -1, 0.9); aim('calf_' + s, 'foot_' + s, go * (kick * 0.4 - 0.12) - (1 - go) * (0.35 - 0.3 * tread), m * 0.03, -1, 0.9); aim('foot_' + s, 'toe_' + s, 0.25 * (1 - go) - 0.05, 0, -1, 0.8 * go);
+    }
+  }
+
   // Down on his haunches to get under something heavy, then up with it from the legs.
   _squat(u) {
     if (!this._squatPose) {
@@ -308,7 +322,7 @@ export class Hero {
     }
     this._face(dt);
     this.mixer.update(dt);
-    this._hover(dt, p);
+    this._hover(dt, p); this._stroke(dt, p);
     this._grip(dt);
     this._hold(dt); this._guard(); this._strike(dt);
     this.root.updateMatrixWorld(true);

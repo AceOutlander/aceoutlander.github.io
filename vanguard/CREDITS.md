@@ -9,6 +9,8 @@ The murals, graffiti, posters, ivy, hanging signs, neon, flags, banners, washing
 the names and words on them are invented, and they show no real person, brand or artwork.
 The barber, gym, arcade, bookshop, bakery, pharmacy, record store and hotel lobby: their furniture, signs, wallpapers and floors, and the two
 games on the arcade machines, were modelled and drawn in code for this game; every shop name, title and word in them is invented.
+The Vanguard Fortress (its stonework, cliffs, halls, suits on stands, jet, furniture and banners), the life rafts, slides, life vests and
+rescue launches were modelled and drawn in code for this game.
 What comes from elsewhere:
 
 ## People and animation: Microsoft Rocketbox Avatar Library (MIT)

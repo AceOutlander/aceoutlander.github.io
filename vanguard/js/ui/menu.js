@@ -13,6 +13,7 @@ const SKIES = { changes: 'Changes', clear: 'Clear', rain: 'Rain' };
 const HOURS = { cycle: ['Changes', 'cycle'], day: ['Day', 12.5], sunset: ['Sunset', 17.6], dusk: ['Dusk', 19.4], night: ['Night', 22.5] };
 
 const SUB = ['settings', 'controls', 'suits', 'training', 'record'];
+const TIERS_NAME = app => { const f = app.fort; return f ? `Tier ${f.s.tier} of 6` : ''; };
 export class Menu {
   constructor(app, root) {
     this.app = app; this.root = root; this.screen = null; this.focus = 0; this._padPrev = {}; this._repeat = 0;
@@ -63,7 +64,7 @@ export class Menu {
         <div class="m-list">${btn('play', app.progress?.found ? 'Continue' : 'Play', app.progress?.found ? `Rank ${app.progress.rank} · love ${Math.round(app.rep.love)} · fear ${Math.round(app.rep.fear)}` : '')}${btn('settings', 'Settings')}${btn('controls', 'Controls')}${app.progress?.found ? btn('restart', 'New game', 'Start again with a clean record') : ''}</div>
         <p class="m-foot">v${VERSION} · ${app.gfx.isWebGPU ? 'WebGPU' : 'WebGL2'} · <a href="CREDITS.md" target="_blank" rel="noopener">Credits</a></p></div>`;
     } else if (name === 'pause') {
-      R.innerHTML = `<div class="m-panel"><h2>Paused</h2><div class="m-list">${btn('resume', 'Resume')}${btn('suits', 'Suits')}${btn('training', 'Training' + (app.progress.points > 0 ? `<i class="m-badge">${app.progress.points}</i>` : ''))}${btn('record', 'Record')}${btn('forget', 'Reset reputation', 'Love, Fear, police and the mood on the street')}${btn('home', 'Go home', 'The penthouse')}${btn('photo', 'Photo mode')}${btn('settings', 'Settings')}${btn('controls', 'Controls')}${btn('code', 'Enter a code')}${btn('restart', 'New game', 'Start again with a clean record')}</div></div>`;
+      R.innerHTML = `<div class="m-panel"><h2>Paused</h2><div class="m-list">${btn('resume', 'Resume')}${btn('suits', 'Suits')}${btn('training', 'Training' + (app.progress.points > 0 ? `<i class="m-badge">${app.progress.points}</i>` : ''))}${btn('record', 'Record')}${btn('forget', 'Reset reputation', 'Love, Fear, police and the mood on the street')}${btn('home', 'Go home', 'The penthouse')}${app.fort?.owned ? btn('fort', 'Go to the fortress', TIERS_NAME(app)) : ''}${btn('photo', 'Photo mode')}${btn('settings', 'Settings')}${btn('controls', 'Controls')}${btn('code', 'Enter a code')}${btn('restart', 'New game', 'Start again with a clean record')}</div></div>`;
     } else if (name === 'suits') {
       const W = app.wardrobe; R.innerHTML = `<div class="m-title m-side"><h2>Suits</h2><div class="m-list">${W.names().map(k => btn('wear:' + k, W.list[k].label + (W.want === k ? '<i class="m-badge">worn</i>' : ''), W.list[k].description)).join('')}${btn('back', 'Back')}</div></div>`; this._cam = null; this.focus = W.names().indexOf(W.want);
     } else if (name === 'training') {
@@ -147,6 +148,7 @@ export class Menu {
     if (id === 'suits' || id === 'training' || id === 'record') { this.show(id); return; }
     if (id === 'photo') { this.resume(); this.app.photo.open(); return; }
     if (id === 'home') { this.resume(); this.app.home.goto(); return; }
+    if (id === 'fort') { this.resume(); this.app.fort.goto(); return; }
     if (id === 'play' || id === 'resume') { this.resume(); if (this.app.progress?.repaired) { this.app.progress.repaired = false; this.app.progress.save(); setTimeout(() => this.app.hud.toast('Reputation repaired', 'Punches had been counting hits that never happened. Love and Fear are back to neutral; your rank, suits and record are kept.'), 2500); } if (id === 'play' && !this.app.progress?.found) this.app.intro?.begin(); }
     else if (id === 'settings' || id === 'controls') this.show(id);
     else if (id === 'back') this.back();

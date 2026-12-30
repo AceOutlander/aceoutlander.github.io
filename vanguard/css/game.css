@@ -223,3 +223,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .decor-ui k { display: inline-block; padding: 0 6px; margin-right: 2px; border-radius: 4px; background: #e8e6df; color: #14161a; font-weight: 700; font-size: 11px; line-height: 17px; }
 .decor-ui ul { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 10px; }
 .decor-ui li { padding: 1px 0; color: #b9b7b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .decor-ui li.on { color: #14161a; background: #e9b24a; border-radius: 3px; padding-left: 4px; font-weight: 700; } .decor-ui li.none { columns: 1; white-space: normal; color: #8a8f96; }
+
+/* the camera under the surface (sim/water.js) */
+.under-water { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; background: radial-gradient(ellipse at 50% 0%, rgba(40, 120, 132, 0.5), rgba(5, 42, 56, 0.72) 60%, rgba(2, 20, 30, 0.86)); }
+.under-water.on { visibility: visible; }
