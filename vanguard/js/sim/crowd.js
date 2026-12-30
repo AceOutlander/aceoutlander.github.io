@@ -178,6 +178,7 @@ export class Crowd {
   knock(ag, vx, vy, vz, o = {}) {
     const R = this.app.ragdolls;
     if (!this.mine && ag.state !== S.DOWN && this.app.rewards?.shield(ag)) return false;          /* he stands over them with his guard up */
+    if (o.dead !== false && this.app.paths?.safe(ag)) o = { ...o, dead: false, alive: false, lie: 5 };          /* nobody innocent dies beside him just now */
     if (ag.state === S.DOWN) { if (o.dead !== false) ag.dead = true; ag.lie = Math.max(ag.lie || 0, 3); return R.impulse(ag.id, vx * 0.5, vy * 0.5, vz * 0.5) || !ag.rising; }
     const live = o.dead === false || !!o.alive;          /* not killed by the blow: they are alive in the air, and what they land on decides the rest */
     if (!R.launch(ag.id, vx, vy, vz, o.spin !== undefined ? o.spin : 3, live ? { alive: true, noHang: !o.alive, fell: !!o.fell, clear: !!o.alive && o.by === 'hero' } : null)) return false;
@@ -211,7 +212,7 @@ export class Crowd {
   // He has them. How fast he came at them decides whether it hurt.
   caught(ag, hv) {
     const R = this.app.ragdolls, v = R.vel(ag.id, {}), rel = v ? Math.hypot(v.x - hv.x, v.y - hv.y, v.z - hv.z) : Math.hypot(hv.x, hv.y, hv.z), fl = ag.flung || {}; if (!R.end(ag.id)) R.release(ag.id);
-    const sv = { by: fl.by || (ag.landed ? 'hero' : null), rel, hard: rel > 12, hung: !!ag.hang, wet: !!ag.afloat }; ag.flung = null; ag.afloat = false; ag.hang = false; ag.dead = false; ag.lie = 0; ag.rising = false; ag.state = S.STAND; if (sv.hard) ag.hurt = true; this.hold(ag); return sv;
+    const sv = { by: fl.by || (ag.landed ? 'hero' : null), rel, hard: rel > (this.app.paths?.has('soft') ? 103 : 12), hung: !!ag.hang, wet: !!ag.afloat }; ag.flung = null; ag.afloat = false; ag.hang = false; ag.dead = false; ag.lie = 0; ag.rising = false; ag.state = S.STAND; if (sv.hard) ag.hurt = true; this.hold(ag); return sv;
   }
 
   // knocked down but alive: lies there a while, then gets up and makes off (a crook does as his scene says)
@@ -219,7 +220,7 @@ export class Crowd {
     const R = this.app.ragdolls, P = this.people; if (ag.rising || !R.resting(ag.id)) return; ag.lie -= dt; if (ag.lie > 0) return;
     const y = P.py[ag.id], h = this.app.solids.raycast(ag.x, y + 0.5, ag.z, 0, -1, 0, 3, this._lay || (this._lay = {})), gy = h ? h.y : this.app.solids.groundAt(ag.x, ag.z);
     ag.rising = R.rise(ag.id, gy, (yaw, x, yy, z) => {
-      ag.rising = false; ag.x = x; ag.y = yy; ag.z = z; ag.yaw = yaw; ag.dodge = null; if (ag.custody) return this.app.custody.back(ag); ag.hurt = !ag.kind; P.play(ag.id, 'crouch_out', 0, { restart: true });          /* hurt people limp away; they do not sprint, film or clap */
+      ag.rising = false; ag.x = x; ag.y = yy; ag.z = z; ag.yaw = yaw; ag.dodge = null; if (ag.custody) return this.app.custody.back(ag); ag.hurt = !ag.kind && !ag.cured; ag.cured = false; P.play(ag.id, 'crouch_out', 0, { restart: true });          /* hurt people limp away; they do not sprint, film or clap */
       if (ag.kind === 'thug') { ag.state = S.SCRIPT; ag.woke = true; return; }
       ag.state = S.STAND; ag.t = 1.2; const h = this.app.player.pos; ag.fx = h.x; ag.fz = h.z; if (ag.shop) { ag.state = S.INDOOR; this._bolt(ag, 1, false); } else if (ag.b) { ag.state = S.WALK; this._flee(ag, 1, 0.9); }
     }); if (!ag.rising) ag.lie = 5;

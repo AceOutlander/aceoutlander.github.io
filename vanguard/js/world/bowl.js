@@ -126,7 +126,8 @@ export class Bowl {
 
   // ---------------------------------------------------------------- what stands in the way
 
-  addSolids(S) {
+  addSolids(S) { { const x0 = this.x - PITCH.x - 2, x1 = this.x + PITCH.x + 2, z0 = this.z - PITCH.z - 1.5, z1 = this.z + PITCH.z + 1.5; S.addPad(x0, z0, x1, z1, G + 0.1); const p = S.pads[S.pads.length - 1]; for (const L of S.padGrid.values()) { const i = L.indexOf(p); if (i > 0) { L.splice(i, 1); L.unshift(p); } } }          /* the turf lies a hand higher than the paving round it */
+   
     const n = 1.5, X = this.A * 1.02, Z = this.B * 1.02, cx = Math.ceil(2 * X / n) + 1, cz = Math.ceil(2 * Z / n) + 1, D = new Float32Array(cx * cz), x0 = this.x - X, z0 = this.z - Z; for (let j = 0; j < cz; j++) for (let i = 0; i < cx; i++) { const x = x0 + i * n, z = z0 + j * n; D[j * cx + i] = this.gateAt(x, z, 0.8) ? 0 : this.rise(this.k(x, z)); } this.mound = S.addMound(x0, z0, n, cx, cz, D, { bowl: true });
     const add = (a, b, c, d, e, f) => S.add(this.x + Math.min(a, d), b, this.z + Math.min(c, f), this.x + Math.max(a, d), e, this.z + Math.max(c, f), { type: 'place', bowl: true }), R = this.ring; this.roof = [];
     for (let i = 0; i < SEG; i++) { const a = R[i], b = R[i + 1], g = this.gate(i), P = (k0, k1, y0, y1) => add(Math.min(a[0] * k0, b[0] * k0, a[0] * k1, b[0] * k1), y0, Math.min(a[1] * k0, b[1] * k0, a[1] * k1, b[1] * k1), Math.max(a[0] * k0, b[0] * k0, a[0] * k1, b[0] * k1), y1, Math.max(a[1] * k0, b[1] * k0, a[1] * k1, b[1] * k1)); P(0.978, 1, g ? TUBE : 0, 25.4); for (const [k0, k1, y] of [[0.735, 0.82, 31.9], [0.82, 0.93, 30.7], [0.93, 1.04, 28.5]]) P(k0, k1, y - 0.7, y); }

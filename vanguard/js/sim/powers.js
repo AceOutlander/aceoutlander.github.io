@@ -111,8 +111,8 @@ export class Powers {
 
     // ---- grab and throw ----
     if (input.pressed('grab')) {
-      let fl = null; const far0 = app.skills.has('strength', 6) ? 1.6 : 1;
-      if (this.held) this._putDown();
+      let fl = null; const far0 = app.skills.has('strength', 6) ? 1.6 : 1, farV = far0 * (app.paths.has('quick') ? 2 : 1);
+      if (this.held) { const m = app.paths.more(); if (!(m && app.paths.hold(m)) && this._putDown()) while (app.paths.also.length) { app.paths.next(); if (!this._putDown()) break; } }
       else if ((fl = crowd.catchable(p.pos.x, p.pos.y + 1.0, p.pos.z, (p.mode === 'air' ? 3.6 : 2.8) * far0))) {
         /* somebody in the air: he has them */
         const sv = crowd.caught(fl, p.vel); this.held = { kind: 'person', ag: fl, t0: app.time, x: fl.x, y: fl.y, z: fl.z, caught: sv }; app.audio?.whoosh(p.pos.x, p.pos.y + 1, p.pos.z, 0.5);
@@ -128,7 +128,7 @@ export class Powers {
         for (const o of crowd.list) { if (o.state === 5 || o.state === 7) continue; const d2 = (o.x - gx) ** 2 + (o.y - gy) ** 2 + (o.z - gz) ** 2; if (d2 >= bd) continue;
           const dx = o.x - p.pos.x, dz = o.z - p.pos.z, d = Math.hypot(dx, dz), hl = Math.hypot(fx, fz) || 1; if (d > 2.2 * far0 || Math.abs(o.y - p.pos.y) > 1.5 || (d > 0.5 && (dx * fx + dz * fz) / d / hl < 0.35) || !app.solids.clear(p.pos.x, p.pos.y + 1.2, p.pos.z, o.x, o.y + 1.1, o.z)) continue; bd = d2; ag = o; }
         // somebody waiting to be saved comes before everything else within reach, whichever way he happens to face
-        { let sd = 3.2 * far0; for (const o of crowd.list) { if (!o.victim || (o.state !== 8 && o.state !== 9) || o.dead) continue; const dy = o.y - p.pos.y, d = Math.hypot(o.x - p.pos.x, dy * 0.8, o.z - p.pos.z); if (d < sd && Math.abs(dy) < 3 && (app.solids.clear(p.pos.x, p.pos.y + 1.4, p.pos.z, o.x, o.y + 1.5, o.z) || d < 1.6)) { sd = d; ag = o; bd = 0; } } }
+        { let sd = 3.2 * farV; for (const o of crowd.list) { if (!o.victim || (o.state !== 8 && o.state !== 9) || o.dead) continue; const dy = o.y - p.pos.y, d = Math.hypot(o.x - p.pos.x, dy * 0.8, o.z - p.pos.z); if (d < sd && Math.abs(dy) < 3 && (app.solids.clear(p.pos.x, p.pos.y + 1.4, p.pos.z, o.x, o.y + 1.5, o.z) || d < 1.6)) { sd = d; ag = o; bd = 0; } } }
         let car = app.traffic.reach(p.pos.x + fx * 0.8, p.pos.y + 0.8 + (p.mode === 'air' ? aim.y : 0), p.pos.z + fz * 0.8, 1.25 * far0);
         // a post or a tree right in front of him comes before the car beside it
         const carD = car ? app.traffic.reachD : 9; let prop = !ag ? app.props.reach(p.pos.x + fx * 0.7, p.pos.y + 0.8 + (p.mode === 'air' ? aim.y : 0), p.pos.z + fz * 0.7, far0) : null; if (prop && car) { if (app.props.reachD < carD - 0.08) car = null; else prop = null; }
@@ -422,7 +422,8 @@ export class Powers {
     app.fx.ring(x, y, z, R * 1.15); app.rival?.shocked(x, y, z, R); app.conductor?.shocked(x, y, z, R); app.stadium?.foe?.shocked(x, y, z, R);
     if (W.glass) for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283, q = R * (0.5 + 0.35 * (i % 3)); app.shops.shatter(x + Math.cos(a) * q, y + 1.4, z + Math.sin(a) * q, 3.4, Math.cos(a) * 14, 2, Math.sin(a) * 14, 'hero'); }
     app.debris.blast?.(x, y, z, R, 9 * power);
-    if (!W.soft) app.traffic.shock(x, y, z, R, power); if (!W.soft) app.props.blast(x, y, z, R, power * 0.8, { by: 'hero' });
+    if (!W.soft && app.skills.echo) { app.traffic.shock(x, y, z, R * 0.7, power * 0.6); app.props.blast(x, y, z, R, 0.3, { by: 'hero', breaks: false }); }          /* what stood loose fell over in the first wave */
+    else if (!W.soft) { app.traffic.shock(x, y, z, R, power); app.props.blast(x, y, z, R, power * 0.8, { by: 'hero' }); }
     if (hurt || killed) { app.hits.swing({ kind: 'landing', what: `${hurt} knocked over${killed ? ', ' + killed + ' killed' : ''}` }); for (const k in by) app.rep.report({ type: EV.CIVILIAN_HURT, x, y, z, killed: by[k][0], hurt: by[k][1], method: 'shockwave', target: k, cause: app.rep.cause(x, y, z) }); }
     else app.rep.report({ type: EV.PROPERTY, x, y, z, method: 'shockwave', cause: app.rep.cause(x, y, z), detail: { what: 'street' } });
   }
@@ -438,7 +439,7 @@ export class Powers {
       if (firing || crowd.count(o.x, o.z, 16) < 4 || app.crimes.active.some(c => Math.hypot(c.x - o.x, c.z - o.z) < 45)) { T.idle = 0; return; }
       if ((T.idle += dt) > 5) { T.idle = -7; crowd.uneasy(o.x, o.z, 16); rep.nudge(-0.4, 0.8, 'kept his eyes glowing in a crowd'); } return;
     }
-    T.hold += dt; T.idle = 0; const fresh = app.time - (ag.staredAt ?? -99) > 20;
+    T.hold += dt; T.idle = 0; app.paths.broken(ag, T.hold); const fresh = app.time - (ag.staredAt ?? -99) > 20;
     if (ag.kind === 'thug') {
       const need = (0.3 + ag.brave * 1.4) / (1 + rep.dread / 45) * (app.perks?.nerve || 1) * (app.skills.has('presence', 4) ? 0.5 : 1);          /* tough ones hold out longer; the more they have heard about him, the shorter */
       if (T.hold > need && fresh) { ag.staredAt = app.time; if (ag.brave > 0.93 && Math.random() < 0.3) { ag.panic = true; app.hud?.toast('Gunman', pickS(['He drops the gun, picks it up again, and drops it again.', '"I am not scared! I am NOT..." He is backing into a lamp post.'])); } ag.spooked = true; app.perks?.gaveUp(ag); crowd.sideWith(ag, o.x, o.z); if (app.time - T.said > 9) { T.said = app.time; const q = crowd.lineFor(ag); if (q) app.hud?.toast('Bystander', q); } }
@@ -452,7 +453,7 @@ export class Powers {
   // Per rendered frame: put the glow and the beams where his eyes are now.
   frame() {
     const app = this.app;
-    if (this.held) this._carry(); this._fist();
+    if (this.held) this._carry(); if (app.paths.also.length) app.paths.carry(Math.atan2(Math.sin(app.player.yaw), Math.cos(app.player.yaw))); this._fist();
     app.hero.eyes(this.eyeL, this.eyeR);
     app.fx.setEyes(this.eyeL, this.eyeR, this.glow);
     app.fx.wide.value = app.skills.is('heat', 5, 0) ? 3 : app.skills.is('heat', 5, 1) ? 0.45 : 1; app.fx.setBeam(this.firing ? this.hit : null, 1);

@@ -2,7 +2,8 @@
 import { PRESETS, VERSION, params } from '../core/config.js';
 import { settings, saveSettings } from '../core/settings.js';
 import { GROUPS, NAME, PAD_NAME, keysOf, padOf, bind, bindPad, reset, users, padUsers, clashes, refuse, codeName, changed } from '../core/keys.js';
-import { trainHtml, detail } from './skilltree.js';
+import { trainHtml, detail, tabOf, FIRST } from './skilltree.js';
+import { STEPS } from '../sim/training.js';
 import { perkOf } from '../sim/perks.js';
 import { MANUAL } from '../sim/slots.js';
 
@@ -84,7 +85,7 @@ export class Menu {
     } else if (name === 'suits') {
       const W = app.wardrobe; R.innerHTML = `<div class="m-title m-side"><h2>Suits</h2><div class="m-list">${W.names().map(k => btn('wear:' + k, W.list[k].label + (W.want === k ? '<i class="m-badge">worn</i>' : ''), W.list[k].description + (app.perks.level(k) ? ` · level ${app.perks.level(k)}` : '') + perkHtml(k, app.perks.level(k)))).join('')}${upHtml(app, btn)}${btn('back', 'Back')}</div></div>`; this._cam = null; this.focus = W.names().indexOf(W.want);
     } else if (name === 'training') {
-      this.sk = this.sk || 'speed'; R.innerHTML = trainHtml(app, this.sk, btn); const L = this.items(), i = L.findIndex(e => e.dataset.sk === this.sk); if (i >= 0) this.focus = i;
+      this.sk = this.sk || 'speed'; (this.skWas = this.skWas || {})[tabOf(this.sk)] = this.sk; R.innerHTML = trainHtml(app, this.sk, btn); const L = this.items(), i = L.findIndex(e => e.dataset.sk === this.sk); if (i >= 0) this.focus = i;
     } else if (name === 'record') {
       R.innerHTML = `<div class="m-panel wide"><h2>Record</h2><table class="m-ctl">${app.progress.record().map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table><div class="m-list">${btn('back', 'Back')}</div></div>`;
     } else if (name === 'settings') {
@@ -143,7 +144,7 @@ export class Menu {
   activate() { const el = this.items()[this.focus]; if (!el) return; if (el.dataset.a) { this._listen(el.dataset.a, this.slotI || 0); return; } if (el.classList.contains('m-btn')) this.act(el.dataset.act); else { const k = el.dataset.key; if (typeof settings[k] === 'boolean') this.set(k, !settings[k]); } }
   adjust(d) {
     if (this.screen === 'saves') { this.move(d); return; }
-    if (this.screen === 'training') { const L = this.items(), a = L[this.focus], i = d > 0 ? L.findIndex(e => /^(pick|buy)/.test(e.dataset.act)) : L.findIndex(e => e.dataset.sk === this.sk); if (i >= 0 && !(d > 0 && !a?.dataset.sk) && !(d < 0 && a?.dataset.sk)) { this.focus = i; this.byKey = true; this.paint(); this.byKey = false; this.app.audio.ui('tap'); } return; }
+    if (this.screen === 'training') { const L = this.items(), a = L[this.focus], i = d > 0 ? L.findIndex(e => /^(pick|buy|boost|cash|glow|ascend|try)/.test(e.dataset.act)) : L.findIndex(e => e.dataset.sk === this.sk); if (i >= 0 && !(d > 0 && !a?.dataset.sk) && !(d < 0 && a?.dataset.sk)) { this.focus = i; this.byKey = true; this.paint(); this.byKey = false; this.app.audio.ui('tap'); } return; }
     const el = this.items()[this.focus]; if (!el || !el.dataset.key) return;
     const k = el.dataset.key; if (k === 'bind') { this.slotI = Math.max(0, Math.min(2, (this.slotI || 0) + d)); this.paint(); this.app.audio.ui('tap'); return; }
     if (k === 'quality') { const keys = Object.keys(PRESETS), i = keys.indexOf(this.app.gfx.presetName); const n = keys[i + d]; if (n) this.quality(n); return; }
@@ -175,7 +176,12 @@ export class Menu {
 
   // the training page: a row chooses, a second press (or the button on the right) learns it
   _train([what, k, n, i]) {
-    const A = this.app, G = A.progress, K = A.skills; let ok = false; if (what === 'pick') { ok = K.choose(k, +n, +i); this._repaint(`pick:${k}:${n}:${i}`); } else { if (what === 'train' && this.sk !== k) { this.sk = k; this._repaint('train:' + k); return; } this.sk = k; ok = k in G.lv ? G.buy(k) : K.buy(k); this._repaint((what === 'buy' ? 'buy:' : 'train:') + k); } if (ok) A.audio.ui('notify');
+    const A = this.app, G = A.progress, K = A.skills; let ok = false;
+    if (what === 'tab') { this.sk = this.skWas?.[k] || FIRST[k]; this._repaint('train:' + this.sk); return; } if (what === 'glow' || what === 'perk') { if (what === 'glow' || !G.perk(k)) this.asc[what] = k; this._repaint(what + ':' + k); return; }
+    if (what === 'try') { if (A.trial.why()) return; this.resume(); if (!A.trial.start(k)) this.pause(); return; }
+    if (what === 'boost' || what === 'cash') { ok = what === 'cash' ? G.cash() : G.boost(k); this._repaint(what + ':' + k); if (ok) A.audio.ui('notify'); return; }
+    if (what === 'ascend') { if (!G.canAscend || !this._sure('ascend:1', 'Begin again?', 'All skills, powers and paths go back to nothing. Press again.')) return; if (G.ascend(this.asc.glow, this.asc.perk)) A.audio.ui('notify'); this.asc = null; this._repaint('ascend:1'); return; }
+    if (/^(rk|bo|as)-/.test(k)) { this.sk = k; this._repaint('train:' + k); return; } if (what === 'pick') { ok = K.choose(k, +n, +i); this._repaint(`pick:${k}:${n}:${i}`); } else { if (what === 'train' && this.sk !== k) { this.sk = k; this._repaint('train:' + k); return; } this.sk = k; ok = k in G.lv ? G.buy(k) : k in STEPS ? A.paths.buy(k) : K.buy(k); this._repaint((what === 'buy' ? 'buy:' : 'train:') + k); } if (ok) A.audio.ui('notify');
   }
   _repaint(act) { const y = this.root.querySelector('.m-det')?.scrollTop || 0; this.show('training'); const L = this.items(), i = L.findIndex(e => e.dataset.act === act); if (i >= 0) this.focus = i; const d = this.root.querySelector('.m-det'); if (d) d.scrollTop = y; this.paint(); }
   _look() { const el = this.items()[this.focus]; if (this.screen !== 'training' || !el?.dataset.sk || el.dataset.sk === this.sk) return; this.sk = el.dataset.sk; this.root.querySelector('.m-det').innerHTML = detail(this.app, this.sk); this.root.querySelectorAll('.m-sk').forEach(q => q.classList.toggle('sel', q === el)); }
@@ -183,7 +189,7 @@ export class Menu {
   act(id) {
     this.app.audio.ui('tap');
     if (id.startsWith('wear:')) { const k = id.slice(5), i = this.focus; this.app.progress.suit = k; this.app.wardrobe.wear(k).then(() => this.app.progress.save()); this.show('suits'); this.focus = i; this.paint(); return; }
-    if (/^(buy|pick|train):/.test(id)) { this._train(id.split(':')); return; }
+    if (/^(buy|pick|train|tab|glow|perk|boost|cash|ascend|try):/.test(id)) { this._train(id.split(':')); return; }
     if (id.startsWith('train:')) { const i = this.focus, ok = this.app.progress.buy(id.slice(6)); if (ok) this.app.audio.ui('notify'); this.show('training'); this.focus = i; this.paint(); return; }
     if (id === 'upsuit') { const i = this.focus; if (this.app.perks.buy(this.app.wardrobe.want)) this.app.audio?.ui?.('notify'); else this.app.audio?.ui?.('tap'); this.show('suits'); this.focus = i; this.paint(); return; }
     if (id === 'suits' || id === 'training' || id === 'record') { this.show(id); return; }

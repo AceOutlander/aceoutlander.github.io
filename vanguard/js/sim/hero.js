@@ -47,7 +47,7 @@ export class Hero {
       }
       // under a roof the sky does not reach him, the lamps do
       // at night the city lights him: street lamps from below, the sky behind him as a cool edge
-      const ind = this.indoor || (this.indoor = uniform(0)), nk = this.nightK || (this.nightK = uniform(0)), rim = float(1).sub(saturate(dot(normalView, positionViewDirection))).pow(2.6), glow = vec3(0.34, 0.46, 0.74).mul(rim).mul(materialColor.rgb.add(0.16)).mul(0.62).add(vec3(1, 0.72, 0.42).mul(materialColor.rgb.add(0.02)).mul(saturate(normalWorld.y.negate().mul(0.6).add(0.5))).mul(0.34)).mul(nk); if (o.material && !o.isEyes && o.material.name !== 'glow' && !o.material.aoNode) { o.material.aoNode = float(1).sub(ind.mul(0.84)); o.material.emissiveNode = materialColor.rgb.mul(vec3(1, 0.9, 0.76)).mul(mix(0.3, 0.72, normalWorld.y.mul(0.5).add(0.5))).mul(ind).add(glow).add(materialColor.rgb.mul(saturate(materialColor.r.sub(materialColor.b).sub(0.5).mul(4))).mul(this.lines || (this.lines = uniform(0)))); }          /* the last term: the orange lines of a suit that has them (THUNDERHEAD) light up; the wardrobe and his speed set how much */
+      const ind = this.indoor || (this.indoor = uniform(0)), nk = this.nightK || (this.nightK = uniform(0)), rim = float(1).sub(saturate(dot(normalView, positionViewDirection))).pow(2.6), glow = vec3(0.34, 0.46, 0.74).mul(rim).mul(materialColor.rgb.add(0.16)).mul(0.62).add(vec3(1, 0.72, 0.42).mul(materialColor.rgb.add(0.02)).mul(saturate(normalWorld.y.negate().mul(0.6).add(0.5))).mul(0.34)).mul(nk); if (o.material && !o.isEyes && o.material.name !== 'glow' && !o.material.aoNode) { o.material.aoNode = float(1).sub(ind.mul(0.84)); o.material.emissiveNode = materialColor.rgb.mul(vec3(1, 0.9, 0.76)).mul(mix(0.3, 0.72, normalWorld.y.mul(0.5).add(0.5))).mul(ind).add(glow).add((this.auraU || (this.auraU = uniform(new THREE.Color(this.auraC || 0).multiplyScalar(1.5)))).mul(rim)).add(materialColor.rgb.mul(saturate(materialColor.r.sub(materialColor.b).sub(0.5).mul(4))).mul(this.lines || (this.lines = uniform(0)))); }          /* the last term: the orange lines of a suit that has them (THUNDERHEAD) light up; the wardrobe and his speed set how much */
       // the camera right behind his neck: he thins out so that one can see past him
       const thin = this.thin || (this.thin = uniform(0)), turn = this.turn || (this.turn = uniform(0)); if (o.material && !o.isEyes) o.material.maskNode = interleavedGradientNoise(screenCoordinate.xy.add(turn.mul(5.588238))).greaterThanEqual(thin);
       o.castShadow = true; o.receiveShadow = true;
@@ -118,6 +118,8 @@ export class Hero {
   }
 
   // world positions of the two eyes
+  /* the light he wears after ascending: 0 none */
+  setAura(c) { this.auraC = c; if (this.auraU) this.auraU.value.set(c || 0).multiplyScalar(c ? 1.5 : 0); }
   eyes(l, r) {
     const m = this.head.matrixWorld;
     l.copy(this.eyeLocal[0]).applyMatrix4(m); r.copy(this.eyeLocal[1]).applyMatrix4(m);

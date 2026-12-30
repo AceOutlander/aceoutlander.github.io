@@ -91,7 +91,7 @@ export class Troubles {
       if (d < 34 && low) {
         if (!c.seenHero) { c.seenHero = true; app.hud?.toast('Gunman', pick(['"One more step and they die!"', '"Back off! I mean it! Back off!"', '"Stay where you are, or I shoot!"']), 'radio'); }
         ag.yaw = turnTo(ag.yaw, Math.atan2(hp.x - ag.x, hp.z - ag.z), dt * 4);
-        if (th === c.thugs.find(t => t.mode === 'hold')) c.clock -= dt * (d < 9 ? 1.6 : 1);
+        if (th === c.thugs.find(t => t.mode === 'hold')) c.clock -= app.paths.standT > 0 ? 0 : dt * (d < 9 ? 1.6 : 1);
         if (app.rep.dread > 70 && ag.brave < 0.6 && th.t > 2) { th.mode = 'surrender'; th.t = 0; th.armed = false; c.scared = true; P.play(ag.id, 'hands_up', 0.2); return; }
         if (c.clock <= 0) { const v = c.victims.find(o => o.state === S.SCRIPT); c.clock = 7; if (v) { this._bullet(ag, v, true); app.crowd.knock(v, Math.sin(v.yaw) * 1.6, 0.6, Math.cos(v.yaw) * 1.6, { dead: true, spin: 0.6 }); c.lost = (c.lost || 0) + 1; app.crowd.alarm(c.x, c.z, 45, 2); app.hud?.toast('Police radio', 'He shot one of them. Get in there.', 'radio'); } else th.mode = 'shoot'; }
       }
@@ -160,7 +160,7 @@ export class Troubles {
     if (!c.falling && v.state === S.SCRIPT && (c.t > c.limit || c.near > 4.5)) { c.falling = true; app.audio?.scream(v.x, v.y, v.z); app.hud?.toast('Falling', 'Catch them! Fly into them with empty hands.', 'radio'); }
     if (c.falling && v.state === S.SCRIPT) {
       c.vy = Math.max(-34, c.vy - 9.8 * dt); v.y += c.vy * dt; const k = Math.min(1.6, (c.out || 0) + dt * 1.8); v.x += c.e.nx * (k - (c.out || 0)); v.z += c.e.nz * (k - (c.out || 0)); c.out = k; v.yaw += dt * 0.7; if ((c.scr = (c.scr || 0) + dt) > 2.4) { c.scr = 0; app.audio?.scream(v.x, v.y, v.z); }
-      if (d < 2.9 && !pw.held && app.crowd.hold(v)) this.caught(v, c.vy, c);
+      if (d < 2.9 && (pw.held ? app.paths.hold(v) : app.crowd.hold(v))) this.caught(v, c.vy, c);
       else if (v.y < app.solids.groundAt(v.x, v.z) + 0.4) { v.y = app.solids.groundAt(v.x, v.z) + 0.3; app.crowd.knock(v, c.e.nx, 1, c.e.nz, { dead: true, spin: 1 }); app.particles.blood(v.x, v.y + 0.3, v.z); app.crowd.alarm(v.x, v.z, 40, 2); }
     }
     this._people(c, dt); if (c.saved + c.lost >= c.total) this._done(c);
@@ -169,10 +169,10 @@ export class Troubles {
   // somebody in the air. How fast he comes at them decides whether the catch saves them or breaks them
   drop(v, dt, c) {
     const app = this.app, p = app.player, pw = app.powers; v.vy = Math.max(-34, (v.vy || 0) - 9.8 * dt); v.y += v.vy * dt; const k = Math.min(1.6, (v.out || 0) + dt * 1.8); v.x += v.nx * (k - (v.out || 0)); v.z += v.nz * (k - (v.out || 0)); v.out = k; v.yaw += dt * 0.7;
-    const d = Math.hypot(p.pos.x - v.x, p.pos.y - v.y, p.pos.z - v.z), g = app.solids.groundAt(v.x, v.z); if (d < 2.9 && !pw.held && app.crowd.hold(v)) this.caught(v, v.vy, c); else if (v.y < g + 0.4) { v.y = g + 0.3; app.crowd.knock(v, v.nx, 1, v.nz, { dead: true, spin: 1 }); app.particles.blood(v.x, v.y + 0.3, v.z); app.crowd.alarm(v.x, v.z, 40, 2); }
+    const d = Math.hypot(p.pos.x - v.x, p.pos.y - v.y, p.pos.z - v.z), g = app.solids.groundAt(v.x, v.z); if (d < 2.9 && (pw.held ? app.paths.hold(v) : app.crowd.hold(v))) this.caught(v, v.vy, c); else if (v.y < g + 0.4) { v.y = g + 0.3; app.crowd.knock(v, v.nx, 1, v.nz, { dead: true, spin: 1 }); app.particles.blood(v.x, v.y + 0.3, v.z); app.crowd.alarm(v.x, v.z, 40, 2); }
   }
   caught(v, vy, c) {
-    const app = this.app, p = app.player, r = Math.hypot(p.vel.x, p.vel.y - vy, p.vel.z), kmh = Math.round(r * 3.6); app.powers.held = { kind: 'person', ag: v, t0: app.time, x: v.x, y: v.y, z: v.z }; c.caught = true; app.audio?.whoosh?.(v.x, v.y, v.z, 0.7); p.vel.x *= 0.5; p.vel.z *= 0.5;
+    const app = this.app, p = app.player, r1 = Math.hypot(p.vel.x, p.vel.y - vy, p.vel.z), kmh = Math.round(r1 * 3.6), r = r1 * (app.paths.has('soft') ? 0.175 : 1); if (app.powers.held?.ag !== v && !app.paths.also.some(o => o.ag === v)) app.powers.held = { kind: 'person', ag: v, t0: app.time, x: v.x, y: v.y, z: v.z }; c.caught = true; app.audio?.whoosh?.(v.x, v.y, v.z, 0.7); p.vel.x *= 0.5; p.vel.z *= 0.5;
     if (r < 18) app.hud?.toast('Perfect catch', 'They hardly felt it. Bring them down to the street.'); else if (r < 42) { v.bruised = true; app.hud?.toast('Caught, roughly', `${kmh} km/h difference: that is a few ribs. Fall with them first, then catch.`); } else { v.bruised = true; app.cam.addShake(0.5); app.hud?.toast('Caught much too fast', `You hit them at ${kmh} km/h. They need a hospital. Fall with them first, then catch.`, 'radio'); } v.catchV = r;
   }
 

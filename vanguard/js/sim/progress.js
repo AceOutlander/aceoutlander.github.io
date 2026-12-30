@@ -6,7 +6,7 @@
 import { EV } from '../core/events.js';
 import { params } from '../core/config.js';
 import { OLD_SUITS } from '../gfx/suits.js';
-import { SKILLS, NEW, COST, NCOST, total, ntotal } from './training.js';
+import { SKILLS, NEW, COST, NCOST, total, ntotal, PCOST, titleAt, rewardAt, BOOSTS, BOOST_MAX, POINT_CASH, ASCEND, HEAD, GLOWS, PERKS } from './training.js';
 
 export const KEY = 'vanguard.save.v1';
 export const POWERS = SKILLS;
@@ -21,12 +21,29 @@ export const STATS = [['saved', 'People saved'], ['crimes', 'Criminals stopped']
 export class Progress {
   constructor(app) {
     this.app = app; this.on = !params.nolock || params.save; this.xp = 0; this.spent = 0; this.lv = {}; this.stats = {}; this.pages = []; this.suit = 'sovereign'; this.time = 0; this.t = 0; this.lastPos = null;
-    for (const k in POWERS) this.lv[k] = 0; for (const [k] of STATS) this.stats[k] = 0;
+    this.pr = this._pr(null); for (const k in POWERS) this.lv[k] = 0; for (const [k] of STATS) this.stats[k] = 0;
     this.k = {}; this._apply(); this.found = this.on && this._load(); this.rank0 = this.rank;
     app.log.on(e => this._event(e)); app.news.on(i => this._page(i));
     addEventListener('pagehide', () => this.save()); addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
   }
-  _apply() { for (const k in POWERS) this.k[k] = SKILLS[k].k[this.lv[k]] * (this.app.mods?.mul(k) ?? 1) * (k === 'strength' ? this.app.skills?.fist || 1 : 1); }
+  _apply() { for (const k in POWERS) this.k[k] = SKILLS[k].k[this.lv[k]] * (this.app.mods?.mul(k) ?? 1) * (k === 'strength' ? this.app.skills?.fist || 1 : 1) * (this.pr.bo[k] ? k === 'tough' ? 1 / (1 + 0.01 * this.pr.bo[k]) : 1 + 0.01 * this.pr.bo[k] : 1); this.app.hero?.setAura?.(GLOWS[this.pr.glow]?.[1] ?? 0); }
+
+  // ---- ranks for ever: titles, rewards, small boosts and ascension
+  _pr(d) { const n = (x, hi = 1e6) => Number.isFinite(+x) ? Math.max(0, Math.min(hi, Math.round(+x))) : 0, bo = {}; for (const k in BOOSTS) bo[k] = n(d?.bo?.[k], BOOST_MAX); return { base: n(d?.base), bonus: n(d?.bonus), used: n(d?.used), rwd: n(d?.rwd), asc: n(d?.asc, 999), glow: GLOWS[d?.glow] ? d.glow : '', perks: (Array.isArray(d?.perks) ? d.perks : []).filter(k => PERKS[k]), bo, tried: (Array.isArray(d?.tried) ? d.tried : []).filter(k => typeof k === 'string').slice(0, 40) }; }
+  perk(k) { return this.pr.perks.includes(k); }
+  get title() { return (this.pr.asc ? 'Ascended · ' : '') + titleAt(this.rank, this.app.rep.fear > this.app.rep.love); }
+  get maxed() { const K = this.app.skills; if (!K) return false; for (const k in POWERS) if (this.lv[k] < 10) return false; for (const k in NEW) if ((K.real || K.pw)[k] < 3) return false; return true; }
+  // what the ranks behind him still owe him
+  settle() {
+    const p = this.pr, app = this.app; let cash = 0, pts = 0, top = 0; while (p.rwd + 25 <= this.rank) { p.rwd += 25; top = p.rwd; const w = rewardAt(p.rwd); cash += w.money; pts += w.points; } if (!top) return false;
+    p.bonus += pts; app.phone?.os?.pay(cash, `rank ${top} reward`); app.hud.toast(`Rank ${top} reward`, `$${cash.toLocaleString('en-US')} and ${pts} extra training points.`, 'rank'); app.audio?.ui?.('notify'); this.save(); return true;
+  }
+  boost(k) { const p = this.pr; if (!this.maxed || !(k in BOOSTS) || p.bo[k] >= BOOST_MAX || this.points < 1) return false; p.used++; p.bo[k]++; this._apply(); this.save(); return true; }
+  cash() { if (!this.maxed || this.points < 1) return false; this.pr.used++; this.app.phone?.os?.pay(POINT_CASH, 'a training point turned into money'); this.save(); return true; }
+  get canAscend() { return this.rank >= this.pr.base + ASCEND; }
+  ascend(glow, perk) {
+    if (!this.canAscend || !GLOWS[glow] || !PERKS[perk]) return false; const p = this.pr, K = this.app.skills; p.asc++; p.glow = glow; if (!p.perks.includes(perk)) p.perks.push(perk); p.base = this.rank; p.bonus = HEAD; p.used = 0; for (const k in POWERS) this.lv[k] = 0; this.spent = 0; K.load(null); this._apply(); this.save(); this.app.hud.toast('Ascended', `${GLOWS[glow][0]} light, and ${PERKS[perk][0].toLowerCase()}. ${this.points} points to begin again.`, 'rank'); return true;
+  }
 
   _load() {
     let d; try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return false; } if (!d || d.v !== 1) return false;
@@ -40,14 +57,14 @@ export class Progress {
     if (d.r === 2 && d.h !== 1) { let l = 0, fe = 0; for (const h of rep.history) if (/Halcyon brought down a building|hit by what Halcyon brought down|the fight with Halcyon/.test(h.why)) { l -= Math.min(0, h.love); fe += Math.max(0, h.fear); h.love = h.fear = 0; } fe = Math.min(fe, rep.fear); l = Math.min(l, 100 - rep.love); if (l > 0.05 || fe > 0.05) { rep.love += l; rep.fear -= fe; rep.history.unshift({ at: '', t: -1e9, love: l, fear: -fe, why: 'repaired: what Halcyon broke had been counted against him', who: '', n: 1 }); this.repairedRival = { love: l, fear: fe }; } }          /* what the other flier broke was charged to him: what the record still shows of that is given back */
     if (d.r === 2 && d.f !== 1) { let cut = 0; for (const h of rep.history) if (/scared off|frightened people/.test(h.why) && h.fear > 0) { cut += h.fear; h.fear = 0; } cut = Math.min(cut, rep.fear); if (cut > 0.05) { rep.fear -= cut; rep.crim = Math.min(100, rep.crim + cut); rep.history.unshift({ at: '', t: -1e9, love: 0, fear: -cut, why: 'repaired: scaring criminals never frightened the public', who: '', n: 1 }); } }
     this.app.saga.load(d.saga, n(d.stats?.rival, 0, 1e9, 0)); this.app.family.load(d.fam); this.app.conductor.load(d.cond); this.decorSaved = d.dec || null; this.app.decor?.load(d.dec); this.fortSaved = d.fort || null; this.app.siloSaved = d.silo || null; this.app.silo?.load(d.silo); this.app.siegeSaved = d.siege || null; this.app.siege?.load(d.siege); this.app.amendsSaved = d.amends || null; this.app.amends?.load(d.amends); this.app.fort?.load(d.fort); this.app.rewards?.load(d.rw); this.app.phone?.os?.load(d.ph); this.xp = n(d.xp, 0, 1e7, 0); this.time = n(d.time, 0, 1e9, 0); this.suit = typeof d.suit === 'string' ? d.suit : 'sovereign'; this.suit = OLD_SUITS[this.suit] || this.suit;          /* saves from before the new suits: the old default becomes the new one */
-    for (const k in POWERS) this.lv[k] = Math.round(n(d.lv?.[k], 0, 10, 0)); this.skSaved = d.sk || null; this.app.skills?.load(d.sk); for (const [k] of STATS) this.stats[k] = n(d.stats?.[k], 0, 1e9, 0);
-    this.spent = 0; for (const k in POWERS) this.spent += total(this.lv[k]); for (const k in NEW) this.spent += ntotal(Math.round(n(d.sk?.pw?.[k], 0, 3, 0))); if (this.spent > this.rank) { for (const k in POWERS) this.lv[k] = 0; this.spent = 0; this.skSaved = null; this.app.skills?.load(null); }
+    for (const k in POWERS) this.lv[k] = Math.round(n(d.lv?.[k], 0, 10, 0)); this.skSaved = d.sk || null; this.pr = this._pr(d.pr); this.app.skills?.load(d.sk); for (const [k] of STATS) this.stats[k] = n(d.stats?.[k], 0, 1e9, 0);
+    this.spent = 0; for (const k in POWERS) this.spent += total(this.lv[k]); for (const k in NEW) this.spent += ntotal(Math.round(n(d.sk?.pw?.[k], 0, 3, 0))); for (const p of ['hero', 'tyrant']) for (let i = 0; i < Math.round(n(d.sk?.pa?.[p], 0, 6, 0)); i++) this.spent += PCOST[i]; if (this.points < 0) { for (const k in POWERS) this.lv[k] = 0; this.spent = 0; this.skSaved = null; this.app.skills?.load(null); }
     this.pages = (Array.isArray(d.pages) ? d.pages : []).filter(p => p && typeof p.headline === 'string').slice(-8).map(p => ({ headline: p.headline.slice(0, 200), outlet: String(p.outlet || '').slice(0, 40), date: String(p.date || '').slice(0, 30), img: typeof p.img === 'string' && p.img.startsWith('data:image/jpeg') ? p.img : null }));
     this._apply(); return true;
   }
   // everything that is kept, as plain data (sim/slots.js puts the same thing into its saves)
   pack() {
-    const r = this.app.rep; return { sk: this.app.skills ? this.app.skills.data() : this.skSaved || undefined, dec: this.app.decor ? this.app.decor.data() : this.decorSaved || undefined, fort: this.app.fort ? this.app.fort.data() : this.fortSaved || undefined, silo: this.app.silo ? this.app.silo.data() : this.app.siloSaved || undefined, siege: this.app.siege ? this.app.siege.data() : this.app.siegeSaved || undefined, amends: this.app.amends ? this.app.amends.data() : this.app.amendsSaved || undefined, v: 1, r: 2, f: 1, c: 1, h: 1, crim: +r.crim.toFixed(1), before: this.before || undefined, owed: +r.owed.toFixed(2), blood: +r.blood.toFixed(2), hist: r.history.slice(0, 40).map(h => ({ at: h.at, love: +h.love.toFixed(2), fear: +h.fear.toFixed(2), why: h.why, who: h.who, n: h.n })), love: +r.love.toFixed(2), fear: +r.fear.toFixed(2), followers: r.followers, xp: this.xp, time: Math.round(this.time), suit: this.suit, sv: 2, lv: this.lv, stats: this.stats, pages: this.pages, saga: this.app.saga.data(), fam: this.app.family.data(), cond: this.app.conductor.data(), rw: this.app.rewards?.data(), ph: this.app.phone?.os?.data() };
+    const r = this.app.rep; return { pr: this.pr, sk: this.app.skills ? this.app.skills.data() : this.skSaved || undefined, dec: this.app.decor ? this.app.decor.data() : this.decorSaved || undefined, fort: this.app.fort ? this.app.fort.data() : this.fortSaved || undefined, silo: this.app.silo ? this.app.silo.data() : this.app.siloSaved || undefined, siege: this.app.siege ? this.app.siege.data() : this.app.siegeSaved || undefined, amends: this.app.amends ? this.app.amends.data() : this.app.amendsSaved || undefined, v: 1, r: 2, f: 1, c: 1, h: 1, crim: +r.crim.toFixed(1), before: this.before || undefined, owed: +r.owed.toFixed(2), blood: +r.blood.toFixed(2), hist: r.history.slice(0, 40).map(h => ({ at: h.at, love: +h.love.toFixed(2), fear: +h.fear.toFixed(2), why: h.why, who: h.who, n: h.n })), love: +r.love.toFixed(2), fear: +r.fear.toFixed(2), followers: r.followers, xp: this.xp, time: Math.round(this.time), suit: this.suit, sv: 2, lv: this.lv, stats: this.stats, pages: this.pages, saga: this.app.saga.data(), fam: this.app.family.data(), cond: this.app.conductor.data(), rw: this.app.rewards?.data(), ph: this.app.phone?.os?.data() };
   }
   save() {
     if (!this.on || this.gone) return; const d = this.pack();
@@ -56,10 +73,10 @@ export class Progress {
   wipe() { this.gone = true; try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
 
   get rank() { if (this.xp >= 21875) return 35 + Math.floor((this.xp - 21875) / 1150); let n = 0; while (this.xp >= need(n + 1)) n++; return n; }
-  get points() { return this.rank - this.spent; }
+  get points() { const p = this.pr; return this.rank - p.base + p.bonus - p.used - this.spent; }
   get toNext() { const r = this.rank; return (this.xp - (r ? need(r) : 0)) / (need(r + 1) - (r ? need(r) : 0)); }
   gain(n) {
-    if (!n) return; const r = this.rank; this.xp += Math.round(n); if (this.rank > r) { this.app.hud.toast(`Rank ${this.rank}`, `${this.points === 1 ? 'A training point' : this.points + ' training points'} to spend. Pause and open Training.`, 'rank'); this.app.audio?.ui?.('notify'); this.save(); }
+    if (!n) return; const r = this.rank; this.xp += Math.round(n * (1 + 0.01 * this.pr.bo.xp) * (this.perk('scholar') ? 1.5 : 1)); if (this.rank > r) { if (Math.floor(this.rank / 10) > Math.floor(r / 10)) this.app.hud.toast('New title', this.title, 'rank'); this.settle(); this.app.hud.toast(`Rank ${this.rank}`, `${this.points === 1 ? 'A training point' : this.points + ' training points'} to spend. Pause and open Training.`, 'rank'); this.app.audio?.ui?.('notify'); this.save(); }
   }
   cost(k) { return COST[this.lv[k]] ?? 0; }
   buy(k) { const c = this.cost(k); if (!c || this.points < c) return false; this.lv[k]++; this.spent += c; this._apply(); this.save(); return true; }
@@ -81,6 +98,7 @@ export class Progress {
   }
 
   step(dt) {
+    if (!this.owed0 && this.app.time > 16) { this.owed0 = true; if (this.found) this.settle(); }
     this.time += dt; const p = this.app.player, s = this.stats; if (p.mode === 'air') s.km += p.speed * dt / 1000; s.top = Math.max(s.top, Math.round(p.speed * 3.6)); if ((this.t += dt) > 10) { this.t = 0; this.save(); }
   }
   record() { const f = v => v >= 1000 ? Math.round(v).toLocaleString('en-US') : v % 1 ? v.toFixed(1) : String(v), m = Math.round(this.time / 60); return [['Time played', m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'], ...STATS.map(([k, l]) => [l, f(this.stats[k])]), ...this._duel()]; }

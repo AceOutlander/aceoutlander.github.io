@@ -33,3 +33,33 @@ export const NEW = {
   bullets: { label: 'Catch bullets', icon: '∴', wait: [22, 17, 12], text: 'Bullets stop in the air before him and hang there.', hero: 'Let them drop: they all give up.', evil: 'Punch, and every one of them goes back.', lv: ['6 seconds', '9 seconds', '14 seconds, shells too'] },
 };
 export const total = L => COST.slice(0, L).reduce((a, b) => a + b, 0), ntotal = L => NCOST.slice(0, L).reduce((a, b) => a + b, 0);
+
+// ---- the two paths: six steps each, bought one after the other; the sixth is used like a power and asks for a name in the city
+export const PCOST = [2, 3, 3, 4, 4, 6], GATE = 80, HOLD = 60;
+export const PATHS = {
+  hero: { label: 'The Hero', by: 'love', steps: [
+    { k: 'soft', label: 'Soft hands', icon: '❀', text: 'He can catch somebody at up to 370 km/h difference, and nobody breaks a rib.' },
+    { k: 'quick', label: 'Quick rescue', icon: '⧗', text: 'Every emergency gives him half as much time again. He also reaches people from twice as far.' },
+    { k: 'calm', label: 'Calm voice', icon: '☮', text: 'When he stands still in a frightened street, people within 25 metres stop running and breathe.' },
+    { k: 'three', label: 'Three at once', icon: '⁂', text: 'He carries up to three people. Grab again for the next one; put down, and all of them stand on the ground.' },
+    { k: 'heal', label: 'Healing hands', icon: '✚', text: 'Stay beside somebody who is hurt and they get up, healed. Every one of them gives him strength back in a fight.' },
+    { k: 'stand', label: 'Stand with me', icon: '☀', text: 'A power. For 20 seconds nobody innocent within 60 metres can be killed, guns that aim at them jam, and Halcyon hits him half as hard.', wait: [60] }] },
+  tyrant: { label: 'The Tyrant', by: 'fear', steps: [
+    { k: 'aura', label: 'Terror aura', icon: '☄', text: 'Criminals who come within 12 metres of him drop their guns. Everybody else gets out of his way.' },
+    { k: 'finish', label: 'The last blow', icon: '✦', text: 'A full punch at a criminal becomes the end of the fight: time slows, the street cracks, and every other criminal in sight gives up.' },
+    { k: 'mind', label: 'Mind-breaking stare', icon: '◉', text: 'One second of his eyes, and a criminal turns on up to three of his own people. Only captains can bear it.' },
+    { k: 'feast', label: 'Tribute', icon: '♛', text: 'Every criminal who gives up out of fear pays $2,000, and gives him strength back in a fight.' },
+    { k: 'turn', label: 'New orders', icon: '⚑', text: 'Stare at a police officer and they change sides. Up to four of them follow him and shoot at whoever he fights.' },
+    { k: 'kneel', label: 'Kneel', icon: '♟', text: 'A power. Everybody within 60 metres goes down on their knees for 15 seconds: criminals, police and soldiers. Halcyon hits him half as hard.', wait: [60] }] },
+};
+export const STEPS = Object.fromEntries(Object.entries(PATHS).flatMap(([p, D]) => D.steps.map((s, i) => [s.k, { ...s, path: p, n: i, cost: PCOST[i] }])));
+export const FINAL = { stand: STEPS.stand, kneel: STEPS.kneel };
+export const card = k => NEW[k] || FINAL[k];
+
+// ---- ranks for ever
+const T = [['Street Guardian', 'Street Terror'], ['Local Legend', 'Bad News'], ['The One Who Comes', 'The One They Hide From'], ['Shield of the City', 'Shadow of the City'], ['Lifeline', 'Nightmare'], ['The Promise', 'The Threat'], ['Daybreak', 'Nightfall'], ['The Last Hope', 'The Last Word'], ['Living Legend', 'Living Fear'], ['The Light Above', 'The Eye Above']], RN = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
+export const titleAt = (rank, evil) => { if (rank < 10) return 'Newcomer'; const n = Math.floor(rank / 10) - 1, c = Math.floor(n / 10) + 1; return T[n % 10][evil ? 1 : 0] + (RN[c] ?? ' ' + c); };
+export const rewardAt = r => ({ money: r >= 100 ? 2e6 : { 25: 250000, 50: 500000, 75: 1e6 }[r] || 250000, points: r % 100 ? 5 : 10 });
+export const BOOSTS = { heat: 'Heat vision', strength: 'Strength', shock: 'Shockwave', presence: 'Presence', tough: 'Endurance', xp: 'Experience' }, BOOST_MAX = 50, POINT_CASH = 100000, ASCEND = 100, HEAD = 25;
+export const GLOWS = { gold: ['Gold', 0xffb84a], ice: ['Ice', 0x5ac8ff], ember: ['Ember', 0xff5a26], violet: ['Violet', 0xa06bff], jade: ['Jade', 0x3fe09a], white: ['Starlight', 0xe8f0ff] };
+export const PERKS = { both: ['Both sides', 'At level 5 and level 10 he has both upgrades at the same time.'], quick: ['Tireless', 'Every power is ready again in half the time.'], scholar: ['Fast learner', 'Everything he does teaches him half as much again.'] };

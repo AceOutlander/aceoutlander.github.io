@@ -53,7 +53,7 @@ export class Amends {
       if (this.near && input.pressed('grab')) { input.state.grab.pressed = false; this._use(this.near); } return;
     }
     if (held) return; let best = 2.3; for (const ag of app.crowd.around(q.x, q.z, 2.6)) { if (ag.kind || ag.dead || ag.custody || ag.victim || ag.shop || Math.abs(ag.y - q.y) > 1.4) continue; const down = ag.state === S.DOWN && !ag.rising && this._still(ag); if (!down && !(ag.hurt && (ag.state === S.WALK || ag.state === S.STAND))) continue; const d = Math.hypot(ag.x - q.x, ag.z - q.z); if (d < best) { best = d; this.near = { up: ag, down }; } }
-    if (this.near?.down) this.near.up.lie = Math.max(this.near.up.lie || 0, 1.2);          /* they wait for his hand */ if (this.near && input.pressed('speak')) { input.state.speak.pressed = false; this._up(this.near); }
+    if (this.near?.down && !this.near.up.cured) this.near.up.lie = Math.max(this.near.up.lie || 0, 1.2);          /* they wait for his hand */ if (this.near && input.pressed('speak')) { input.state.speak.pressed = false; this._up(this.near); }
   }
   _still(ag) { const R = this.app.ragdolls; if (R.resting(ag.id)) return true; const v = R.vel(ag.id, V0); return !!v && Math.hypot(v.x, v.y, v.z) < 0.5; }
   _up({ up: ag, down }) {

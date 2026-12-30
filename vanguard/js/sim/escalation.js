@@ -111,8 +111,9 @@ export class Escalation {
     for (let k = this.units.length - 1; k >= 0; k--) {
       const u = this.units[k], ag = u.ag; u.t += dt;
       if (ag.state === S.DOWN) { if (!u.down) { u.down = true; u.t = 0; } if (u.t > 60 && Math.hypot(hp.x - ag.x, hp.z - ag.z) > 80) { crowd.remove(ag); this.units.splice(k, 1); } continue; }
-      if (ag.state === S.HELD) continue;
+      if (ag.state === S.HELD) continue; if (u.mode === 'ours') { if (ag.state === S.SCRIPT) app.paths.mate(u, dt); else ag.state = S.SCRIPT; continue; } if (u.kneelT) { if (u.kneelT > app.time) continue; u.kneelT = 0; P.play(ag.id, u.aim, 0.4); }          /* his own now, or on their knees */
       if (ag.state !== S.SCRIPT) {
+        if (app.paths.turn(u)) continue;
         // the stare got to him. Police break when the city is already afraid; soldiers hold.
         if (u.kind === 'police' && (rep.fear > 60 || ag.brave < 0.3) && u.mode !== 'leave') { u.mode = 'leave'; ag.despawnAt = app.time + 15; continue; }
         if (u.mode === 'leave') { if (!crowd.byPerson.has(ag.id)) this.units.splice(k, 1); continue; }
