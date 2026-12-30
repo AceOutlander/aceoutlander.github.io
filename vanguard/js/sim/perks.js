@@ -27,7 +27,7 @@ export class Perks {
   // upgrades are bought for each suit by itself and kept with the money
   get own() { const s = this.app.phone?.os?.s; return s ? s.suits || (s.suits = {}) : {}; }
   level(name = this.name) { return Math.max(0, Math.min(3, Math.round(+this.own[name] || 0))); }
-  price(name = this.name) { return UPGRADES[this.level(name)] || 0; }
+  price(name = this.name) { return Math.round((UPGRADES[this.level(name)] || 0) * (1 - 0.2 * (this.app.staff?.k('engineer') || 0)) / 50) * 50; }
   buy(name = this.name) { const c = this.price(name), a = this.app; if (!c || !DEF[name] || !a.phone.os.spend(c, 'Suit work: ' + (a.wardrobe.list[name]?.label || name))) return false; this.own[name] = this.level(name) + 1; this.set(name); a.phone.os.save(); a.progress.save(); const p = a.player.pos; this._motes(p.x, p.y, p.z, 40, COL[name], 0.5); return true; }
   is(n) { return this.name === n; }
   get guard() { return this.def?.guard || 1; }

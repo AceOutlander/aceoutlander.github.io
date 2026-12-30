@@ -25,8 +25,10 @@ export class Fort {
   }
   _build() { const s = this.s, key = s.tier + s.site; if (this.built === key) return; this.built = key; this._leave(); if (!s.tier) { this.F.clear(); return; } const p = this.place(s.site); this.F.build(s.tier, p, p.base); this.app.decor?.addPlace('fort', 'Fortress', (x, y, z) => this.F.has(x, y, z)); }
   get os() { return this.app.phone?.os; }
-  buy(site) { const os = this.os, T = TIERS[1]; if (this.owned || !SITES[site] || !os?.spend(T.cost, 'The Vanguard Fortress: ' + T.name)) return false; this.s.tier = 1; this.s.site = site; this.s.spent = T.cost; this._done(`The Fortress is yours: ${SITES[site][0].toLowerCase()}. Pause, then "Go to the fortress".`); return true; }
-  upgrade() { const os = this.os, T = this.next; if (!this.owned || !T || !os?.spend(T.cost, 'Fortress: ' + T.name)) return false; this.s.tier++; this.s.spent += T.cost; this._done(`Fortress upgraded: ${T.name}.`); return true; }
+  /* an engineer of his own gets it built for less */
+  cost(T) { return Math.round(T.cost * (1 - 0.1 * (this.app.staff?.k('engineer') || 0))); }
+  buy(site) { const os = this.os, T = TIERS[1], c = this.cost(T); if (this.owned || !SITES[site] || !os?.spend(c, 'The Vanguard Fortress: ' + T.name)) return false; this.s.tier = 1; this.s.site = site; this.s.spent = c; this._done(`The Fortress is yours: ${SITES[site][0].toLowerCase()}. Pause, then "Go to the fortress".`); return true; }
+  upgrade() { const os = this.os, T = this.next, c = T && this.cost(T); if (!this.owned || !T || !os?.spend(c, 'Fortress: ' + T.name)) return false; this.s.tier++; this.s.spent += c; this._done(`Fortress upgraded: ${T.name}.`); return true; }
   moveCost() { return Math.round(this.s.spent * 0.1); }
   /* what stood in it comes along: pieces keep their place in the building */
   move(site) { const os = this.os; if (!this.owned || !SITES[site] || site === this.s.site || !os?.spend(this.moveCost(), 'Fortress moved: ' + SITES[site][0])) return false; this.s.site = site; const a = this.F.at; this._build(); const b = this.F.at, D = this.app.decor; if (D && a && b) { const L = D.data().items.map(i => i.p === 'fort' ? { ...i, x: i.x - a.x + b.x, y: i.y - a.y + b.y, z: i.z - a.z + b.z } : i); D.load({ items: L }); } this._done(`The Fortress now stands ${SITES[site][0].toLowerCase()}.`); return true; }

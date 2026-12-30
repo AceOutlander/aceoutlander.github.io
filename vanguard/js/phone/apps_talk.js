@@ -3,7 +3,7 @@ import { C, SW, TOP, BOT, PAD, W, card, head, para, btn, row, foot, end, start, 
 import { CONTACTS, THREADS, BEATS, DATES, DATE_OPEN, DATE_REPLY, pick } from './ostext.js';
 
 const face = (H, c, x, y, d) => { const g = H.g; g.fillStyle = c.color || c.col; if (c.org) { H.rr(x, y, d, d, d * 0.26); g.fill(); } else { g.beginPath(); g.arc(x + d / 2, y + d / 2, d / 2, 0, 7); g.fill(); } g.fillStyle = 'rgba(10,11,14,0.82)'; H.font(d * 0.4, 700); g.textAlign = 'center'; g.fillText((c.name || c.n).replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join(''), x + d / 2, y + d * 0.64); g.textAlign = 'left'; };
-const shown = (os, id) => id === 'fam' ? !!os.app.family?.s.on || !!os.s.th.fam : id === 'rival' ? !!os.app.saga?.s.warned || !!os.s.th.rival : true;
+const shown = (os, id) => id === 'fam' ? !!os.app.family?.s.on || !!os.s.th.fam : id === 'rival' ? !!os.app.saga?.s.warned || !!os.s.th.rival : id === 'crew' ? !!os.s.th.crew : true;
 const who = (os, id) => id === 'rival' ? { ...CONTACTS.rival, name: (os.app.saga?.foe.name || 'Halcyon').replace(/^(.)(.*)$/, (_, a, b) => a + b.toLowerCase()) } : CONTACTS[id];
 
 const pings = {

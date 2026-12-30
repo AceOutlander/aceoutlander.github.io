@@ -2,7 +2,7 @@
 // rooftop with a short, small lift; people quoting the ads at him; and where a launch or a billboard stunt takes place.
 // The deals themselves live in the phone (phone/sponsors.js). Invented companies, in-game money only.
 import * as THREE from 'three/webgpu';
-import { paintBrands, POSTER_COLS, POSTER_ROWS, SCREEN_COLS, SCREEN_ROWS } from '../gfx/signs.js';
+import { faceReady, paintBrands, POSTER_COLS, POSTER_ROWS, SCREEN_COLS, SCREEN_ROWS } from '../gfx/signs.js';
 import { placeName } from '../world/names.js';
 import { QUOTES, OWNQUOTES } from '../phone/brandtext.js';
 
@@ -73,6 +73,7 @@ export class SponsorWorld {
     const app = this.app, S = this.S; if (!S) return; if (S.world !== this) { S.world = this; this.dirty = 2; }
     if (this.gapT > 0) this.gapT -= dt; if (this.dr) this._drink(dt);
     if (this.pepT > 0 && (this.pepT -= dt) <= 0) app.player.pep = 1;
+    if (!this.faced && faceReady()) { this.faced = true; this.dirty = 2; }
     // repaint what changed, one picture a frame so nothing stutters
     if (this.dirty && (this.paintT -= dt) <= 0) {
       const G = app.propGfx, F = S.faces();

@@ -37,20 +37,32 @@ const r50 = n => Math.round(n / 50) * 50;
 const num = (x, lo, hi, or) => Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : or;
 
 export const PERIOD = 300;          // seconds of play between paydays
+// how he signs. mul: pay against the plain offer; term: paydays it runs; end: paydays of money for finishing it; sign: share paid at once
+export const CONTRACTS = [
+  { id: 'hand', name: 'Handshake', mul: 1, term: 0, end: 0, sign: 0.5, text: 'No paper. Leave whenever you like.' },
+  { id: 'season', name: 'One season', mul: 1.25, term: 8, end: 4, sign: 1, text: 'Better pay, extra for good work, and a bonus at the end. They think twice before dropping you.' },
+  { id: 'face', name: 'Face of the brand', mul: 1.8, term: 12, end: 6, sign: 2, text: 'Only you, only them: no other sponsors while it runs. Hurt somebody where it is seen and it costs you a payday.' },
+];
+export const BONUSES = [
+  { id: 'rescue', name: 'Rescues', k: 0.12, text: m => `${m} for every rescue the public sees.` },
+  { id: 'arrest', name: 'Arrests', k: 0.1, text: m => `${m} for every criminal you stop without killing him.` },
+  { id: 'fame', name: 'Being loved', k: 0.5, text: m => `${m} more every payday while Love is at 75 or higher.` },
+  { id: 'fear', name: 'Being feared', k: 0.6, text: m => `${m} more every payday while Fear is at 60 or higher. Not every brand would put that in writing.` },
+];
 export const BRAND_COST = 40000, REBRAND_COST = 5000, WEAR_TIME = 240;
 export { PRODUCTS, NAME_A, NAME_B, COLORS, STYLES, JOBS };
 
 const fresh = () => ({ deals: [], offers: [], out: {}, next: 140, pay: PERIOD, n: 0, jobs: 0, patch: '', patchOn: true, own: null, story: null, quotes: [] });
 
 export class Sponsors {
-  constructor(os) { this.os = os; this.s = fresh(); this.rnd = Math.random; this.world = null; this.sh = null; }
+  constructor(os) { this.os = os; this.s = fresh(); this.rnd = Math.random; this.world = null; this.sh = null; this.con = null; }
   pick(a) { return a[Math.floor(this.rnd() * a.length) % a.length]; }
 
   // ---------------------------------------------------------------- saving
   data() {
     const s = this.s, R = Math.round;
     return {
-      deals: s.deals.map(d => ({ b: d.b, pay: d.pay, got: d.got || 0, mood: R(d.mood), done: d.done || 0, jobT: R(d.jobT || 0), exp: R(d.exp || 0), asked: d.asked ? 1 : 0, exposed: d.exposed ? 1 : 0, last: d.last || '', job: d.job ? { k: d.job.k, left: R(d.job.left), prog: R(d.job.prog || 0), x: R(d.job.x || 0), y: R(d.job.y || 0), z: R(d.job.z || 0), label: d.job.label || '' } : null })),
+      deals: s.deals.map(d => ({ b: d.b, pay: d.pay, got: d.got || 0, mood: R(d.mood), done: d.done || 0, jobT: R(d.jobT || 0), exp: R(d.exp || 0), asked: d.asked ? 1 : 0, exposed: d.exposed ? 1 : 0, last: d.last || '', kind: d.kind || 'hand', term: d.term || 0, bonus: d.bonus || '', job: d.job ? { k: d.job.k, left: R(d.job.left), prog: R(d.job.prog || 0), x: R(d.job.x || 0), y: R(d.job.y || 0), z: R(d.job.z || 0), label: d.job.label || '' } : null })),
       offers: s.offers.map(o => ({ b: o.b, pay: o.pay, left: R(o.left), hag: o.hag || 0 })), out: s.out, next: R(s.next), pay: R(s.pay), n: s.n, jobs: s.jobs, patch: s.patch, patchOn: s.patchOn ? 1 : 0,
       own: s.own ? { a: s.own.a, b: s.own.b, c: s.own.c, p: s.own.p, got: R(s.own.got || 0) } : null, story: s.story ? { b: s.story.b, t: R(s.story.t), hard: s.story.hard ? 1 : 0 } : null, quotes: s.quotes.slice(0, 4),
     };
@@ -59,7 +71,7 @@ export class Sponsors {
     if (!d || typeof d !== 'object') return; const s = this.s = fresh(), arr = x => Array.isArray(x) ? x : [];
     s.deals = arr(d.deals).filter(q => brand(q?.b)).slice(0, 3).map(q => {
       const j = q.job && JOBS[q.job.k] ? { k: q.job.k, left: num(q.job.left, 0, 1e5, 300), prog: num(q.job.prog, 0, 1e5, 0), x: num(q.job.x, -1e6, 1e6, 0), y: num(q.job.y, -1e4, 1e4, 0), z: num(q.job.z, -1e6, 1e6, 0), label: String(q.job.label || '').slice(0, 60) } : null;
-      return { b: q.b, pay: num(q.pay, 0, 1e6, 1000), got: num(q.got, 0, 1e9, 0), mood: num(q.mood, 0, 100, 60), done: num(q.done, 0, 1e6, 0), jobT: num(q.jobT, 0, 1e5, 60), exp: num(q.exp, 0, 1e6, 0), asked: !!q.asked, exposed: !!q.exposed, last: JOBS[q.last] ? q.last : '', job: j };
+      return { b: q.b, pay: num(q.pay, 0, 1e6, 1000), got: num(q.got, 0, 1e9, 0), mood: num(q.mood, 0, 100, 60), done: num(q.done, 0, 1e6, 0), jobT: num(q.jobT, 0, 1e5, 60), exp: num(q.exp, 0, 1e6, 0), asked: !!q.asked, exposed: !!q.exposed, last: JOBS[q.last] ? q.last : '', job: j, kind: CONTRACTS.some(c => c.id === q.kind) ? q.kind : 'hand', term: num(q.term, 0, 60, 0), bonus: BONUSES.some(c => c.id === q.bonus) ? q.bonus : '' };
     });
     s.offers = arr(d.offers).filter(q => brand(q?.b)).slice(0, 4).map(q => ({ b: q.b, pay: num(q.pay, 0, 1e6, 1000), left: num(q.left, 0, 1e5, 300), hag: num(q.hag, 0, 9, 0) }));
     if (d.out && typeof d.out === 'object') for (const k in d.out) if (brand(k)) s.out[k] = num(d.out[k], 0, 99, 1);
@@ -124,13 +136,21 @@ export class Sponsors {
   }
   rivalOf(b) { return b.rival ? this.s.deals.find(d => brand(d.b).rival === b.rival) : null; }
   // why he cannot simply sign: three at most, and rivals will not share him
-  blocked(b) { const s = this.s; if (s.deals.length >= 3) return 'You already have three sponsors. End a deal first.'; const r = this.rivalOf(b); return r ? `${brand(r.b).name} will not share you with ${b.name}.` : ''; }
-  accept(o, force = false) {
+  blocked(b) { const s = this.s, x = this.only; if (x) return `You promised ${brand(x.b).name} to be theirs alone: ${x.term} paydays to go.`; if (s.deals.length >= 3) return 'You already have three sponsors. End a deal first.'; const r = this.rivalOf(b); return r ? `${brand(r.b).name} will not share you with ${b.name}.` : ''; }
+  // ---- the contract page
+  get only() { return this.s.deals.find(d => d.kind === 'face' && d.term > 0) || null; }
+  contract(o) { const b = brand(o.b), x = this.only; if (x) { this.os.say(this.blocked(b)); return; } if (this.s.deals.length >= 3) { this.os.say('You already have three sponsors. End a deal first.'); return; } this.con = { o, k: 'season', b: b.nerve > 0.8 ? 'fear' : 'rescue' }; this.os.H.scT[this.os.key] = this.os.H.sc[this.os.key] = 0; this.os.H.dirty = true; }
+  rate(o, c) { return r50(o.pay * c.mul); }
+  extra(o, c, q) { return r50(this.rate(o, c) * q.k); }
+  cannot(o, c) { return c.id === 'face' && this.s.deals.length ? 'End your other sponsor deals first.' : ''; }
+  exitFee(d) { return d.term > 0 ? r50(d.pay * Math.min(3, d.term) * (1 - 0.7 * (this.os.app.staff?.k('lawyer') || 0))) : 0; }
+  sign() { const N = this.con; if (!N) return; const c = CONTRACTS.find(q => q.id === N.k); if (this.cannot(N.o, c)) return; this.con = null; this.accept(N.o, true, c, c.term ? N.b : ''); }
+  accept(o, force = false, c = CONTRACTS[0], bonus = '') {
     const s = this.s, os = this.os, b = brand(o.b); if (!s.offers.includes(o)) return false;
     if (s.deals.length >= 3) { os.say('You already have three sponsors. End a deal first.'); return false; }
-    const r = this.rivalOf(b); if (r && !force) { os.say(`${brand(r.b).name} will not share you with ${b.name}.`); return false; } if (r) this.feud(r, b);
-    s.offers.splice(s.offers.indexOf(o), 1); s.deals.push({ b: o.b, pay: o.pay, got: 0, mood: 60, done: 0, job: null, jobT: 45 + this.rnd() * 40, exp: 0, last: '' }); os.s.flags.deal = 1; if (!s.patch) s.patch = o.b;
-    os.text('deals', `Signed with ${b.name}: ${money(o.pay)} every payday. "${b.slogan}"`, { from: 'Lorna Vex' }); os.pay(Math.round(o.pay * 0.5), `${b.name} signing bonus`);
+    if (this.only) { os.say(this.blocked(b)); return false; } const r = this.rivalOf(b); if (r && !force) { os.say(`${brand(r.b).name} will not share you with ${b.name}.`); return false; } if (r) this.feud(r, b);
+    s.offers.splice(s.offers.indexOf(o), 1); o.pay = this.rate(o, c); s.deals.push({ kind: c.id, term: c.term, bonus, b: o.b, pay: o.pay, got: 0, mood: 60, done: 0, job: null, jobT: 45 + this.rnd() * 40, exp: 0, last: '' }); os.s.flags.deal = 1; if (!s.patch) s.patch = o.b;
+    os.text('deals', `Signed with ${b.name}: ${money(o.pay)} every payday. "${b.slogan}"`, { from: 'Lorna Vex' }); os.pay(Math.round(o.pay * c.sign), `${b.name} signing bonus`);
     this.post(b, `Proud to announce: Vanguard is the new face of ${b.name}. ${b.slogan} #ad`); this._ask(); this.world?.fresh(); os.save(); return true;
   }
   refuse(o) { const s = this.s, b = brand(o.b); if (!s.offers.includes(o)) return; s.offers.splice(s.offers.indexOf(o), 1); this.os.text('deals', `${b.name}: "A shame. The offer stays in a drawer."`, { from: b.name }); this._ask(); this.os.save(); }
@@ -149,7 +169,7 @@ export class Sponsors {
     this.post(ob, fill(this.pick(FEUD), nb, 0, { old: ob.name }), 'bad', 2.4); os.news(`BRAND WAR: ${ob.name.toUpperCase()} WALKS OUT AS VANGUARD SIGNS WITH ${nb.name.toUpperCase()}`, 'neutral');
     os.text('deals', `${ob.name} has walked out over ${nb.name}. They are being very public about it.`, { from: 'Lorna Vex' }); this.fan(`${ob.name} vs ${nb.name} fighting over Vanguard is the best show in town right now`);
   }
-  quit(d) { const s = this.s, b = brand(d.b); if (!s.deals.includes(d)) return; s.deals.splice(s.deals.indexOf(d), 1); s.out[b.id] = (s.out[b.id] || 0) + 1; if (s.patch === b.id) s.patch = ''; this.os.text('deals', `You ended the deal with ${b.name}. Their lawyers have sent a very long email.`, { from: 'Lorna Vex' }); this.world?.fresh(); this.os.save(); }
+  quit(d) { const s = this.s, b = brand(d.b); if (!s.deals.includes(d)) return; const fee = this.exitFee(d); if (fee && !this.os.spend(fee, `${b.name}: leaving early`)) return; s.deals.splice(s.deals.indexOf(d), 1); s.out[b.id] = (s.out[b.id] || 0) + 1; if (s.patch === b.id) s.patch = ''; this.os.text('deals', fee ? `You broke the contract with ${b.name}. It cost ${money(fee)}, and their lawyers framed the letter.` : `You ended the deal with ${b.name}. Their lawyers have sent a very long email.`, { from: 'Lorna Vex' }); this.world?.fresh(); this.os.save(); }
   drop(d, why) {
     const s = this.s, b = brand(d.b), os = this.os; if (!s.deals.includes(d)) return; s.deals.splice(s.deals.indexOf(d), 1); s.out[b.id] = (s.out[b.id] || 0) + 1; os.s.flags.dropped = 1; if (s.patch === b.id) s.patch = '';
     const t = fill(DROP[b.voice], b, 0); this.post(b, t, 'bad', 3); os.news(`${b.name.toUpperCase()} DROPS VANGUARD ${why ? 'AFTER ' + why.toUpperCase() : ''}`.trim(), 'bad');
@@ -229,13 +249,16 @@ export class Sponsors {
     if (!e || e.theirs) return; const s = this.s, os = this.os, r = os.app.rep, T = this.time;
     // one of their own shops, wrecked
     if (e.type === 'property' && e.detail?.what === 'shop') { for (const d of s.deals.slice()) { const b = brand(d.b); if (!(b.shop.includes(e.detail.kind) || b.name === e.detail.name) || T - (d.storeT ?? -99) < 20) continue; d.storeT = T; d.mood = Math.max(0, d.mood - 45); os.text('deals', this.pick(STORE), { from: b.name }); if (d.mood <= 0) this.drop(d, 'he wrecked their store'); } return; }
+    // what the contract pays extra for
+    if ((e.witnesses || 0) > 0) for (const d of s.deals) if (d.term > 0 && (d.bonus === 'rescue' && e.type === 'rescue' || d.bonus === 'arrest' && e.type === 'crime_stopped' && !e.lethal && !e.killed)) { const n = r50(d.pay * BONUSES.find(q => q.id === d.bonus).k); d.got += n; os.pay(n, `${brand(d.b).name}: ${d.bonus}`); }
     // saving people with their logo on his arm
     if ((e.type === 'rescue' || (e.type === 'crime_stopped' && !e.lethal && !e.killed)) && (e.witnesses || 0) > 0) { const d = s.patchOn && this.deal(s.patch); if (d && T - (d.hapT ?? -99) > 45) { const b = brand(d.b), n = Math.max(1, e.saved || 1), bonus = r50(d.pay * 0.1 * Math.min(n, 5)); d.hapT = T; d.mood = Math.min(100, d.mood + 12); os.pay(bonus, `${b.name}: their logo on a rescue`); this.post(b, fill(this.pick(HAPPY), b, 0, { n: n === 1 ? 'someone' : n + ' people' }), 'good', 2); os.s.flags.logo = 1; } return; }
     if (!e.public && !os.live) return; const bad = (e.killed || 0) > 0 || e.type === 'attack_police' || e.type === 'attack_military' || (e.type === 'civilian_hurt' && !e.minor) || (e.type === 'building_down' && e.method !== 'rival'); if (!bad) return;
     const sev = (e.killed ? 0.6 : 0.3) + (e.filmed || os.live ? 0.3 : 0), why = e.killed ? 'deaths on camera' : e.type === 'building_down' ? 'a building came down' : 'violence in the street';
     for (const d of s.deals.slice()) {
       const b = brand(d.b);
-      if (this.rnd() < sev * (1 - b.nerve)) { this.drop(d, why); continue; }
+      if (d.kind === 'face' && d.term > 0 && T - (d.fineT ?? -99) > 60) { d.fineT = T; const n = Math.min(d.pay, Math.max(0, os.s.money)); if (n) os.pay(-n, `${b.name}: clean image clause`); os.text('deals', `Page four, paragraph two: you do not hurt people where our customers can see it. That was a payday.`, { from: b.name }); }
+      if (this.rnd() < sev * (1 - b.nerve) * (d.term > 0 ? 0.5 : 1)) { this.drop(d, why); continue; }
       if (b.nerve > 0.8) {          /* a few like him better this way */
         d.mood = Math.min(100, d.mood + 6);
         if (r.fear >= 50 && T - (d.raiseT ?? -1e9) > PERIOD) { d.raiseT = T; d.pay = r50(d.pay * 1.1); os.text('deals', fill(this.pick(FEARED), b), { from: b.name }); }
@@ -257,7 +280,7 @@ export class Sponsors {
         if (j.k === 'wear') { if (s.patchOn && s.patch === d.b) { j.prog += dt; if (j.prog >= WEAR_TIME) { this.finish(d); continue; } } }
         else if (j.k === 'launch' && p) { const near = Math.hypot(p.pos.x - j.x, p.pos.z - j.z) < 30 && p.mode === 'ground' && (p.speed || 0) < 4; if (near) { j.prog += dt; if (j.prog >= 4) { this.world?.cheer?.(j.x, j.z); this.fan(`Vanguard just LANDED at the ${b.name} launch. I got a photo. I am shaking.`, 'good', 1.8); this.finish(d); continue; } } else j.prog = 0; }
         else if (j.k === 'stunt' && p) { if (Math.hypot(p.pos.x - j.x, p.pos.z - j.z) < 55 && Math.abs(p.pos.y - j.y) < 45 && (p.speed || 0) > 45) { this.fan(`he just buzzed the ${b.name} billboard at about a thousand miles an hour. ad of the year`, 'good', 1.8); this.finish(d); continue; } }
-        if ((j.left -= dt) <= 0) this.fail(d);
+        if ((j.left -= dt / (1 + (os.app.staff?.k('assistant') || 0))) <= 0) this.fail(d);
       }
       // the dodgy ones: sooner or later the Ledger reads the accounts
       if (b.shady && !d.exposed && !s.story) { d.exp = (d.exp || 0) + dt; if (!d.asked && d.exp > 420 && !os.s.ask.press) { d.asked = true; os.text('press', fill(EXPOSE.ask, b)); os.s.ask.press = 'sp:expose:' + d.b; } else if (d.asked && d.exp > 720) { if (os.s.ask.press === 'sp:expose:' + d.b) delete os.s.ask.press; s.story = { b: d.b, t: 5, hard: false }; } }
@@ -269,7 +292,8 @@ export class Sponsors {
         const b = brand(d.b);
         if (!b.shady && (r.love < 25 || r.fear > 30 + b.nerve * 70)) { this.drop(d, r.fear > 50 ? 'the city turned on him' : 'his approval collapsed'); continue; }
         if (d.mood < 15) { this.drop(d, 'he never showed up'); continue; }
-        d.got += d.pay; os.pay(d.pay, `${b.name} payday`);
+        d.got += d.pay; os.pay(d.pay, `${b.name} payday`); const q = d.term > 0 && BONUSES.find(z => z.id === d.bonus); if (q && (q.id === 'fame' && r.love >= 75 || q.id === 'fear' && r.fear >= 60)) { const n = r50(d.pay * q.k); d.got += n; os.pay(n, `${b.name}: ${q.name.toLowerCase()}`); }
+        if (d.term > 0 && --d.term === 0) { const c = CONTRACTS.find(z => z.id === d.kind), n = r50(d.pay * (c?.end || 0)); d.kind = 'hand'; d.bonus = ''; d.mood = Math.min(100, d.mood + 20); d.got += n; os.pay(n, `${b.name}: contract finished`); os.text('deals', `You saw the whole contract through. ${money(n)} is on its way, and we would like to carry on without paperwork.`, { from: b.name }); this.post(b, `A whole season with Vanguard. Nobody else can say that. ${b.slogan} #ad`, 'good', 1.8); }
       }
       if (s.own) { const n = this.ownIncome(); s.own.got += n; os.pay(n, `${this.own.name} sales`); }
     }

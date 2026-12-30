@@ -5,13 +5,14 @@ import { CONTACTS, BEATS, CALLS, ACH, pick } from './ostext.js';
 import { Sponsors } from './sponsors.js';
 import { APPS_TALK } from './apps_talk.js';
 import { APPS_LIFE } from './apps_life.js';
+import { APPS_CREW } from './apps_crew.js';
 import { APPS_CAM, Live } from './apps_cam.js';
 import { placeName } from '../world/names.js';
 
 export const WALLS = [['Harbour night', '#0a1428', '#1d4a6b', 0], ['First light', '#3b2a4a', '#e39a6b', 0], ['Slate', '#15171c', '#2c303a', 0], ['Ember', '#1a0a08', '#a8361c', 0], ['Gold leaf', '#1c1508', '#c9a45c', 900], ['Aurora', '#06231f', '#7b2cbf', 1400]];
 export const CASES = [['Graphite', 0x15161a, 0], ['Bone', 0xd9d4c7, 0], ['Signal red', 0xa8231c, 300], ['Deep sea', 0x0f3d5c, 300], ['Gold', 0xb08a3c, 2500], ['Fan-made (pink)', 0xff7eb6, 150]];
 export const RINGS = [['Classic', [[880, 0], [1100, 0.16], [880, 0.32], [1100, 0.48]]], ['Harbour bell', [[523, 0], [392, 0.3]]], ['Fanfare', [[392, 0], [523, 0.12], [659, 0.24], [784, 0.4]]], ['Pager', [[1500, 0], [1500, 0.12], [1500, 0.24]]]];
-const ORDER = ['hark', 'pings', 'dial', 'lens', 'roll', 'beam', 'map', 'calder', 'spons', 'wire', 'spin', 'jot', 'skies', 'record', 'swoon', 'rise', 'storm', 'set'];
+const ORDER = ['hark', 'pings', 'dial', 'lens', 'roll', 'beam', 'map', 'calder', 'spons', 'crew', 'wire', 'spin', 'jot', 'skies', 'record', 'swoon', 'rise', 'storm', 'set'];
 const GIFT = '6db9a2fcd61f1e63767fd505ce9df6d85fe5b52f8b07b721d9418ce30be3cea1';
 const fresh = () => ({ v: 1, money: 0, seized: 0, tx: [], th: {}, un: {}, ask: {}, wall: 0, ring: 0, case: 0, own: {}, pics: [], notes: [], hi: { stack: 0, dodge: 0 }, ach: {}, flags: {}, suits: {}, marks: [], date: {}, tint: 0, best: 0, given: 0, asked: 0, dirty: 0 });
 const cl = (x, lo, hi, or) => Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : or;
@@ -20,7 +21,7 @@ export class PhoneOS {
   constructor(app, phone, H) {
     this.app = app; this.phone = phone; this.H = H; this.cur = 'home'; this.view = ''; this.arg = null; this.stack = [];
     this.s = fresh(); this.sponsors = new Sponsors(this); this.live = new Live(this); this.pics = []; this.cd = {}; this.q = [];
-    this.reg = { hark: { name: 'HARK', col: '#ff5a3c' }, map: { name: 'Waymark', col: '#2f8f5b' }, ...APPS_TALK, ...APPS_LIFE, ...APPS_CAM };
+    this.reg = { hark: { name: 'HARK', col: '#ff5a3c' }, map: { name: 'Waymark', col: '#2f8f5b' }, ...APPS_TALK, ...APPS_LIFE, ...APPS_CREW, ...APPS_CAM };
     this.call = null; this.banner = null; this.msgT = 50; this.callT = 210; this.achT = 5; this.t = 0; this.wired = false; this.badge = {};
   }
   get st() { return this.app.progress?.stats || {}; }
@@ -29,7 +30,7 @@ export class PhoneOS {
   get quiet() { const a = this.app; return !a.playing || a.titleMode || a.paused || a.saga?.busy || a.home?.asleep; }
 
   // ---- what is kept
-  data() { const s = this.s; return { ...s, money: Math.round(s.money), tx: s.tx.slice(0, 24), pics: this.pics.slice(0, 8).map(p => ({ u: p.u, cap: p.cap, k: p.clip ? 1 : 0 })).filter(p => p.u), sp: this.sponsors.data(), ask: {} }; }
+  data() { const s = this.s; return { ...s, money: Math.round(s.money), tx: s.tx.slice(0, 24), pics: this.pics.slice(0, 8).map(p => ({ u: p.u, cap: p.cap, k: p.clip ? 1 : 0 })).filter(p => p.u), sp: this.sponsors.data(), crew: this.app.staff?.data(), ask: {} }; }
   load(d) {
     if (!d || typeof d !== 'object') return; const s = this.s = fresh(), str = (x, n) => String(x ?? '').slice(0, n);
     s.money = cl(d.money, -1e9, 9e15, 0); s.seized = cl(d.seized, 0, 99, 0); s.tx = (Array.isArray(d.tx) ? d.tx : []).slice(0, 24).map(t => ({ n: cl(t?.n, -1e12, 1e12, 0), w: str(t?.w, 60), c: str(t?.c, 8) }));
@@ -39,7 +40,7 @@ export class PhoneOS {
     s.notes = (Array.isArray(d.notes) ? d.notes : []).slice(0, 20).map(n => ({ t: str(n?.t, 300), d: str(n?.d, 12) })); s.marks = (Array.isArray(d.marks) ? d.marks : []).slice(0, 5).map(m => ({ x: cl(m?.x, -1e5, 1e5, 0), z: cl(m?.z, -1e5, 1e5, 0), label: str(m?.label, 40) }));
     s.hi.stack = cl(d.hi?.stack, 0, 1e6, 0); s.hi.dodge = cl(d.hi?.dodge, 0, 1e6, 0); s.best = cl(d.best, 0, 1e10, 0); s.given = cl(d.given, 0, 1e12, 0); s.asked = cl(d.asked, 0, 1e6, 0); s.dirty = cl(d.dirty, 0, 99, 0);
     if (Array.isArray(d.bonds)) s.bonds = d.bonds.slice(0, 20).map(q => cl(q, 0, 600, 600)); if (d.bowl && typeof d.bowl === 'object') s.bowl = { last: cl(d.bowl.last, 0, 1e6, 0), n: cl(d.bowl.n, 0, 1e6, 0), fights: cl(d.bowl.fights, 0, 1e6, 0), fightAt: cl(d.bowl.fightAt, 0, 1e6, 0), won: cl(d.bowl.won, 0, 1e6, 0), goals: cl(d.bowl.goals, 0, 1e6, 0), name: str(d.bowl.name, 20) };
-    this.sponsors.load(d.sp); this.pics = [];
+    this.sponsors.load(d.sp); this.app.staff?.load(d.crew); this.pics = [];
     for (const p of (Array.isArray(d.pics) ? d.pics : []).slice(0, 8)) if (typeof p?.u === 'string' && p.u.startsWith('data:image/jpeg')) { const c = document.createElement('canvas'); c.width = 448; c.height = 336; const im = new Image(); im.onload = () => { c.getContext('2d').drawImage(im, 0, 0, 448, 336); this.H.dirty = true; }; im.src = p.u; this.pics.push({ c, u: p.u, cap: str(p.cap, 120), clip: null, was: !!p.k }); }
     this.applyCase();
   }

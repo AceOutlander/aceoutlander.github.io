@@ -59,6 +59,7 @@ export function icon(H, id, col, x, y, s) {
     case 'map': O(0, -8, 14); L(-10, 4, 0, 28, 10, 4); O(0, -8, 4, 1); break;
     case 'calder': L(-28, -8, 0, -26, 28, -8); L(-22, -4, -22, 18); L(-8, -4, -8, 18); L(8, -4, 8, 18); L(22, -4, 22, 18); L(-30, 24, 30, 24); break;
     case 'spons': L(-26, 10, -8, -8, 4, 4, 26, -18); L(12, -18, 26, -18, 26, -4); L(-26, 26, 26, 26); break;
+    case 'crew': O(-11, -10, 10); O(14, -7, 8); g.beginPath(); g.arc(-11, 24, 19, Math.PI, 0); g.stroke(); g.beginPath(); g.arc(17, 24, 15, Math.PI * 1.25, 0); g.stroke(); break;
     case 'wire': g.beginPath(); g.roundRect(-28, -24, 56, 48, 6); g.stroke(); L(-18, -10, 18, -10); L(-18, 2, 18, 2); L(-18, 14, 4, 14); break;
     case 'spin': O(0, 0, 28); O(0, 0, 8, 1); g.beginPath(); g.arc(0, 0, 18, -1.2, -0.3); g.stroke(); break;
     case 'jot': L(-20, -26, 20, -26, 20, 26, -20, 26, -20, -26); L(-10, -10, 10, -10); L(-10, 2, 10, 2); L(-10, 14, 2, 14); break;

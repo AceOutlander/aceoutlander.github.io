@@ -17,7 +17,7 @@ export class Guard {
     const on = want && !this.drop && !this.broken && !app.powers.held && !p.slam && !app.phone?.isOpen && !app.saga?.scene && !(R?.on && R.outT > 0) && !(duel && ['haul', 'seize'].includes(R.state));
     if (on && !this.on) { this.t = 0; this.fresh = this.idle > REST; app.audio?.whoosh(p.pos.x, p.pos.y + 1.2, p.pos.z, 0.3); }
     this.on = on;
-    if (on) { this.t += dt; this.idle = 0; this.power = Math.max(Math.min(this.power, 20), this.power - 4 * dt); } else { this.idle += dt; if (this.idle > 0.7 && !this.broken) this.power = Math.min(100, this.power + 24 * dt); }
+    if (on) { this.t += dt; this.idle = 0; this.power = Math.max(Math.min(this.power, 20), this.power - 4 * dt); } else { this.idle += dt; if (this.idle > 0.7 && !this.broken) this.power = Math.min(100, this.power + 24 * (1 + 0.4 * (app.staff?.k('engineer') || 0)) * dt); }
     this.k = cl(this.k + (on ? dt / 0.09 : -dt / 0.16));
     if (duel) { const x = R.pos.x - p.pos.x, z = R.pos.z - p.pos.z; if (Math.hypot(x, z) > 0.4) this.yaw = Math.atan2(-x, -z); } else this.yaw = app.cam.yaw;
   }

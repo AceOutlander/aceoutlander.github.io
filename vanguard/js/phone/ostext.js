@@ -14,9 +14,10 @@ export const CONTACTS = {
   fam: { name: 'No number', role: 'Somebody on the Marchetti payroll', color: '#e0453a' },
   mayor: { name: 'Mayor Ruth Abernathy', role: 'City Hall', color: '#d8c28a' },
   warranty: { name: 'Unknown caller', role: 'Possibly important', color: '#8d919d' },
+  crew: { name: 'Your crew', role: 'The people who work for you', color: '#4f7bd0', org: true },
   deals: { name: 'Deal desk', role: 'Sponsors and offers', color: '#35c9b3', org: true },
 };
-export const THREADS = ['mgr', 'chief', 'fans', 'press', 'rival', 'fam', 'deals'];
+export const THREADS = ['mgr', 'chief', 'fans', 'press', 'rival', 'fam', 'deals', 'crew'];
 
 // A text that wants an answer. `when` decides whether it can arrive; each option says what he sends, what comes back,
 // and what it changes in the city.

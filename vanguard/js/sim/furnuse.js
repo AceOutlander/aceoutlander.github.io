@@ -36,7 +36,7 @@ export class FurnUse {
   constructor(app) { this.app = app; this.near = null; this.wait = {}; }
   // how comfortable the place is he sleeps in, and what a night there gives
   comfort(place) { let n = 0; for (const i of this.app.decor?.items || []) if (!place || i.place === place) n += comfortOf(i.id); return n; }
-  rested(place) { const n = this.comfort(place), k = Math.min(0.15, n * 0.0025); if (k < 0.01) return ''; this.app.mods.add('rested', 'Rested', { speed: 1 + k, strength: 1 + k, heat: 1 + k }, 600, '#9bd2ff'); return ` A good night: ${Math.round(k * 100)} % stronger for ten minutes.`; }
+  rested(place) { const h = this.app.staff?.k('housekeeper') || 0, n = this.comfort(place) + 12 * h, k = Math.min(0.15, n * 0.0025); if (k < 0.01) return ''; this.app.mods.add('rested', 'Rested', { speed: 1 + k, strength: 1 + k, heat: 1 + k }, 600 + 360 * h, '#9bd2ff'); if (h) this.app.mods.add('breakfast', 'Breakfast', { strength: 1.05, speed: 1.04 }, 420 * h, '#f0c070'); return ` A good night: ${Math.round(k * 100)} % stronger for ${Math.round(10 + 6 * h)} minutes.${h ? ' Breakfast is on the table.' : ''}`; }
   hint() { const n = this.near; if (!n) return null; const w = this.wait[n.id] - this.app.time; return [['grab', w > 0 ? `Again in ${w > 60 ? Math.ceil(w / 60) + ' min' : Math.ceil(w) + ' s'}` : USES[n.id][0]]]; }
   step(input, reach = 1.15) {
     const app = this.app, p = app.player.pos, D = app.decor; this.near = null; if (!D || D.on || app.home.asleep || app.phone?.isOpen) return false; let best = reach; const fx = -Math.sin(app.player.yaw), fz = -Math.cos(app.player.yaw);

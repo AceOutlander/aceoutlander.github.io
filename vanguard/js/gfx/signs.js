@@ -147,22 +147,25 @@ function heroShape(g, cx, cy, s, ink) {
   g.beginPath(); g.moveTo(-s * 0.3, -s * 0.2); g.quadraticCurveTo(0, -s * 0.3, s * 0.3, -s * 0.2); g.lineTo(s * 0.2, s * 0.5); g.lineTo(-s * 0.2, s * 0.5); g.closePath(); g.fill();
   g.restore();
 }
+// his picture for the advertisements: himself, photographed in the game
+const FACE = typeof Image === 'undefined' ? null : new Image(); if (FACE) FACE.src = new URL('../../assets/hero/portrait.webp', import.meta.url).href;
+export const faceReady = () => !!FACE?.complete && FACE.naturalWidth > 0;
 export function brandAd(g, w, h, b) {
   const wide = w > h, ink = b.ink || '#fff', dark = ink.toLowerCase() !== '#111' && ink.toLowerCase() !== '#111111';
   g.fillStyle = b.col; g.fillRect(0, 0, w, h); g.fillStyle = grad(g, 0, 0, w, h, ['rgba(255,255,255,.16)', 'rgba(0,0,0,0)', 'rgba(0,0,0,.28)']); g.fillRect(0, 0, w, h);
-  const cx = wide ? w * 0.8 : w * 0.5, cy = wide ? h * 0.56 : h * 0.6, s = wide ? h * 0.92 : h * 0.6; glow(g, cx, cy - s * 0.1, s * 0.75, dark ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.6)'); heroShape(g, cx, cy, s, ink);
-  /* a V on his chest in the company colour */ g.strokeStyle = b.col; g.lineWidth = s * 0.03; g.lineJoin = 'round'; g.beginPath(); g.moveTo(cx - s * 0.08, cy - s * 0.12); g.lineTo(cx, cy + s * 0.02); g.lineTo(cx + s * 0.08, cy - s * 0.12); g.stroke();
+  const cx = wide ? w * 0.8 : w * 0.5, cy = wide ? h * 0.56 : h * 0.6, s = wide ? h * 0.92 : h * 0.6; glow(g, cx, cy - s * 0.1, s * 0.75, dark ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.6)'); if (faceReady()) { const k = wide ? h * 1.02 : h * 0.66, fw = k * FACE.naturalWidth / FACE.naturalHeight; g.drawImage(FACE, cx - fw / 2, h - k + (wide ? h * 0.04 : 0), fw, k); } else { heroShape(g, cx, cy, s, ink);
+  /* a V on his chest in the company colour */ g.strokeStyle = b.col; g.lineWidth = s * 0.03; g.lineJoin = 'round'; g.beginPath(); g.moveTo(cx - s * 0.08, cy - s * 0.12); g.lineTo(cx, cy + s * 0.02); g.lineTo(cx + s * 0.08, cy - s * 0.12); g.stroke(); }
   const tag = b.own ? 'BY VANGUARD' : 'VANGUARD  ×  ' + b.name.toUpperCase();
   if (wide) { words(g, b.name, w * 0.045, h * 0.36, h * 0.22, { weight: 900, color: ink, max: w * 0.56 }); words(g, b.slogan, w * 0.047, h * 0.58, h * 0.105, { weight: 500, color: ink, max: w * 0.56 }); words(g, b.what.toUpperCase(), w * 0.047, h * 0.76, h * 0.07, { weight: 700, color: ink, spacing: 3, max: w * 0.5 }); words(g, tag, w * 0.047, h * 0.92, h * 0.06, { weight: 600, color: ink, spacing: 2, max: w * 0.56 }); }
-  else { words(g, b.name, w / 2, h * 0.13, h * 0.085, { weight: 900, color: ink, align: 'center', max: w * 0.9 }); words(g, b.slogan, w / 2, h * 0.2, h * 0.036, { weight: 500, color: ink, align: 'center', max: w * 0.9 }); words(g, b.what.toUpperCase(), w / 2, h * 0.25, h * 0.026, { weight: 700, color: ink, align: 'center', spacing: 3, max: w * 0.9 }); words(g, tag, w / 2, h * 0.965, h * 0.026, { weight: 600, color: ink, align: 'center', spacing: 2, max: w * 0.9 }); }
+  else { words(g, b.name, w / 2, h * 0.13, h * 0.085, { weight: 900, color: ink, align: 'center', max: w * 0.9 }); words(g, b.slogan, w / 2, h * 0.2, h * 0.036, { weight: 500, color: ink, align: 'center', max: w * 0.9 }); words(g, b.what.toUpperCase(), w / 2, h * 0.25, h * 0.026, { weight: 700, color: ink, align: 'center', spacing: 3, max: w * 0.9 }); g.fillStyle = b.col; g.globalAlpha = 0.9; g.fillRect(0, h * 0.932, w, h * 0.068); g.globalAlpha = 1; words(g, tag, w / 2, h * 0.975, h * 0.026, { weight: 600, color: ink, align: 'center', spacing: 2, max: w * 0.9 }); }
   g.textAlign = 'left';
 }
 // Which of the eight ad cells his sponsors take over, in order; the rest keep the city's ordinary ads.
-const BRAND_CELLS = [1, 6, 3, 4];
+export const BRAND_CELLS = [1, 6, 3, 4];
 export function paintBrands(tex, cols, rows, faces) {
   const g = tex.ctx, c = tex.image; if (!g || !c) return false; const cw = c.width / cols, ch = c.height / rows, cur = tex.cells || (tex.cells = []); let changed = false;
   for (let i = 0; i < ADS.length; i++) {
-    const b = faces[BRAND_CELLS.indexOf(i)] || null, key = b ? [b.id, b.name, b.col, b.what].join('|') : ''; if ((cur[i] || '') === key) continue; cur[i] = key; changed = true;
+    const b = faces[BRAND_CELLS.indexOf(i)] || null, key = b ? [b.id, b.name, b.col, b.what, faceReady()].join('|') : ''; if ((cur[i] || '') === key) continue; cur[i] = key; changed = true;
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.translate((i % cols) * cw, Math.floor(i / cols) * ch); g.beginPath(); g.rect(0, 0, cw, ch); g.clip(); if (b) brandAd(g, cw, ch, b); else ADS[i](g, cw, ch); g.restore();
   }
   if (changed) tex.needsUpdate = true; return changed;
