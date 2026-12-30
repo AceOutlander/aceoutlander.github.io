@@ -35,6 +35,7 @@ import { Bigs } from './sim/bigs.js';
 import { Family } from './sim/family.js';
 import { Conductor } from './sim/conductor.js';
 import { Rewards } from './sim/rewards.js';
+import { SponsorWorld } from './sim/sponsorworld.js';
 import { Cape } from './gfx/cape.js';
 import { SunThrow } from './sim/sunthrow.js';
 import { Snipers } from './sim/snipers.js';
@@ -186,7 +187,7 @@ class App {
     this.missions = new Missions(this); this.airliners = new Airliners(this);
     this.phone = new Phone(this);
     this.beat = new Beat(this); this.handhelds = new Handhelds(this); this.plumes = new Plumes(this, this.outland.places.smoke); this.snaps = new Snapshots(this); this.appearances = new Appearances(this);
-    this.saga = new Saga(this); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.rewards = new Rewards(this); this.cape = new Cape(this); this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
+    this.saga = new Saga(this); this.sponsorWorld = new SponsorWorld(this); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.rewards = new Rewards(this); this.cape = new Cape(this); this.progress = new Progress(this); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
     this.photo = new PhotoMode(this); this.menu = new Menu(this, el('overlay')); this.home = new Home(this).build();
     this.intro = new Intro(this); if (params.intro || (!params.auto && !params.nolock && !params.debug && !params.spot)) this.intro.place(); if (params.intro) this.intro.begin();
     if (!params.auto && !params.nolock && !params.debug) this.menu.title();
@@ -272,7 +273,7 @@ class App {
     if (this.input.pressed('map')) this.phone.toggle(this.phone.isOpen && !this.phone.os.front && this.phone.ui.tab === 'map' ? null : 'map');
     if (!this._ts && this.audio?.around) { this._ts = true; this.audio.around.sources.push((W, cp) => this.troubles.sounds(W, cp)); }
     if (this.input.pressed('photo')) this.photo.open();
-    this.beat.step(dt); this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.bigs.step(dt); this.snipers.step(); this.family.step(dt); this.conductor.step(dt); this.rewards.step(dt); this.sun.step(dt); this.custody.step(dt);
+    this.beat.step(dt); this.sponsorWorld.step(dt); this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.bigs.step(dt); this.snipers.step(); this.family.step(dt); this.conductor.step(dt); this.rewards.step(dt); this.sun.step(dt); this.custody.step(dt);
     this.missions.step(); this.rival.step(dt, this.input); this.saga.step(dt, this.input); this.appearances.step(dt, this.input);
     this.escalation.step(dt);
     this.news.update(dt); this.broadcast.update(dt);

@@ -64,7 +64,7 @@ export class Player {
     const big = this.app.powers?.held?.kind === 'big' ? this.app.powers.held.big : null; if (big?.steer) return big.steer(dt, input, cam, this);
 
     if (this.mode === 'ground') {
-      const top = boost ? SPRINT * (this.app.progress?.k.speed || 1) : gd ? WALK * 0.7 : WALK;
+      const top = (boost ? SPRINT * (this.app.progress?.k.speed || 1) : gd ? WALK * 0.7 : WALK) * (this.pep || 1);          /* a sponsor's drink: a short, small lift */
       const wx = (flatX * move.y + rightX * move.x) * top, wz = (flatZ * move.y + rightZ * move.x) * top;
       const k = boost ? 3.2 : 9;
       this.vel.x = damp(this.vel.x, wx, k, dt); this.vel.z = damp(this.vel.z, wz, k, dt);
@@ -87,7 +87,7 @@ export class Player {
         // throttle builds while boost is held and he is pushing forward; it bleeds off otherwise
         const pushing = boost && move.y > 0.3;
         this.throttle = Math.max(0, Math.min(1, this.throttle + (pushing ? dt / 4.5 * (this.app.progress?.k.speed || 1) : -dt / 1.2)));
-        const fast = boost ? CRUISE + (MAX_SPEED * (this.app.progress?.k.speed || 1) - CRUISE) * this.throttle * this.throttle : gd ? HOVER_SPEED * 0.5 : HOVER_SPEED;
+        const fast = (boost ? CRUISE + (MAX_SPEED * (this.app.progress?.k.speed || 1) - CRUISE) * this.throttle * this.throttle : gd ? HOVER_SPEED * 0.5 : HOVER_SPEED) * (this.pep || 1);
         const lim = big?.top || 1e9; const w = this._wish.set(
           lookX * move.y + rightX * move.x,
           lookY * move.y + up * 0.9,

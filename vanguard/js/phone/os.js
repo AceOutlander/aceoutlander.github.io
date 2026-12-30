@@ -75,7 +75,7 @@ export class PhoneOS {
   appear(kind) { const A = this.app.appearances; if (!A || A.state !== 'none' || !A.start(kind)) return 'There is no room for a stage near you right now. Ask me again from a wider street.'; }
   fanPost() { const F = this.phone.feed; F.post({ author: F._witness(), text: 'HE SHARED MY ART. I am never washing this phone. #Vanguard', tone: 'good', weight: 1.5 }); this.rep(0.6, 0, 'shared a fan\'s work'); }
   interview(kind) {
-    const c = this.phone.feed.context().ctx;
+    const c = this.phone.feed.context().ctx; this.sponsors.mention(kind);
     if (kind === 'honest') { if (c === 'bad') { this.rep(0.6, -0.8, 'owned up to the Ledger'); this.news('VANGUARD: "I GOT IT WRONG TODAY"', 'neutral'); } else if (c === 'good') { this.rep(0.8, 0, 'gave the Ledger a straight answer'); this.news('VANGUARD: "ANYONE WOULD HAVE DONE THE SAME"', 'good'); } else { this.rep(0.3, 0, 'chatted with the Ledger'); this.news('VANGUARD ADMITS HE CANNOT COOK', 'good'); } }
     else if (kind === 'none') { if (c === 'bad') { this.rep(-0.6, 0, 'refused to comment'); this.news('VANGUARD DECLINES TO COMMENT ON TODAY', 'bad'); } }
     else { this.rep(-1.5, 3, 'threatened a reporter'); this.threat(4); this.news('VANGUARD THREATENS LEDGER REPORTER', 'bad'); }
@@ -98,7 +98,7 @@ export class PhoneOS {
   }
   beat(b) { const t = typeof b.text === 'function' ? b.text(this) : pick(b.text); this.s.ask[b.who] = b.id; this.cd[b.id] = this.app.time + b.cd; this.text(b.who, t); }
   answer(who, i) {
-    const b = BEATS.find(q => q.id === this.s.ask[who]), o = b?.opts[i]; if (!o) return; delete this.s.ask[who]; this.text(who, o.l, { me: 1 });
+    const b = BEATS.find(q => q.id === this.s.ask[who]) || this.sponsors.beat(this.s.ask[who]), o = b?.opts[i]; if (!o) return; delete this.s.ask[who]; this.text(who, o.l, { me: 1 });
     const over = o.run?.(this), r = typeof over === 'string' ? over : o.r; if (r) this.q.push({ t: 1.1, f: () => this.text(who, r, { silent: this.phone.isOpen }) }); this.save();
   }
 
@@ -162,10 +162,10 @@ export class PhoneOS {
   wall(H) { const g = H.g, [, a, b] = WALLS[this.s.wall], gr = g.createLinearGradient(0, 0, SW * 0.4, SH); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, SW, SH); g.globalAlpha = 0.12; g.strokeStyle = '#fff'; g.lineWidth = 3; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(SW * 0.2, SH * 0.3); g.lineTo(SW * 0.5, SH * 0.62); g.lineTo(SW * 0.8, SH * 0.3); g.stroke(); g.globalAlpha = 1; }
   bannerDraw(H) {
     const b = this.banner, g = H.g; if (!b) return; const a = Math.min(1, b.t * 4, (3.4 - b.t) * 6), y = 60 - (1 - a) * 90; H.rr(14, y, SW - 28, 84, 22); g.fillStyle = '#262a35'; g.fill();
-    icon(H, b.app, this.reg[b.app]?.col || '#555', 28, y + 14, 56); H.font(23, 700); g.fillStyle = C.text; g.fillText(b.title, 98, y + 36, SW - 150); H.font(22, 400); g.fillStyle = C.dim; g.fillText(String(b.text).replace(/\n/g, ' '), 98, y + 66, SW - 140);
+    icon(H, b.app, this.reg[b.app]?.col || '#555', 28, y + 14, 56); H.font(23, 700); g.fillStyle = C.text; g.fillText(b.title, 98, y + 36, SW - 150); H.font(22, 400); g.fillStyle = C.dim; { let t = String(b.text).replace(/\n/g, ' '); if (g.measureText(t).width > SW - 140) { while (t.length > 8 && g.measureText(t + '…').width > SW - 140) t = t.slice(0, -2); t += '…'; } g.fillText(t, 98, y + 66, SW - 140); }          /* a long message is cut short, never squashed */
     H.hit(14, y, SW - 28, 84, () => { this.banner = null; if (b.app === 'pings' && b.arg) { this.open('pings'); this.push('thread', b.arg); this.s.un[b.arg] = 0; } else if (b.app) this.open(b.app); });
   }
-  count(id) { if (id === 'pings') { let n = 0; for (const k in this.s.un) n += this.s.un[k] || 0; return n; } if (id === 'hark') return this.phone.feed.unread; if (id === 'spons') return this.sponsors.s.offers.length; return this.badge[id] || 0; }
+  count(id) { if (id === 'pings') { let n = 0; for (const k in this.s.un) n += this.s.un[k] || 0; return n; } if (id === 'hark') return this.phone.feed.unread; if (id === 'spons') return this.sponsors.s.offers.length + this.sponsors.s.deals.filter(d => d.job).length; return this.badge[id] || 0; }
   drawHome(H) {
     const g = H.g, app = this.app; this.wall(H);
     g.fillStyle = '#fff'; H.font(92, 300); g.textAlign = 'center'; g.fillText(app.daytime.clock(), SW / 2, 196); H.font(24, 500); g.globalAlpha = 0.85; g.fillText(`Harrow Bay · ${app.weather?.rain > 0.4 ? 'Rain' : (app.env?.nightU?.value || 0) > 0.5 ? 'Clear night' : 'Clear'} · ${money(this.s.money)}`, SW / 2, 240); g.globalAlpha = 1; g.textAlign = 'left';

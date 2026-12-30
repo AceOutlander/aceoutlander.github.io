@@ -108,7 +108,7 @@ export class Shops {
     const p = u.panes.find(q => q.k === k) || (u.door && { x0: u.door.x0, x1: u.door.x1, y0: 0.4, y1: 2.2 }); if (!p) return false; const [x, z] = this.at(u, (p.x0 + p.x1) / 2, -GLASS), y = (p.y0 + p.y1) / 2, v = Math.hypot(vx, vy, vz) || 1, a = (p.x1 - p.x0) * (p.y1 - p.y0);
     app.particles.glassBurst(x, y, z, vx / v, 0.1, vz / v, Math.min(1.6, 0.35 + a * 0.25), { x: vx * 0.5, y: vy * 0.5, z: vz * 0.5 }); if (this._t - (this._snd || -1) > 0.05) { this._snd = this._t; app.audio?.glass(x, y, z, Math.min(1.4, 0.5 + a * 0.2)); }
     if (u.cols) for (const c of u.cols) if (c.ref.panes.some(q => q.k === k) && c.ref.panes.every(q => Math.floor(this.data[u.id * 4 + 1] / 2 ** q.k) % 2 || q.y0 > 1.5)) { c.off = true; this.app.physics.refresh(c); }
-    app.crowd.alarm(x, z, 20, 1); if (by === 'hero' && this._t - (this._rep || -9) > 0.8) { this._rep = this._t; app.rep.report({ type: EV.PROPERTY, x, y, z, method: 'smash', detail: { what: 'shop', name: u.name } }); }
+    app.crowd.alarm(x, z, 20, 1); if (by === 'hero' && this._t - (this._rep || -9) > 0.8) { this._rep = this._t; app.rep.report({ type: EV.PROPERTY, x, y, z, method: 'smash', detail: { what: 'shop', name: u.name, kind: u.kind } }); }
     return true;
   }
   // everything glass within r of a point

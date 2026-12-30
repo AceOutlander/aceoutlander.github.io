@@ -22,7 +22,7 @@ const pings = {
       y = para(H, 'Answers matter. People remember what you tell them.', PAD + 8, y + 8, 21, 400, C.dim);
       return end(H, os, y, y0);
     }
-    const id = os.arg, L = s.th[id] || [], b = BEATS.find(q => q.id === s.ask[id]), fh = b ? 34 + b.opts.length * 70 : 0; s.un[id] = 0;
+    const id = os.arg, L = s.th[id] || [], b = BEATS.find(q => q.id === s.ask[id]) || os.sponsors.beat(s.ask[id]), fh = b ? 34 + b.opts.length * 70 : 0; s.un[id] = 0;
     if (!L.length) y = para(H, id === 'rival' && os.app.saga?.s.outcome === 'finished' ? 'This number is no longer in service.' : 'Nothing here yet. They will write when they want something.', PAD + 8, y + 20, 24, 400, C.dim);
     for (const m of L) y += bubble(H, y, m.t, !!m.m, m.f);
     end(H, os, y, y0, fh);

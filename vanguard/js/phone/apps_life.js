@@ -2,7 +2,8 @@
 // Skies (weather), Record (achievements and numbers) and Settings.
 import { C, SW, PAD, W, card, head, para, btn, chips, row, end, start, vis, money, lines } from './osui.js';
 import { ACH } from './ostext.js';
-import { BRANDS, brand, PERIOD } from './sponsors.js';
+import { BRANDS, brand, PERIOD, JOBS, STYLES, PRODUCTS, NAME_A, NAME_B, COLORS, BRAND_COST, REBRAND_COST, WEAR_TIME } from './sponsors.js';
+import { LINES } from './brandtext.js';
 import { WALLS, CASES, RINGS, TINTS } from './os.js';
 import { STATS } from '../sim/progress.js';
 import { CLUES, clueText } from '../sim/famtext.js';
@@ -36,28 +37,74 @@ const calder = {
   },
 };
 
-const mark = (H, b, x, y, s) => { const g = H.g; H.rr(x, y, s, s, s * 0.24); g.fillStyle = b.col; g.fill(); g.fillStyle = g.strokeStyle = b.ink; g.lineWidth = s * 0.09; g.lineCap = 'round'; g.lineJoin = 'round'; const cx = x + s / 2, cy = y + s / 2, r = s * 0.26; g.beginPath();
+export const mark = (H, b, x, y, s) => { const g = H.g; H.rr(x, y, s, s, s * 0.24); g.fillStyle = b.col; g.fill(); g.fillStyle = g.strokeStyle = b.ink; g.lineWidth = s * 0.09; g.lineCap = 'round'; g.lineJoin = 'round'; const cx = x + s / 2, cy = y + s / 2, r = s * 0.26; g.beginPath();
   if (b.mark === 'bolt') { g.moveTo(cx + r * 0.3, cy - r * 1.3); g.lineTo(cx - r * 0.7, cy + r * 0.2); g.lineTo(cx, cy + r * 0.2); g.lineTo(cx - r * 0.3, cy + r * 1.3); g.lineTo(cx + r * 0.7, cy - r * 0.2); g.lineTo(cx, cy - r * 0.2); g.closePath(); g.fill(); }
   else if (b.mark === 'drop') { g.moveTo(cx, cy - r * 1.2); g.quadraticCurveTo(cx + r * 1.3, cy + r * 0.4, cx, cy + r * 1.2); g.quadraticCurveTo(cx - r * 1.3, cy + r * 0.4, cx, cy - r * 1.2); g.fill(); }
   else if (b.mark === 'wing') { g.moveTo(cx - r * 1.3, cy + r * 0.6); g.quadraticCurveTo(cx, cy - r * 1.4, cx + r * 1.3, cy - r * 0.6); g.stroke(); g.beginPath(); g.moveTo(cx - r * 0.6, cy + r * 0.9); g.quadraticCurveTo(cx + r * 0.3, cy, cx + r * 1.1, cy + r * 0.1); g.stroke(); }
   else if (b.mark === 'slash') { g.moveTo(cx - r, cy + r); g.lineTo(cx + r, cy - r); g.stroke(); g.beginPath(); g.moveTo(cx - r * 0.2, cy + r); g.lineTo(cx + r, cy - r * 0.2); g.stroke(); }
   else if (b.mark === 'ring') { g.arc(cx, cy, r, 0, 7); g.stroke(); g.beginPath(); g.arc(cx, cy, r * 0.25, 0, 7); g.fill(); }
   else if (b.mark === 'bar') { g.fillRect(cx - r * 1.1, cy - r * 0.9, r * 2.2, r * 0.5); g.fillRect(cx - r * 1.1, cy - r * 0.1, r * 1.5, r * 0.5); g.fillRect(cx - r * 1.1, cy + r * 0.7, r * 2.2, r * 0.5); }
+  else if (b.mark === 'vee') { g.moveTo(cx - r * 1.1, cy - r); g.lineTo(cx, cy + r * 1.1); g.lineTo(cx + r * 1.1, cy - r); g.stroke(); }
   else { g.moveTo(cx, cy - r * 1.2); g.lineTo(cx + r, cy); g.lineTo(cx, cy + r * 1.2); g.lineTo(cx - r, cy); g.closePath(); g.stroke(); }
   g.lineCap = 'butt'; };
 
+// ---- Endorse: deals, jobs, ad shoots and a brand of his own
+const MOOD = m => m >= 80 ? ['Thrilled with you', C.green] : m >= 55 ? ['Happy', C.green] : m >= 30 ? ['Uneasy', C.gold] : ['About to walk', C.red];
+const mins = t => t >= 90 ? Math.ceil(t / 60) + ' min' : Math.max(1, Math.ceil(t)) + ' s';
+const brandHead = (H, b, y, sub) => { const g = H.g; mark(H, b, PAD + 20, y + 20, 84); H.font(28, 800); g.fillStyle = C.text; g.fillText(b.name, PAD + 124, y + 50, W - 150); H.font(21, 400); g.fillStyle = C.dim; g.fillText(sub || `${b.what} · "${b.slogan}"`, PAD + 124, y + 80, W - 150); };
+function shootDraw(os, H, S, y, y0) {
+  const g = H.g, sh = S.sh, b = brand(sh.b); card(H, y, 124, '#18201f'); brandHead(H, b, y, 'Ad shoot · the crew is waiting'); y += 140;
+  if (sh.step === 0) {
+    y = head(H, 'Your line', y); y = para(H, `"${LINES[b.id]}"`, PAD + 8, y, 30, 700, C.text, W - 16) + 18; y = head(H, 'How do you read it?', y);
+    STYLES.forEach(([, l, d], i) => { card(H, y, 96, i === 2 ? '#2a1d1a' : C.card2); H.font(27, 700); g.fillStyle = C.text; g.fillText(l, PAD + 24, y + 42); H.font(21, 400); g.fillStyle = C.dim; g.fillText(d, PAD + 24, y + 72); H.hit(PAD, y, W, 96, () => S.shootStyle(i)); y += 108; });
+  } else if (sh.step === 1) {
+    y = head(H, 'You said', y); y = para(H, sh.said, PAD + 8, y, 26, 600, C.text, W - 16) + 18; y = head(H, 'Pick the take they air', y);
+    sh.takes.forEach(([t], i) => { const n = lines(H, t, 24, 600, W - 48), h = 40 + n * 33; card(H, y, h, C.card2); para(H, t, PAD + 24, y + 12, 24, 600, C.text, W - 48, 33); H.hit(PAD, y, W, h, () => S.shootTake(i)); y += h + 12; });
+  } else {
+    const r = sh.res, [t, c] = r.tier === 'great' ? ['THEY LOVE IT', C.green] : r.tier === 'fine' ? ['IT WILL DO', C.gold] : ['A DISASTER. ALSO: VIRAL', C.red];
+    H.font(38, 800); g.fillStyle = c; g.fillText(t, PAD + 8, y + 40, W - 16); y += 62; y = para(H, r.text, PAD + 8, y, 26, 400, C.text, W - 16) + 14; H.font(30, 800); g.fillStyle = C.green; g.fillText(`${money(r.pay)} paid`, PAD + 8, y + 34); y += 62;
+    btn(H, PAD, y, W, 64, 'Done', C.teal, '#04211d', () => S.shootEnd(), 26); y += 80;
+  }
+  end(H, os, y, y0);
+}
 const spons = {
   name: 'Endorse', col: '#35a3c9',
+  closed(os) { if (os.sponsors.sh) os.sponsors.shootEnd(); },
+  step(os, dt) { if ((os.spT = (os.spT || 0) - dt) > 0) return false; os.spT = 1; return true; },          /* timers tick once a second, not every frame */
   draw(os, H) {
-    const g = H.g, S = os.sponsors, s = S.s; let y = start(H, os), y0 = y;
-    card(H, y, 120, C.card); H.font(22, 600); g.fillStyle = C.dim; g.fillText('NEXT PAYDAY', PAD + 24, y + 42); H.font(40, 800); g.fillStyle = C.text; const m = Math.ceil(s.pay / 60); g.fillText(s.deals.length ? `${money(s.deals.reduce((n, d) => n + d.pay, 0))} in ${m} min` : 'No sponsors yet', PAD + 24, y + 92); H.rr(PAD + 24, y + 104, W - 48, 6, 3); g.fillStyle = C.line; g.fill(); H.rr(PAD + 24, y + 104, (W - 48) * (1 - s.pay / PERIOD), 6, 3); g.fillStyle = C.teal; g.fill(); y += 136;
-    y = head(H, `Your sponsors (${s.deals.length} of 3)`, y);
-    if (!s.deals.length) y = para(H, 'Nobody yet. Offers arrive when the city likes you. A few arrive when it is afraid of you.', PAD + 8, y, 23, 400, C.dim) + 14;
-    for (const d of s.deals) { const b = brand(d.b); if (vis(y, 150)) { card(H, y, 150); mark(H, b, PAD + 20, y + 20, 84); H.font(28, 800); g.fillStyle = C.text; g.fillText(b.name, PAD + 124, y + 50, W - 300); H.font(21, 400); g.fillStyle = C.dim; g.fillText(`${b.what} · "${b.slogan}"`, PAD + 124, y + 80, W - 150); H.font(23, 700); g.fillStyle = C.green; g.fillText(`${money(d.pay)} a payday · ${money(d.got)} so far`, PAD + 124, y + 116, W - 280); btn(H, SW - PAD - 136, y + 88, 116, 46, 'End deal', C.card2, C.red, () => S.quit(d), 20); } y += 162; }
-    y = head(H, 'Offers', y + 10); if (!s.offers.length) y = para(H, 'No offers on the table.', PAD + 8, y, 23, 400, C.dim) + 14;
-    for (const o of s.offers) { const b = brand(o.b), why = S.blocked(b); if (vis(y, 214)) { card(H, y, 214, '#18201f'); mark(H, b, PAD + 20, y + 20, 84); H.font(28, 800); g.fillStyle = C.text; g.fillText(b.name, PAD + 124, y + 50, W - 150); H.font(21, 400); g.fillStyle = C.dim; g.fillText(`${b.what} · "${b.slogan}"`, PAD + 124, y + 80, W - 150); H.font(23, 700); g.fillStyle = C.gold; g.fillText(`${money(o.pay)} a payday${b.shady ? ' · pays well, asks no questions' : ''}`, PAD + 124, y + 116, W - 150);
-      const bw = (W - 54) / 2; btn(H, PAD + 20, y + 140, bw, 56, why ? 'Cannot sign' : 'Sign', why ? C.card2 : C.teal, why ? C.dim : '#04211d', () => S.accept(o), 24); btn(H, PAD + 34 + bw, y + 140, bw, 56, 'Refuse', C.card2, C.text, () => S.refuse(o), 24); } y += 226; }
-    y = para(H, 'Hurt people where it can be seen and sponsors walk away. A few have the stomach for it.', PAD + 8, y + 6, 21, 400, C.dim);
+    const g = H.g, S = os.sponsors, s = S.s; let y = start(H, os), y0 = y; if (S.sh) return shootDraw(os, H, S, y, y0);
+    const nj = s.deals.filter(d => d.job).length; y = tabs(os, H, y, [['deals', 'Deals'], ['jobs', nj ? `Jobs (${nj})` : 'Jobs'], ['own', 'Your brand']]); const t = tab(os, 'deals'), bw = (W - 54) / 2;
+    if (t === 'deals') {
+      card(H, y, 120, C.card); H.font(22, 600); g.fillStyle = C.dim; g.fillText('NEXT PAYDAY', PAD + 24, y + 42); H.font(40, 800); g.fillStyle = C.text; const total = s.deals.reduce((n, d) => n + d.pay, 0) + (s.own ? S.ownIncome() : 0); g.fillText(total ? `${money(total)} in ${Math.ceil(s.pay / 60)} min` : 'No sponsors yet', PAD + 24, y + 92); H.rr(PAD + 24, y + 104, W - 48, 6, 3); g.fillStyle = C.line; g.fill(); H.rr(PAD + 24, y + 104, (W - 48) * (1 - s.pay / PERIOD), 6, 3); g.fillStyle = C.teal; g.fill(); y += 136;
+      y = head(H, `Your sponsors (${s.deals.length} of 3)`, y);
+      if (!s.deals.length) y = para(H, 'Nobody yet. Offers arrive when the city likes you. A few arrive when it is afraid of you.', PAD + 8, y, 23, 400, C.dim) + 14;
+      for (const d of s.deals) { const b = brand(d.b), [mw, mc] = MOOD(d.mood), on = s.patchOn && s.patch === d.b; if (vis(y, 212)) { card(H, y, 212); brandHead(H, b, y); H.font(23, 700); g.fillStyle = C.green; g.fillText(`${money(d.pay)} a payday · ${money(d.got)} so far`, PAD + 124, y + 114, W - 150); H.font(21, 600); g.fillStyle = mc; g.fillText(mw + (d.done ? ` · ${d.done} job${d.done > 1 ? 's' : ''} done` : ''), PAD + 20, y + 142, W - 40);
+        btn(H, PAD + 20, y + 154, bw, 46, on ? 'Logo on your suit ✓' : 'Wear their logo', on ? C.teal : C.card2, on ? '#04211d' : C.text, () => S.wear(d.b), 20); btn(H, PAD + 34 + bw, y + 154, bw, 46, 'End deal', C.card2, C.red, () => S.quit(d), 20); } y += 224; }
+      const D = S.drinks(); if (D.length) { y = head(H, 'In your pocket', y + 6); for (const b of D) y += row(H, y, `Have a ${b.own ? b.name : b.name}`, 'A short, small burst of speed. And a silly moment.', 'Now', () => S.drink(b), { dot: b.col }); }
+      y = head(H, 'Offers', y + 10); if (!s.offers.length) y = para(H, 'No offers on the table. They arrive as messages.', PAD + 8, y, 23, 400, C.dim) + 14;
+      for (const o of s.offers) { const b = brand(o.b), full = s.deals.length >= 3, rv = S.rivalOf(b), h = rv || full ? 316 : 280; if (vis(y, h)) { card(H, y, h, '#18201f'); brandHead(H, b, y); H.font(23, 700); g.fillStyle = C.gold; g.fillText(`${money(o.pay)} a payday${b.shady ? ' · pays well, asks no questions' : ''}`, PAD + 124, y + 116, W - 150);
+        btn(H, PAD + 20, y + 140, bw, 56, full ? 'Cannot sign' : rv ? 'Sign anyway' : 'Sign', full ? C.card2 : C.teal, full ? C.dim : '#04211d', () => S.accept(o, true), 24); btn(H, PAD + 34 + bw, y + 140, bw, 56, 'Refuse', C.card2, C.text, () => S.refuse(o), 24);
+        btn(H, PAD + 20, y + 208, W - 40, 52, o.hag ? 'Ask for even more' : 'Ask for more money', C.card2, C.gold, () => S.haggle(o), 22); if (rv || full) { H.font(20, 400); g.fillStyle = C.red; g.fillText(full ? 'Three sponsors at most. End a deal first.' : `${brand(rv.b).name} will walk out if you do.`, PAD + 24, y + 292, W - 48); } } y += h + 12; }
+      y = para(H, 'Hurt people where it can be seen and sponsors walk away. A few have the stomach for it. The ones who pay best are the ones a reporter would love to read about.', PAD + 8, y + 6, 21, 400, C.dim);
+    } else if (t === 'jobs') {
+      const L = s.deals.filter(d => d.job); if (!L.length) y = para(H, s.deals.length ? 'No jobs right now. Your sponsors send one every few minutes.' : 'Sign a sponsor and they will send you jobs: a rooftop drink, an ad, a launch, a stunt.', PAD + 8, y + 6, 24, 400, C.dim) + 14;
+      for (const d of L) { const b = brand(d.b), j = d.job, txt = S.jobText(d), n = lines(H, txt, 23, 400, W - 48), h = 236 + n * 31, wearing = j.k === 'wear' && s.patchOn && s.patch === d.b; if (vis(y, h)) { card(H, y, h); brandHead(H, b, y, JOBS[j.k].t); para(H, txt, PAD + 24, y + 112, 23, 400, C.text, W - 48, 31); const yy = y + 124 + n * 31; H.font(23, 700); g.fillStyle = C.green; g.fillText(`Pays ${money(S.jobPay(d))}`, PAD + 24, yy + 22); g.fillStyle = j.left < 120 ? C.red : C.dim; g.textAlign = 'right'; g.fillText(j.k === 'wear' ? `${Math.floor(j.prog / WEAR_TIME * 100)}% worn · ${mins(j.left)} left` : `${mins(j.left)} left`, SW - PAD - 24, yy + 22); g.textAlign = 'left';
+        btn(H, PAD + 20, yy + 42, W - 40, 56, j.k === 'drink' ? 'Do it now' : j.k === 'ad' ? 'Start the shoot' : j.k === 'wear' ? (wearing ? 'Wearing it ✓' : 'Put their logo on') : j.k === 'mention' ? 'How?' : 'Mark it on the map', wearing ? C.card2 : C.teal, wearing ? C.dim : '#04211d', () => { S.go(d); H.scT[os.key] = 0; }, 24); } y += h + 12; }
+      y = para(H, `Jobs done: ${s.jobs}. Miss one and they like you a little less.`, PAD + 8, y + 6, 21, 400, C.dim);
+    } else {
+      const o = S.own, why = S.canBrand(), B = os.bd || (os.bd = s.own ? { a: s.own.a, b: s.own.b, c: s.own.c, p: s.own.p } : { a: 0, b: 0, c: 0, p: 0 });
+      if (o) { const on = s.patchOn && s.patch === 'own'; card(H, y, 190, '#18201f'); brandHead(H, o, y); H.font(23, 700); g.fillStyle = C.green; g.fillText(`${money(s.own.got)} sold · about ${money(S.ownIncome())} a payday`, PAD + 124, y + 114, W - 150); btn(H, PAD + 20, y + 132, W - 40, 46, on ? 'Your logo is on your suit ✓' : 'Wear your own logo', on ? C.teal : C.card2, on ? '#04211d' : C.text, () => S.wear('own'), 20); y += 204; y = head(H, 'Change it', y); }
+      else { y = para(H, 'Late in the game you stop selling other people\'s things and sell your own. Pick a name, a colour and a product, and watch it appear around the city.', PAD + 8, y + 4, 23, 400, C.text) + 14; if (why) { card(H, y, 40 + lines(H, why, 23, 600, W - 48) * 32, '#2a1d1a'); y = para(H, why, PAD + 24, y + 14, 23, 600, C.gold, W - 48, 32) + 30; } }
+      if (!why) {
+        const set = (k, v) => { B[k] = v; H.dirty = true; }; y = head(H, 'Name', y); y = chips(H, y, NAME_A.map((n, i) => [i, n]), B.a, v => set('a', v)); y = chips(H, y, NAME_B.map((n, i) => [i, n || '(nothing)']), B.b, v => set('b', v));
+        y = head(H, 'Product', y + 4); y = chips(H, y, PRODUCTS.map((n, i) => [i, n]), B.p, v => set('p', v)); y = head(H, 'Colour', y + 4);
+        COLORS.forEach((c, i) => { const x = PAD + 8 + i * 72; g.fillStyle = c; g.beginPath(); g.arc(x + 28, y + 28, i === B.c ? 28 : 22, 0, 7); g.fill(); if (i === B.c) { g.strokeStyle = C.text; g.lineWidth = 4; g.beginPath(); g.arc(x + 28, y + 28, 32, 0, 7); g.stroke(); } H.hit(x - 4, y - 6, 68, 68, () => set('c', i)); }); y += 78;
+        const pv = { name: (NAME_A[B.a] + ' ' + NAME_B[B.b]).trim(), what: PRODUCTS[B.p], col: COLORS[B.c], ink: '#111', mark: 'vee' }, same = s.own && s.own.a === B.a && s.own.b === B.b && s.own.c === B.c && s.own.p === B.p, cost = s.own ? REBRAND_COST : BRAND_COST;
+        card(H, y, 124, C.card2); mark(H, pv, PAD + 20, y + 20, 84); H.font(30, 800); g.fillStyle = C.text; g.fillText(pv.name, PAD + 124, y + 56, W - 150); H.font(22, 400); g.fillStyle = C.dim; g.fillText(pv.what, PAD + 124, y + 90, W - 150); y += 138;
+        if (!same) { btn(H, PAD, y, W, 64, `${s.own ? 'Rebrand' : 'Start your brand'}: ${money(cost)}`, os.s.money >= cost ? C.teal : C.card2, os.s.money >= cost ? '#04211d' : C.dim, () => { S.brandStart(B.a, B.b, B.c, B.p); }, 26); y += 80; }
+        y = para(H, 'In-game money only. Sales land every payday and grow with how much the city loves you, or fears you.', PAD + 8, y, 21, 400, C.dim);
+      }
+    }
     end(H, os, y, y0);
   },
 };
