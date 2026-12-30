@@ -205,7 +205,7 @@ export class Crowd {
   // somebody flying through people takes them down with him, and it costs him half his speed
   _through(ag) {
     const R = this.app.ragdolls, v = R.vel(ag.id, this._fv || (this._fv = {})); if (!v || Math.hypot(v.x, v.y, v.z) < 7) return; const y = this.people.py[ag.id];
-    for (const o of this.around(ag.x, ag.z, 0.9)) { if (o === ag || o.state === S.DOWN || o.state === S.HELD || o.dead || o.custody || Math.abs(o.y + 0.9 - y) > 1.1) continue; if (this.knock(o, v.x * 0.45, 2 + Math.abs(v.y) * 0.2, v.z * 0.45, { dead: false, by: ag.flung.by, method: 'throw', spin: 3 })) { R.strike(ag.id, 0.5); break; } }
+    for (const o of this.around(ag.x, ag.z, 0.9)) { if (o === ag || o.state === S.DOWN || o.state === S.HELD || o.dead || o.custody || ag.flung.soft && !o.kind || Math.abs(o.y + 0.9 - y) > 1.1) continue; if (this.knock(o, v.x * 0.45, 2 + Math.abs(v.y) * 0.2, v.z * 0.45, { dead: false, by: ag.flung.by, method: 'throw', spin: 3 })) { R.strike(ag.id, 0.5); break; } }
   }
   // somebody in the air, hanging from a ledge or adrift in the sea, within his reach
   catchable(x, y, z, r) { const R = this.app.ragdolls; let best = null, bd = r; for (const ag of this.list) { if (ag.state !== S.DOWN || ag.dead || ag.rising) continue; const d = Math.hypot(ag.x - x, ag.y + 0.9 - y, ag.z - z); if (d >= bd || !(ag.afloat || R.flying(ag.id))) continue; bd = d; best = ag; } return best; }

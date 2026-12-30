@@ -33,6 +33,41 @@ export function bulwark() {
   G.glow = M.sun; return G;
 }
 
+const std = (color, metalness, roughness, extra = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra }), turn = (p, n = 10) => clean(new THREE.LatheGeometry(p.map(([r, z]) => new THREE.Vector2(r, z)), n).rotateX(Math.PI / 2)), box = (w, h, d, x, y, z) => clean(new THREE.BoxGeometry(w, h, d).translate(x, y, z));
+const group = (P, M, glow) => { const G = new THREE.Group(); for (const [k, L] of Object.entries(P)) { const m = new THREE.Mesh(mergeGeometries(L), M[k]); m.castShadow = m.receiveShadow = true; G.add(m); } G.glow = M[glow]; return G; };
+
+// one of the two gloves: the wrist at the origin, the fist along +Z
+export function gauntlet() {
+  const steel = [turn([[0.052, -0.25], [0.066, -0.24], [0.07, -0.2], [0.056, -0.05], [0.05, 0.01], [0.044, 0.01], [0.05, -0.24]], 8)], trim = [turn([[0.066, -0.25], [0.076, -0.235], [0.074, -0.215], [0.066, -0.205]], 8), turn([[0.05, -0.02], [0.059, -0.012], [0.057, 0.008], [0.05, 0.014]], 8)], spark = [turn([[0.062, -0.155], [0.067, -0.15], [0.062, -0.145]], 8), turn([[0.058, -0.095], [0.063, -0.09], [0.058, -0.085]], 8)];
+  steel.push(box(0.1, 0.03, 0.075, 0, 0.032, 0.06)); for (let i = 0; i < 4; i++) { steel.push(clean(new THREE.ConeGeometry(0.014, 0.04, 4).rotateY(Math.PI / 4).rotateX(Math.PI / 2).translate(-0.036 + i * 0.024, 0.032, 0.11))); } spark.push(box(0.07, 0.006, 0.012, 0, 0.049, 0.045), box(0.05, 0.006, 0.012, 0, 0.049, 0.07));
+  for (const s of [1, -1]) trim.push(clean(new THREE.ConeGeometry(0.02, 0.14, 4).rotateX(-Math.PI / 2 - 0.25).translate(s * 0.03, 0.075, -0.24)));
+  return group({ steel, trim, spark }, { steel: std(0x34424f, 0.9, 0.34), trim: std(0xc08a4a, 1, 0.3), spark: std(0x9fd8ff, 0.2, 0.4, { emissive: 0x3aa0ff, emissiveIntensity: 1.2 }) }, 'spark');
+}
+
+export function skychain() {
+  const gold = [], steel = []; gold.push(clean(new THREE.OctahedronGeometry(0.055, 0).scale(0.8, 0.8, 1.7).translate(0, 0, 0.04)), turn([[0.03, -0.055], [0.043, -0.045], [0.043, -0.03], [0.03, -0.02]], 8)); for (const s of [0, 1, 2]) { const a = s / 3 * 6.283; gold.push(clean(new THREE.ConeGeometry(0.016, 0.1, 4).rotateX(-Math.PI / 2 - 0.5).translate(0, 0.045, -0.01).rotateZ(a))); }
+  steel.push(clean(new THREE.TorusGeometry(0.024, 0.007, 6, 12).rotateY(Math.PI / 2).translate(0, 0, -0.075))); return group({ gold, steel }, { gold: std(0xe0b050, 1, 0.24, { emissive: 0xff9a30, emissiveIntensity: 0 }), steel: std(0xc9ced4, 1, 0.25) }, 'gold');
+}
+export const link = () => clean(new THREE.TorusGeometry(0.02, 0.0065, 5, 10).scale(1, 1, 1).rotateY(Math.PI / 2).scale(1, 1, 1.7));
+export const linkMat = () => std(0xc9ced4, 1, 0.25, { emissive: 0x4a3a1a, emissiveIntensity: 0.6 });
+
+export function warhammer() {
+  const shaft = [turn([[0, -0.5], [0.02, -0.5], [0.021, 0.8], [0, 0.8]], 8)], steel = [], trim = [turn([[0, -0.56], [0.028, -0.55], [0.032, -0.52], [0.022, -0.48]], 8)], line = []; for (const z of [-0.32, -0.1, 0.12, 0.34, 0.56]) trim.push(turn([[0.02, z - 0.012], [0.028, z], [0.02, z + 0.012]], 8));
+  /* the head: an eight-sided drum on one side, a wedge on the other */
+  const drum = (r, x0, x1, r2 = r) => clean(new THREE.CylinderGeometry(r2, r, x1 - x0, 8).rotateY(Math.PI / 8).rotateZ(-Math.PI / 2).translate((x0 + x1) / 2, 0, 0.88)); steel.push(drum(0.075, -0.06, 0.1), drum(0.075, 0.1, 0.13, 0.105), drum(0.105, 0.13, 0.22), drum(0.105, 0.22, 0.235, 0.09)); steel.push(box(0.12, 0.13, 0.2, 0, 0, 0.88));
+  { const w = new THREE.CylinderGeometry(0.004, 0.09, 0.2, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.55).rotateZ(Math.PI / 2).translate(-0.15, 0, 0.88); steel.push(clean(w)); }
+  trim.push(drum(0.111, 0.15, 0.165), drum(0.111, 0.19, 0.2), box(0.03, 0.14, 0.21, 0.045, 0, 0.88), box(0.03, 0.14, 0.21, -0.045, 0, 0.88), turn([[0.045, 0.99], [0.03, 1.02], [0, 1.07]], 4)); for (const s of [1, -1]) line.push(box(0.04, 0.004, 0.11, 0, s * 0.067, 0.88), box(0.012, 0.004, 0.17, 0, s * 0.0675, 0.88));
+  return group({ shaft, steel, trim, line }, { shaft: std(0x3a2a22, 0.1, 0.7), steel: std(0x59616a, 0.95, 0.38), trim: std(0xc8904a, 1, 0.28), line: std(0xffc070, 0.3, 0.4, { emissive: 0xff8020, emissiveIntensity: 0.8 }) }, 'line');
+}
+
+export function sunblade() {
+  const steel = [], gold = [], light = [], grip = [turn([[0, -0.15], [0.016, -0.15], [0.019, 0], [0.016, 0.13], [0, 0.13]], 8)];
+  gold.push(turn([[0, -0.21], [0.02, -0.2], [0.027, -0.175], [0.016, -0.15]], 8)); { const s = new THREE.Shape(); s.absarc(0, 0, 0.085, 0, Math.PI); s.closePath(); gold.push(clean(new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 1, curveSegments: 14 }).translate(0, 0, -0.015).rotateX(Math.PI / 2).translate(0, 0, 0.13))); } for (const [q, r] of [[0, 0.09], [30, 0.07], [150, 0.07], [180, 0.09]]) { const t = q * Math.PI / 180; gold.push(clean(new THREE.ConeGeometry(0.013, r, 4).translate(0, 0.085 + r / 2, 0).rotateZ(t - Math.PI / 2).rotateX(Math.PI / 2).translate(0, 0, 0.13))); }
+  /* two edges with a gap between them, closing in a point */
+  const slab = (pts, d) => clean(new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), { depth: d, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.005, bevelSegments: 1 }).translate(0, 0, -d / 2).rotateX(Math.PI / 2)); for (const s of [1, -1]) { const P = [[0.008, 0.21], [0.034, 0.21], [0.031, 1.05], [0, 1.3], [0, 1.12], [0.008, 1.04]].map(([x, z]) => [x * s, z]); steel.push(slab(s > 0 ? P : P.reverse(), 0.004)); }
+  light.push(box(0.012, 0.005, 0.84, 0, 0, 0.63)); return group({ steel, gold, light, grip }, { steel: std(0xf2e8d2, 0.95, 0.14), gold: std(0xe0b050, 1, 0.22), light: std(0xffe0a0, 0, 0.5, { emissive: 0xffa030, emissiveIntensity: 2.2 }), grip: std(0x4a2a1e, 0.1, 0.75) }, 'light');
+}
+
 export function dawnspear() {
   const G = new THREE.Group(), shaft = [], gold = [], blade = [], lathe = (p, n = 10) => clean(new THREE.LatheGeometry(p.map(([r, z]) => new THREE.Vector2(r, z)), n).rotateX(Math.PI / 2));
   shaft.push(lathe([[0, -0.98], [0.016, -0.98], [0.02, -0.3], [0.021, 0.3], [0.017, 0.92], [0, 0.92]]));
