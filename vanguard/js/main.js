@@ -270,7 +270,7 @@ class App {
     if (this.input.pressed('speak')) this.lines.speak();
     if (this.input.pressed('later')) this.daytime.later();
     if (this.input.pressed('weather')) this.weather.toggle();
-    if (this.input.pressed('helmet') && !this.phone?.isOpen) try { this.helmets.toggle(); } catch (e) { console.error(e); }
+    /* helmet key: back when the finished models are in */
     if (this.input.pressed('mute')) this.phone.mute();
     if (this.input.pressed('phone')) this.phone.toggle();
     if (this.input.pressed('map')) this.phone.toggle(this.phone.isOpen && !this.phone.os.front && this.phone.ui.tab === 'map' ? null : 'map');

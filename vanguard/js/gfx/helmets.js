@@ -47,7 +47,7 @@ function build(name) {
 
 export class Helmets {
   constructor(app) { this.app = app; this.set = new Map(); this.now = ''; this.root = null; }
-  get on() { return settings.helmet !== false; }
+  get on() { return false; }          /* off until the finished models are in */
   // hang the holder on the head bone, turned so that inside it +Y is up and +Z is his face
   _root() {
     if (this.root) return this.root; const H = this.app.hero, head = H.head, mesh = H.meshes[0], sk = mesh.skeleton, hi = sk.bones.indexOf(head); if (hi < 0) return null;
