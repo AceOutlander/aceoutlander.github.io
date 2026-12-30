@@ -154,7 +154,8 @@ export class Powers {
       const c = p.pos, vx = p.vel.x / p.speed, vz = p.vel.z / p.speed, L = Math.min(48, 2 + p.speed * 0.6);
       if (Math.hypot(vx, vz) > 0.7) for (const ag of crowd.around(c.x + vx * L * 0.5, c.z + vz * L * 0.5, L * 0.5 + 1.5)) { const rx = ag.x - c.x, rz = ag.z - c.z, f = rx * vx + rz * vz; if (f < 0.3 || f > L || Math.abs(rx * vz - rz * vx) > 1.15 || Math.abs(ag.y - c.y - p.vel.y * f / p.speed) > 1.9) continue; crowd.jumpAside(ag, c.x, c.z, vx, vz); }
     }
-    if (p.speed > 9 && (Math.hypot(p.vel.x, p.vel.z) > 6 || p.vel.y < -9)) {          /* straight up he takes nobody with him */
+    if (p.slam && !p.slam.big) { for (const ag of crowd.around(p.pos.x, p.pos.z, 1.6)) if (ag.state !== 5 && Math.abs(ag.y - p.pos.y) < 6) crowd.stagger(ag, p.pos.x, p.pos.z); }          /* the soft landing: whoever stands under him steps aside, nobody is run down */
+    else if (p.speed > 9 && (Math.hypot(p.vel.x, p.vel.z) > 6 || p.vel.y < -9)) {          /* straight up he takes nobody with him */
       const c = p.pos, flung = p.stagger > 0, kill0 = !flung && p.speed > (p.mode === 'ground' ? 40 : 24);          /* thrown by a shell he is not to blame */
       const o = p.prev, mx = c.x - o.x, my = c.y - o.y, mz = c.z - o.z, go = Math.min(20, Math.hypot(mx, my, mz)), lean = p.mode === 'ground' ? 0 : Math.min(1, p.speed / 45); AX.set(p.vel.x / p.speed * lean, p.vel.y / p.speed * lean + 1 - lean, p.vel.z / p.speed * lean).normalize().multiplyScalar(0.62);
       for (const ag of crowd.around(c.x - mx / 2, c.z - mz / 2, go / 2 + 1.6).slice()) {

@@ -83,7 +83,7 @@ export class Player {
         // dive for a shockwave landing: straight down, faster and faster
         this.slam.t += dt;
         this.vel.x = damp(this.vel.x, 0, 3, dt); this.vel.z = damp(this.vel.z, 0, 3, dt);
-        this.vel.y = Math.max(this.vel.y - 260 * dt, this.slam.big ? -230 : -120);
+        this.vel.y = Math.max(this.vel.y - 260 * dt, this.slam.big ? -230 : -75);
       } else {
         // throttle builds while boost is held and he is pushing forward; it bleeds off otherwise
         const pushing = boost && move.y > 0.3;
