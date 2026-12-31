@@ -2,6 +2,7 @@
 // detail (plus one for its glass close up). A small texture holds a row per vehicle: where it is now and was last
 // frame, its paint and dirt, wheel spin and steering, lights, which panes are broken, up to six dents, how burnt it
 // is and which parts are gone. The vertex shader does the rest, so a hundred cars cost a few dozen draw calls.
+import { oneDraw } from './onedraw.js';
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
@@ -57,6 +58,7 @@ export class Vehicles {
       }
     };
     await Promise.all([work(), work(), work()]);
+    this.one = oneDraw(this.env, this.types.flatMap(t => t.lods.flatMap(l => l.glass ? [l, l.glass] : [l])), 'vid', 'cars');
     return this;
   }
 
@@ -346,14 +348,14 @@ export class Vehicles {
       const o = i * VW * 4;
       if (this.fresh[i]) { this.fresh[i] = 0; for (let j = 0; j < 8; j++) d[o + 8 + j] = d[o + j]; }
       if (this.hidden[i]) continue;
-      const t = this.types[this.type[i]], D = Math.hypot(d[o] - c.x, d[o + 1] - c.y, d[o + 2] - c.z), r = D * k / Math.max(1, t.radius / 2.7);
+      const t = this.types[this.type[i]], ex = d[o] - c.x, ey = d[o + 1] - c.y, ez = d[o + 2] - c.z, D = Math.sqrt(ex * ex + ey * ey + ez * ez), r = D * k / Math.max(1, t.radius / 2.7);
       if (r > far) continue;
       if (D > 40) { this._s.center.set(d[o], d[o + 1] + 1, d[o + 2]); this._s.radius = t.radius; if (!this._frustum.intersectsSphere(this._s)) continue; }
       const L = t.lods[r < NEAR ? 0 : r < MID ? 1 : 2];
       L.vid.array[L.n++] = i; if (L.glass) L.glass.vid.array[L.glass.n++] = i;
       drawn++; tris += L.tris;
     }
-    for (const t of this.types) for (const l of t.lods) for (const m of [l, l.glass]) { if (!m) continue; m.mesh.visible = m.n > 0; m.geo.instanceCount = m.n; if (m.n) m.vid.needsUpdate = true; }
+    if (this.one) this.one.flush(); else for (const t of this.types) for (const l of t.lods) for (const m of [l, l.glass]) { if (!m) continue; m.mesh.visible = m.n > 0; m.geo.instanceCount = m.n; if (m.n) m.vid.needsUpdate = true; }
     this.tex.needsUpdate = true; this.drawn = drawn; this.tris = tris;
   }
   // After the frame is drawn: this frame's place becomes the last one's.

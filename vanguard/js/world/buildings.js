@@ -81,7 +81,6 @@ export const STYLES = {
     tints: [[0.68, 0.72, 0.72]], frameTone: [0.6, 0.85], wallTints: [[1.05, 0.9, 0.82], [1.3, 1.15, 1.0], [0.8, 0.7, 0.66]],
   },
 };
-const CHUNK = [580, 574];             // the walls are cut into pieces of five by seven blocks, so what is out of sight is not drawn
 
 const STRUCTURED = new Set(['brick', 'cladding', 'concrete_panel', 'granite']);
 
@@ -193,14 +192,14 @@ export class Buildings {
     if (!b.core) ; else if (cut < 1) S.setMatrixAt(b.core.i, m.makeScale(0, 0, 0)); else { S.getMatrixAt(b.core.i, m); const e = m.elements, lo = e[13] - e[5] / 2, hi = Math.min(e[13] + e[5] / 2, b.base + cut - 0.6); if (hi > lo) { e[5] = hi - lo; e[13] = (hi + lo) / 2; } else m.makeScale(0, 0, 0); S.setMatrixAt(b.core.i, m); }
     S.instanceMatrix.needsUpdate = true;
     for (const [g, i, n] of b.parts || []) { const Q = g.attributes.position; for (let k = i; k < i + n; k++) Q.setXYZ(k, b.x, -50, b.z); Q.addUpdateRange(i * 3, n * 3); Q.needsUpdate = true; }
-    const P = b.roofGeo.attributes.position; for (const [i, n, y] of b.roofV) if (y > b.base + cut + 0.2) for (let k = i; k < i + n; k++) P.setXYZ(k, b.x, -50, b.z); P.needsUpdate = true;
+    const P = b.roofGeo.attributes.position; for (const [i, n, y] of b.roofV) if (y > b.base + cut + 0.2) { for (let k = i; k < i + n; k++) P.setXYZ(k, b.x, -50, b.z); P.addUpdateRange(i * 3, n * 3); } P.needsUpdate = true;
   }
 
   // Builds one merged mesh per wall material, plus one roof mesh.
   build(scene, roofMaterial) {
     const chunks = new Map(), roofs = new Map();
     for (const b of this.list) {
-      const ck = Math.floor(b.x / CHUNK[0]) + ',' + Math.floor(b.z / CHUNK[1]), gk = b.st.wall + '|' + ck; let g = chunks.get(gk); if (!g) chunks.set(gk, g = { wall: b.st.wall, geo: new THREE.BufferGeometry(), pos: [], nor: [], fuv: [], fid: [], idx: [] });
+      const ck = 'all' /* walls and roofs are few corners: one piece of each kind for the whole city costs far less than a hundred pieces that can be left out one by one */, gk = b.st.wall + '|' + ck; let g = chunks.get(gk); if (!g) chunks.set(gk, g = { wall: b.st.wall, geo: new THREE.BufferGeometry(), pos: [], nor: [], fuv: [], fid: [], idx: [] });
       let roof = roofs.get(ck); if (!roof) roofs.set(ck, roof = { geo: new THREE.BufferGeometry(), pos: [], nor: [], uv: [], idx: [] }); b.roofGeo = roof.geo;
       this._writeParams(b);
       for (const vol of b.volumes) {

@@ -24,7 +24,7 @@ export function roof(k, w, d, y, rise, axis, hip, wall, tile, over = 0.55) {
 export function buildHouses(city, rng, mat, scene, yards, add) {
   const kits = new Map();
   for (const h of city.houses) {
-    const b = h.b, key = Math.floor(b.x / 348) + ',' + Math.floor(b.z / 328); let k = kits.get(key); if (!k) kits.set(key, k = new Kit()); const from = k.n, y = b.height - b.parapet, wt = b.wallTint.map((v, i) => v * [0.24, 0.22, 0.19][i]), wall = b.st.wall === 'brick' ? b.wallTint.map((v, i) => v * [0.14, 0.09, 0.075][i]) : wt, trim = [0.72, 0.71, 0.68];
+    const b = h.b, key = Math.floor(b.x / 1400) + ',' + Math.floor(b.z / 1400); let k = kits.get(key); if (!k) kits.set(key, k = new Kit()); const from = k.n, y = b.height - b.parapet, wt = b.wallTint.map((v, i) => v * [0.24, 0.22, 0.19][i]), wall = b.st.wall === 'brick' ? b.wallTint.map((v, i) => v * [0.14, 0.09, 0.075][i]) : wt, trim = [0.72, 0.71, 0.68];
     k.at(b.x, b.base, b.z, h.face === 0 ? 0 : Math.PI); const w = b.w, d = b.d, f = d / 2;                       // +z is the street side
     roof(k, w, d, y, h.rise, h.axis, h.hip, wall, TILES[h.tone]);
     k.paint([0.2, 0.11, 0.08], 1, 0.9); { const cx = w * 0.28 * (h.left ? 1 : -1), cz = -d * 0.12; k.box(cx - 0.35, y - 0.3, cz - 0.3, cx + 0.35, y + h.rise + 0.9, cz + 0.3, 'u'); k.paint([0.3, 0.14, 0.08], 0, 0.9); for (const s of [-0.16, 0.16]) k.cyl(cx + s, cz, 0.09, y + h.rise + 0.9, y + h.rise + 1.2, 8); }

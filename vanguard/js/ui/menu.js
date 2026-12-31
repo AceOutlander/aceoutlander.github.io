@@ -46,7 +46,7 @@ export class Menu {
   apply() {
     const app = this.app, s = settings;
     app.input.sensitivity = s.sensitivity; app.input.invertY = s.invertY;
-    app.gfx.dynOff = !s.dynRes || params.fixedRes;
+    app.gfx.dynOff = !s.dynRes || params.fixedRes; app.gfx.setSharp(s.sharp); app.gfx.setMotionBlur(s.motionBlur); app.gfx.setScale(s.resScale); app.fpsBox(s.fpsShow);
     for (const k of ['master', 'sfx', 'ambience', 'music']) app.audio.setVolume(k, s[k]);
     app.hud.el.hints.style.display = s.hints ? '' : 'none';
     if (app.weather && !params.rain && app.weather.mode !== s.weather) app.weather.set(s.weather);
@@ -108,7 +108,9 @@ export class Menu {
         <div class="m-row m-focus" data-key="apology"><span>Apology events</span><div class="m-seg">${SORRY.map(([k, l]) => `<button data-sorry="${k}" class="${k === s.apology ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         <p class="m-note">After something really bad, one message on the phone, at most one in half an hour. Off: none at all. You can always ring the hospital or the press office yourself.</p>
         ${toggle('showAll', 'Show all mission markers')}
-        ${toggle('dynRes', 'Dynamic resolution')}
+        ${slider('resScale', 'Resolution scale', 0.5, 1, 0.05)}${toggle('dynRes', 'Dynamic resolution')}
+        <p class="m-note">Dynamic resolution lowers the picture a little only while the game runs below 57 fps. On High it never goes under 90%.</p>
+        ${slider('sharp', 'Sharpness', 0, 1, 0.05)}${toggle('motionBlur', 'Motion blur')}${toggle('fpsShow', 'Show frames per second')}
         ${slider('master', 'Master volume', 0, 1, 0.05)}${slider('sfx', 'Effects', 0, 1, 0.05)}${slider('ambience', 'Ambience', 0, 1, 0.05)}${slider('music', 'Music', 0, 1, 0.05)}
         ${slider('sensitivity', 'Look sensitivity', 0.3, 2.5, 0.05)}${toggle('invertY', 'Invert vertical look')}${toggle('hints', 'Control hints')}
         <div class="m-list">${btn('controls', 'Keys and buttons', 'Change what every key does')}${btn('back', 'Back')}</div></div>`;

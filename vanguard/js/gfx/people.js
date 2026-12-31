@@ -4,6 +4,7 @@
 // holds each person's place, facing and the two animation frames being blended, for this frame and the previous
 // one (the previous one gives correct motion vectors for the temporal anti-aliasing).
 import * as THREE from 'three/webgpu';
+import { oneDraw } from './onedraw.js';
 import { salute, cuffed, EXTRA_ROWS } from './poses.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
@@ -196,6 +197,7 @@ export class People {
       }
       ch.src = null;
     }
+    this.one = oneDraw(this.env, this.chars.flatMap(ch => ch.lods), 'pid', 'people');
     this._blobs();
     onProgress?.(1);
     return this;
@@ -438,7 +440,7 @@ export class People {
       this.dynTex.needsUpdate = true;
       renderer.copyTextureToTexture(this.dynTex, this.boneTex, null, this._dynPos);
     }
-    for (const ch of this.chars) for (const l of ch.lods) {
+    if (this.one) this.one.flush(); else for (const ch of this.chars) for (const l of ch.lods) {
       l.mesh.visible = l.n > 0; l.geo.instanceCount = l.n;
       if (l.n) l.pid.needsUpdate = true;
     }

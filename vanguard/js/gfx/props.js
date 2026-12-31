@@ -318,12 +318,12 @@ export class Props {
     for (const l of all) l.n = 0; let drawn = 0, tris = 0;
     const push = (l, i) => { if (l.n >= l.cap) { l.cap *= 2; const a = new THREE.InstancedBufferAttribute(new Float32Array(l.cap), 1); a.array.set(l.pid.array); if (!l.batch) l.geo.setAttribute('pid', a); l.pid = a; } if (l.pid.array[l.n] !== i) { l.pid.array[l.n] = i; l.ch = true; } l.n++; drawn++; tris += l.tris; };
     for (const cell of this.cells.values()) {
-      if (!cell.length) continue; const cd = Math.hypot(cell.cx - c.x, cell.cz - c.z); if (cd > (cell.wood ? 4200 : 1650)) continue;
+      if (!cell.length) continue; const cx = cell.cx - c.x, cz = cell.cz - c.z, cd = Math.sqrt(cx * cx + cz * cz); if (cd > (cell.wood ? 4200 : 1650)) continue;
       if (cd > 120) { this._s.center.set(cell.cx, (cell.y0 + cell.y1) / 2 + 8, cell.cz); this._s.radius = 62 + (cell.y1 - cell.y0) / 2; if (!this._frustum.intersectsSphere(this._s)) continue; }
       // a whole patch of wood far off: every tree its flat picture, no questions asked
       if (cell.wood && cd > 330 * Math.max(1, 1 / zoom)) { for (const i of cell) push(this.type[i].imp, i); continue; }
       for (const i of cell) {
-        const o = i * TX * 4, t = this.type[i], D = Math.hypot(d[o] - c.x, d[o + 1] - c.y, d[o + 2] - c.z), k = D * zoom; if (k > t.cull) continue;
+        const o = i * TX * 4, t = this.type[i], ex = d[o] - c.x, ey = d[o + 1] - c.y, ez = d[o + 2] - c.z, D = Math.sqrt(ex * ex + ey * ey + ez * ez), k = D * zoom; if (k > t.cull) continue;
         if (D > (t.small ? 6 : 55)) { this._s.center.set(d[o], d[o + 1] + t.cy, d[o + 2]); this._s.radius = t.r; if (!this._frustum.intersectsSphere(this._s)) continue; }
         let l = 0; while (l < t.sw.length && k > t.sw[l]) l++;
         if (l < t.lods.length) { const L = t.lods[l]; push(L, i); if (L.glass) push(L.glass, i); } else if (t.imp) push(t.imp, i); else push(t.lods[t.lods.length - 1], i);

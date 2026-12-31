@@ -2,18 +2,40 @@
 // WebGPU when the browser has it, otherwise the same renderer on its WebGL2 backend.
 import { wetFrame } from './wet.js';
 import * as THREE from 'three/webgpu';
-import { pass, mrt, output, velocity, normalView, packNormalToRGB, unpackRGBToNormal, sample, screenUV, builtinAOContext, uniform, vec3, vec4, float, Fn, mix, smoothstep, luminance, vec2, If, Loop, step, exp, dot, screenCoordinate, interleavedGradientNoise, renderOutput, perspectiveDepthToViewZ, cameraNear, cameraFar } from 'three/tsl';
+import { pass, mrt, output, velocity, normalView, packNormalToRGB, unpackRGBToNormal, sample, screenUV, uniform, vec3, vec4, float, Fn, mix, smoothstep, luminance, vec2, If, Loop, step, exp, dot, screenCoordinate, interleavedGradientNoise, renderOutput, perspectiveDepthToViewZ, cameraNear, cameraFar, context, convertToTexture, textureSize, ivec2, vec3 as v3, min, max, exp2 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { PRESETS, params } from '../core/config.js';
 
 // No shader may hand an invalid number to the anti-aliasing: it would spread from one pixel into a black blob.
 const setupOutput = THREE.NodeMaterial.prototype.setupOutput;
 THREE.NodeMaterial.prototype.setupOutput = function (builder, out) { return setupOutput.call(this, builder, out).max(0).min(400); };
+
+/* The smoothing reads last frame's picture again and again. With the ordinary soft reading every step of a moving camera
+   blurs it a little more, and that is what looks smeared in motion. This reads it with a sharper curve (Catmull-Rom, five looks). */
+function crispHistory(node) {
+  const h = node._historyTextureNode, soft = h.sample.bind(h);
+  h.sample = at => {
+    const size = vec2(node.beautyNode.size()).toConst(), p = at.mul(size).toConst(), c = p.sub(0.5).floor().add(0.5).toConst(), f = p.sub(c).toConst();
+    const w0 = f.mul(f.mul(float(1).sub(f.mul(0.5))).sub(0.5)).toConst(), w1 = f.mul(f).mul(f.mul(1.5).sub(2.5)).add(1).toConst(), w2 = f.mul(f.mul(float(2).sub(f.mul(1.5))).add(0.5)).toConst(), w3 = f.mul(f).mul(f.mul(0.5).sub(0.5)).toConst();
+    const w = w1.add(w2).toConst(), a = c.sub(1).div(size).toConst(), b = c.add(w2.div(w)).div(size).toConst(), d = c.add(2).div(size).toConst();
+    const k = [w.x.mul(w0.y), w0.x.mul(w.y), w.x.mul(w.y), w3.x.mul(w.y), w.x.mul(w3.y)].map(q => q.toConst());
+    return soft(vec2(b.x, a.y)).mul(k[0]).add(soft(vec2(a.x, b.y)).mul(k[1])).add(soft(b).mul(k[2])).add(soft(vec2(d.x, b.y)).mul(k[3])).add(soft(vec2(b.x, d.y)).mul(k[4])).div(k[0].add(k[1]).add(k[2]).add(k[3]).add(k[4])).max(0);
+  };
+}
+
+/* Light sharpening that knows when to stop (RCAS, after AMD FidelityFX, MIT): five looks, never past what is around it. Done in the
+   last step, straight to the screen. sharpness: 0 is strongest, large is off. */
+const crisp = (tex, sharpness) => Fn(() => {
+  const size = ivec2(textureSize(tex, 0)).toConst(), p = ivec2(screenUV.mul(vec2(size))).toConst(), at = (x, y) => tex.load(p.add(ivec2(x, y)).clamp(ivec2(0), size.sub(1)));
+  const e = at(0, 0).toConst(), b = at(0, -1).rgb.toConst(), d = at(-1, 0).rgb.toConst(), f = at(1, 0).rgb.toConst(), h = at(0, 1).rgb.toConst();
+  const lo = min(min(b, d), min(f, h)).toConst(), hi = max(max(b, d), max(f, h)).toConst(), a = min(lo, e.rgb).div(hi.mul(4).max(1e-4)), c = v3(1).sub(max(hi, e.rgb)).div(lo.mul(4).sub(4).min(-1e-4)), l = max(a.negate(), c).toConst();
+  const k = max(float(-0.1875), min(max(l.r, max(l.g, l.b)), float(0))).mul(exp2(sharpness.negate())).toConst();
+  return vec4(b.add(d).add(f).add(h).mul(k).add(e.rgb).div(k.mul(4).add(1)), 1);
+})();
 
 export class Gfx {
   constructor(canvas) {
@@ -25,6 +47,8 @@ export class Gfx {
     this.frameMs = 16.7;        // smoothed frame time
     this.exposure = uniform(0.36);
     this._sinceResChange = 0;
+    this.userScale = 1;         // resolution scale from the settings page
+    this.sharpness = uniform(0.32); this.blurK = uniform(0);          // made once: the settings page writes them, whatever the preset
   }
 
   async init(presetName) {
@@ -38,6 +62,18 @@ export class Gfx {
     await renderer.init();
     this.renderer = renderer;
     this.isWebGPU = renderer.backend.isWebGPUBackend === true;
+    // A new buffer that starts out open to the processor makes the browser wait for the graphics card (up to 40 ms while it is busy): here it is
+    // made closed, and its content goes through the ordinary queue.
+    if (this.isWebGPU) {
+      const dev = renderer.backend.device, make = dev.createBuffer.bind(dev);
+      dev.createBuffer = d => {
+        if (!d.mappedAtCreation || !(d.usage & GPUBufferUsage.COPY_DST)) return make(d);
+        const b = make({ label: d.label, size: d.size, usage: d.usage }), mem = new ArrayBuffer(d.size); let open = true;
+        b.getMappedRange = () => mem; b.unmap = () => { if (open) { open = false; dev.queue.writeBuffer(b, 0, mem); } }; return b;
+      };
+    }
+    // the engine sends every changed number of a small table on its own, eight hundred little parcels a frame: here they go as one parcel per table
+    { const be = renderer.backend, send = be.updateBinding.bind(be); be.updateBinding = b => { const R = b.updateRanges; if (R && R.length > 1 && b.byteLength <= 16384) { let lo = Infinity, hi = 0; for (const r of R) { if (r.start < lo) lo = r.start; if (r.start + r.count > hi) hi = r.start + r.count; } R.length = 1; R[0] = { start: lo, count: hi - lo }; } return send(b); }; }
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
@@ -94,7 +130,7 @@ export class Gfx {
       const prePass = pass(scene, camera, { type: THREE.UnsignedByteType });
       prePass.name = 'Pre-Pass';
       prePass.transparent = false;
-      prePass.setMRT(mrt({ output: packNormalToRGB(normalView), velocity }));
+      prePass.setMRT(mrt({ output: packNormalToRGB(normalView), velocity })); prePass.contextNode = context({ invariant: true });          /* the same corner lands on the same depth in both drawings */
       const prePassNormal = sample(uv => unpackRGBToNormal(prePass.getTextureNode().sample(uv)));
       const prePassDepth = prePass.getTextureNode('depth');
       const prePassVelocity = prePass.getTextureNode('velocity');
@@ -112,16 +148,26 @@ export class Gfx {
         aoPass.scale.value = 1.15;
         aoPass.samples.value = this.presetName === 'ultra' ? 16 : 10;
         aoPass.useTemporalFiltering = p.aa === 'traa';
-        scenePass.contextNode = builtinAOContext(aoPass.getTextureNode().sample(screenUV).r);
+        scenePass.contextNode = context({ ao: aoPass.getTextureNode().sample(screenUV).r, invariant: true });
         this.aoPass = aoPass;
-      }
+      } else scenePass.contextNode = context({ invariant: true });
+      this._shareDepth(prePass, scenePass);
       this.scenePass = scenePass;
       this.prePassDepth = prePassDepth;
       if (p.aa === 'traa') {
         const traaPass = traa(scenePass, prePassDepth, prePassVelocity, camera);
         traaPass.useSubpixelCorrection = true;
-        this.traaPass = traaPass;
-        out = traaPass;
+        this.traaPass = traaPass; crispHistory(traaPass);
+        // motion blur (settings, off unless asked for): along each pixel's own movement, so the man himself stays sharp
+        const still = traaPass.getTextureNode(), K = this.blurK, noise = interleavedGradientNoise(screenCoordinate.xy);
+        out = Fn(() => {
+          const c = still.sample(screenUV).toVar();
+          If(K.greaterThan(0.001), () => {
+            const v = prePassVelocity.sample(screenUV).xy.mul(vec2(0.5, -0.5)).mul(K).toVar(), l = v.length().toVar(); v.mulAssign(float(0.035).div(l.max(0.035)));
+            If(l.greaterThan(0.0006), () => { const s = c.toVar(); Loop(6, ({ i }) => { s.addAssign(still.sample(screenUV.add(v.mul(float(i).add(noise).div(6).sub(0.5))).clamp(0.001, 0.999))); }); c.assign(s.div(7)); });
+          });
+          return c;
+        })();
       } else {
         out = fxaa(scenePass);
       }
@@ -167,12 +213,26 @@ export class Gfx {
     }
 
     // Sharpening on the finished picture (after tone mapping): wins back the edge the temporal smoothing and the
-    // scaling to a large screen take away. 0 is strongest, 2 is off.
-    this.sharpness = uniform(0.25);
+    // scaling to a large screen take away. 0 is strongest; setSharp turns the slider (0 to 1) into this.
     pipeline.outputColorTransform = false;
-    out = sharpen(renderOutput(out), this.sharpness);
+    out = crisp(convertToTexture(renderOutput(out)), this.sharpness);
     pipeline.outputNode = out;
     this.pipeline = pipeline;
+  }
+
+  // The first look has already found what is in front. The real drawing starts from that depth, so nothing that ends up
+  // hidden behind something else is ever lit or textured. earlyZ = false: the old way (for comparing).
+  _shareDepth(prePass, scenePass) {
+    const r = this.renderer, was = scenePass.updateBefore.bind(scenePass); this.earlyZ = this.isWebGPU && !params.noEarlyZ;
+    scenePass.updateBefore = frame => {
+      scenePass.autoClearDepth = !this.earlyZ; if (!this.earlyZ) return was(frame);
+      const render = r.render; r.render = (scene, camera) => {
+        r.render = render; const a = prePass.renderTarget.depthTexture, b = scenePass.renderTarget.depthTexture, { width, height } = a.image;
+        if (b.image.width !== width || b.image.height !== height || !b._mine) { b.image.width = width; b.image.height = height; b.format = a.format; b.type = a.type; b.needsUpdate = true; b._mine = true; }
+        r.copyTextureToTexture(a, b); return render.call(r, scene, camera);
+      };
+      try { return was(frame); } finally { r.render = render; }
+    };
   }
 
   setPreset(name) {
@@ -187,7 +247,12 @@ export class Gfx {
     this.resize();
   }
 
-  get renderScale() { return Math.min(this.preset.scale, Math.sqrt(this.preset.maxPixels / Math.max(1, (this.cssW || 1) * (this.cssH || 1)))) * this.dynScale; }
+  get renderScale() { return Math.min(this.preset.scale, Math.sqrt(this.preset.maxPixels / Math.max(1, (this.cssW || 1) * (this.cssH || 1)))) * this.userScale * this.dynScale; }
+
+  // ---- the settings page
+  setSharp(k) { this.sharpness.value = k > 0.01 ? -Math.log2(Math.min(1, k)) : 40; }
+  setMotionBlur(on) { this.blurK.value = on ? 1 : 0; }
+  setScale(k) { k = Math.max(0.5, Math.min(1, k || 1)); if (k === this.userScale) return; this.userScale = k; this.dynScale = 1; if (this.renderer) this.resize(); }
 
   resize() {
     const w = Math.max(1, this.canvas.clientWidth | 0), h = Math.max(1, this.canvas.clientHeight | 0);
@@ -205,7 +270,7 @@ export class Gfx {
     this.frameMs += (Math.min(dtMs, this.frameMs * 2 + 2) - this.frameMs) * 0.05;                 // one long frame says nothing about the graphics card
     if (params.fixedRes || this.preset.minScale >= 1) return;
     this._sinceResChange += dtMs; this._slow = this.frameMs > 17.6 ? Math.min(4000, (this._slow || 0) + Math.min(dtMs, 60)) : Math.max(0, (this._slow || 0) - dtMs * 2);
-    const floor = this.preset.minScale / this.preset.scale;
+    const floor = Math.min(1, this.preset.minScale / (this.preset.scale * this.userScale));
     let next = this.dynScale;
     // Too slow: go straight to the scale that should fit (each change rebuilds the buffers, so few big steps beat
     // many small ones). Faster than needed for a good while: one careful step back up.

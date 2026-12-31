@@ -250,7 +250,7 @@ export class Gear {
   }
   // ---- the shield on his arm; while it is drawn or put away it travels between his back and his fist
   _shield(m) {
-    const app = this.app, p = app.player, r = this.rig, mv = r.move, b = this.held0 || (this.held0 = new THREE.Object3D()), lv = this.lv.bulwark; m.scale.setScalar(1); r.placeL(m); const go = mv?.name === 'draw' ? cl((mv.t - 0.13) / 0.15) : mv?.name === 'away' ? 1 - cl((mv.t - 0.22) / 0.16) : 1; if (go < 1) { b.position.copy(m.position); b.quaternion.copy(m.quaternion); this._onBack('bulwark', m); const e = go * go * (3 - 2 * go); m.position.lerp(b.position, e); m.quaternion.slerp(b.quaternion, e); this._body(app.hero, 'spine1', 'neck', 'upperarm_l', 'upperarm_r'); m.position.addScaledVector(X, -0.28 * Math.sin(e * Math.PI)); m.scale.setScalar(0.74 + 0.26 * e); m.updateMatrixWorld(true); }
+    const app = this.app, p = app.player, r = this.rig, mv = r.move, b = this.held0 || (this.held0 = new THREE.Object3D()), lv = this.lv.bulwark; m.scale.setScalar(1); r.placeL(m); const go = mv?.name === 'draw' ? cl((mv.t - 0.13) / 0.15) : mv?.name === 'away' ? 1 - cl((mv.t - 0.22) / 0.16) : 1; if (go < 1) { b.position.copy(m.position); b.quaternion.copy(m.quaternion); this._onBack('bulwark', m); const e = go * go * (3 - 2 * go); m.position.lerp(b.position, e); m.quaternion.slerp(b.quaternion, e); this._body(app.hero, 'spine1', 'neck', 'upperarm_l', 'upperarm_r'); m.position.addScaledVector(X, -0.28 * Math.sin(e * Math.PI)); m.scale.setScalar(0.12 + 0.88 * e); m.updateMatrixWorld(true); }
     if (this.cover && lv > 1 && this.wing) { const w = this.wing, R = this.area * 0.42, y = app.hero.root.rotation.y, fx = -Math.sin(y), fz = -Math.cos(y); w.visible = true; w.position.set(p.view.x + fx * (0.6 - R), p.view.y + 1, p.view.z + fz * (0.6 - R)); w.rotation.y = y + Math.PI; w.scale.set(R, 1 + 0.12 * lv, R); w.material.opacity = app.guard.k * (0.3 + 0.4 * app.guard.jolt + 0.02 * Math.sin(app.time * 5)); }
   }
   // ---- the chain: its weight swings and falls like a real one; a blow carries it round in an arc
@@ -261,29 +261,18 @@ export class Gear {
       else { const L = 0.52, k = Math.min(4, Math.ceil(dt / 0.008)), q = dt / k; for (let i = 0; i < k; i++) { W.v.y -= 12 * q; W.v.multiplyScalar(Math.exp(-q * 1.5)); W.p.addScaledVector(W.v, q); C.copy(W.p).sub(hand); const d = C.length() || 1; if (d > L) { C.divideScalar(d); W.p.copy(hand).addScaledVector(C, L + (d - L) * Math.exp(-q * 60)); const o = W.v.dot(C) - (p.vel.x * C.x + p.vel.y * C.y + p.vel.z * C.z); if (o > 0) W.v.addScaledVector(C, -o); } if (d > 6) W.p.copy(hand).y -= L; } const lo = p.view.y + 0.10; if (p.mode === 'ground' && W.p.y < lo) { W.p.y = lo; W.v.y = Math.abs(W.v.y) * 0.2; } } }
     this._links(hand, W.p, 0, axis, W.b); m.position.copy(W.p); this._along(m.quaternion, X.copy(W.p).sub(hand).addScaledVector(W.b, taut * -1.2)); if (p.speed > 25 && !taut) { W.v.lerp(p.vel, 1 - Math.exp(-dt * 9)); }
   }
-  /* wound up, it hangs on his right hip */
-  _coil(show) {
-    let G = this.hipG; if (!G) { G = this.hipG = new THREE.Group(); const N = 84, L = this.set.links(N), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v = V3(), s = V3().setScalar(1), t = V3(), t1 = V3(); for (let i = 0; i < N; i++) { const at = (j, o) => { const u = j / N, a = u * 6.2832 * 6, r = 0.074 + 0.012 * Math.sin(u * 47) + 0.006 * Math.sin(u * 23 + 1); return o.set((u - 0.5) * 0.055 + 0.008 * Math.sin(u * 61), Math.cos(a) * r * 1.45 - 0.05, Math.sin(a) * r); }; at(i + 0.5, v); at(i + 1, t); at(i, t1); t.sub(t1).normalize(); q.setFromUnitVectors(FWD, t).multiply(q2.setFromAxisAngle(FWD, i % 2 * Math.PI / 2)); L.setMatrixAt(i, M.compose(v, q, s)); } L.count = N; L.instanceMatrix.needsUpdate = true; G.add(L); this.app.gfx.scene.add(G); }
-    G.visible = show; const m = this.m.skychain || this._make('skychain'); m.visible = show; this.hung = show; if (!show) return; this._body(this.app.hero, 'pelvis', 'spine1', 'thigh_l', 'thigh_r'); G.position.copy(A).addScaledVector(X, 0.205).addScaledVector(Y, 0.02).addScaledVector(Z, 0.02); basis(G.quaternion, X, Y, Z); m.scale.setScalar(0.8); m.position.copy(G.position).addScaledVector(Y, -0.20).addScaledVector(X, 0.022); this._along(m.quaternion, C.copy(Y).negate().addScaledVector(Z, 0.12).addScaledVector(X, 0.10));
-  }
-  /* seen from behind, the chain on his hip is drawn a hand's breadth deeper along the line of sight: it keeps its place in the picture and stays under the cape */
-  tuck(cam) {
-    const G = this.hipG; if (!this.hung || !G?.visible) return; this.hung = false; A.copy(G.position).sub(cam.position); const d = A.length(); if (d < 0.5) return; A.divideScalar(d); const w = cl((0.1 - A.dot(Z.set(0, 0, 1).applyQuaternion(G.quaternion))) / 0.35); if (w > 0) for (const o of [G, this.m.skychain]) o.position.addScaledVector(A, 0.07 * w);
-  }
   /* a frame that moves with his hips or his chest: X to his right, Y up his spine, Z behind him */
   _body(H, up0, up1, l, r) { const n = H.bones; n[up0].getWorldPosition(A); n[up1].getWorldPosition(B); Y.copy(B).sub(A).normalize(); X.copy(n[r].getWorldPosition(C)).sub(n[l].getWorldPosition(B)); X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y); return A; }
-  // ---- what he does not hold hangs on him: the sword in its scabbard on his left hip, one big thing across his back
+  // ---- what he has not taken out is not seen; the scabbard hangs on his left hip while the sword is out
   _stow(k, dt) {
-    const app = this.app, H = app.hero, n = H.bones, show = H.root.visible !== false && !!n.pelvis, own = this.lv; if (own.sunblade > 0) {
-      const s = this.m.sheath || this._make('sheath'), b = this.m.sunblade || this._make('sunblade'); s.visible = show; if (show) {
+    const app = this.app, H = app.hero, n = H.bones, show = H.root.visible !== false && !!n.pelvis, own = this.lv, q = this.sel; if (own[q] > 0 && !this.m[q]) { this._make(q); if (q === 'sunblade' && !this.m.sheath) this._make('sheath'); }          /* ready before he reaches for it */ if (own.sunblade > 0 && k !== 'sunblade') this._dark(dt); if (own.sunblade > 0 && k === 'sunblade') {          /* only what he has taken out is seen on him: the scabbard comes and goes with the sword */
+      const s = this.m.sheath || this._make('sheath'); s.visible = show; if (show) {
         const p = app.player; this._body(H, 'pelvis', 'spine1', 'thigh_l', 'thigh_r'); if (p.mode === 'ground') { Y.y += 1.6; Y.normalize(); X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y); } /* it hangs: his hips tilt more than it does */ const v = cl((p.speed - 5) / 22), g = p.mode === 'ground' ? 0 : 1, sway = Math.sin(app.time * 7.5) * 0.03 * cl(p.speed / 6) * (1 - g); this.sv = (this.sv || 0) + (v - (this.sv || 0)) * (1 - Math.exp(-dt * 5)); const w = this.sv, back = 0.62 * (1 - w) + (0.10 + 0.55 * (1 - g)) * w + sway, side = 0.12, down = 0.86 * (1 - w) + 1.0 * w;
         C.copy(X).multiplyScalar(-side).addScaledVector(Y, -down).addScaledVector(Z, back).normalize(); /* along the scabbard */ const at = this.hip || (this.hip = V3()); at.copy(A).addScaledVector(X, -0.212).addScaledVector(Y, 0.105).addScaledVector(Z, -0.045); if (p.mode === 'ground') { const low = at.y + C.y * 1.2 - p.view.y; if (low < 0.06) { C.y = (0.06 - (at.y - p.view.y)) / 1.2; C.normalize(); } }
         const zz = HAND_Z.copy(C), xx = B.copy(Y).addScaledVector(zz, -Y.dot(zz)).normalize(); C.crossVectors(zz, xx); s.quaternion.setFromRotationMatrix(M.makeBasis(xx, C, zz)); s.position.copy(at).addScaledVector(zz, -0.166); s.scale.setScalar(1); s.updateMatrixWorld(true);
       }
-      if (k !== 'sunblade') { b.visible = show; if (b.level) b.level(own.sunblade); if (show) { b.position.copy(s.position); b.quaternion.copy(s.quaternion); b.scale.setScalar(1); } this._dark(dt); }
     }
-    if (own.skychain > 0 || this.hipG) this._coil(show && own.skychain > 0 && k !== 'skychain'); if (k === 'skychain' && this.m.skychain) this.m.skychain.visible = show; if (own.gauntlets > 0 && this.sel === 'gauntlets' && k !== 'gauntlets') { const m = this.m.gauntlets || this._make('gauntlets'); m.visible = show; if (show) { m.level(own.gauntlets); m.glow.emissiveIntensity = 0.22; this._gloves(m, dt, false); } }
-    const w = this.back; if (w && own[w] > 0 && k !== w) this._onBack(w, this.m[w] || this._make(w), show);
+    if (k === 'skychain' && this.m.skychain) this.m.skychain.visible = show;
   }
   /* across his back, over the cape: the shield flat, the spear and the hammer from the left hip to the right shoulder */
   _onBack(w, o, show = true) {
@@ -292,7 +281,7 @@ export class Gear {
   }
   // ---- the spear and the hammer in his hands
   _shaft(m, k) {
-    const r = this.rig, mv = r.move, b = this.held0 || (this.held0 = new THREE.Object3D()); m.scale.setScalar(1); r.place(m); if (mv?.name === 'draw' && mv.t < 0.30 || mv?.name === 'away' && mv.t > 0.30) { b.position.copy(m.position); b.quaternion.copy(m.quaternion); this._onBack(k, m); const u = mv.name === 'draw' ? cl((mv.t - 0.17) / 0.13) : 1 - cl((mv.t - 0.30) / 0.12), e = u * u * (3 - 2 * u); m.position.lerp(b.position, e); m.quaternion.slerp(b.quaternion, e); m.scale.setScalar(1); m.updateMatrixWorld(true); }
+    const r = this.rig, mv = r.move, b = this.held0 || (this.held0 = new THREE.Object3D()); m.scale.setScalar(1); r.place(m); if (mv?.name === 'draw' && mv.t < 0.30 || mv?.name === 'away' && mv.t > 0.30) { b.position.copy(m.position); b.quaternion.copy(m.quaternion); this._onBack(k, m); const u = mv.name === 'draw' ? cl((mv.t - 0.17) / 0.13) : 1 - cl((mv.t - 0.30) / 0.12), e = u * u * (3 - 2 * u); m.position.lerp(b.position, e); m.quaternion.slerp(b.quaternion, e); m.scale.setScalar(1 - 0.88 * e * e * e); m.updateMatrixWorld(true); }          /* small at his back: it appears there and is gone there */
   }
   /* the daylight is out: nothing glows, the borrowed lamp goes back */
   _dark() { SURF.core.value = 0.10; SURF.front.value = -1; if (this.sun && this.sunOn) { this.sunOn = false; this.sun.blade(this.foot, this.foot, 0, 1); this.sun.sweep(this.app.time, this.foot, this.tip, false, 0.01); } const ph = this.app.phone; if (ph?.lent) { ph.lent = false; ph.light.color.setHex(0xbfd4ff); ph.light.distance = 1.3; ph.light.intensity = 0; } }

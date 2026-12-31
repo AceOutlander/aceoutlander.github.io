@@ -373,15 +373,18 @@ class App {
     this.worstMs = Math.max(this.worstMs || 0, dtMs);
     this.weather.frame(fdt); this.daytime.frame(fdt); this.silo?.lights(); this.sky.update(); this.nightlights.frame();
     const undo = this.warming ? this.snaps.openAll() : null;
-    this.cape.frame(this.menu.screen === 'suits' || this.photo.on ? dtMs / 1000 : mine); if (this.cape.kind) this.gear.tuck(this.gfx.camera);          /* last of all: the cape is sewn to the pose that is about to be drawn */
+    this.cape.frame(this.menu.screen === 'suits' || this.photo.on ? dtMs / 1000 : mine);          /* last of all: the cape is sewn to the pose that is about to be drawn */
     this.gfx.render(dtMs);
     undo?.();
     this.photo.after(); this.slots.after(); this.hitView.frame();
     this.snaps.frame();                     // after the main picture: before it, the engine rebuilds its shadow shaders
     this.vehicles.endFrame(); this.propGfx.endFrame();
     this._fpsN++; this._fpsT += dtMs;
-    if (this._fpsT >= 500) { this.fps = this._fpsN * 1000 / this._fpsT; this._fpsN = 0; this._fpsT = 0; }
+    this._fpsW = Math.max(this._fpsW || 0, dtMs);
+    if (this._fpsT >= 500) { this.fps = this._fpsN * 1000 / this._fpsT; if (this._fpsEl) this._fpsEl.textContent = `${Math.round(this.fps)} fps · ${Math.round(this._fpsW)} ms`; this._fpsN = 0; this._fpsT = 0; this._fpsW = 0; }
   }
+  // the small counter from the settings page: frames per second, and the longest frame of the last half second
+  fpsBox(on) { if (on && !this._fpsEl) { this._fpsEl = Object.assign(document.createElement('div'), { className: 'fps-box' }); document.body.append(this._fpsEl); } else if (!on && this._fpsEl) { this._fpsEl.remove(); this._fpsEl = null; } }
 
   start() {
     this.gfx.renderer.setAnimationLoop(t => this.loop(t));

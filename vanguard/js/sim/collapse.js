@@ -70,7 +70,7 @@ export class Collapse {
     if (f.stage === 1 && s > 0.5) { f.stage = 2; f.warnT = app.time; app.crowd.alarm(b.x, b.z, Math.max(b.w, b.d) * 0.6 + 48, 2); app.audio?.scream(b.x, 1.6, b.z); app.hud?.toast('Police radio', `Structure failing, ${app.placeName?.(b.x, b.z) || 'downtown'}. Get everybody out of there.`, 'radio'); }
     // the people inside run for the doors
     if (f.stage >= 2 && b.units && f.out < Math.min(16, 4 + b.floors)) { f.outT = (f.outT || 0) - dt; if (f.outT <= 0) { f.outT = 0.35 + Math.random() * 0.5; const doors = b.units.filter(u => u.door), u = doors[Math.floor(Math.random() * doors.length)], C = app.crowd; if (u && C.list.length < (C.limit || 400) + 24) { const p = app.shops.at(u, (u.door.x0 + u.door.x1) / 2, 0.9), ag = C._add(u.blk, p[0], p[1], Math.atan2(u.nx, u.nz), C.S.WALK, {}); if (ag) { ag.fx = b.x; ag.fz = b.z; C._flee(ag, 2, 0); } f.out++; } else f.out = 99; } }
-    if (f.s >= 1 && !(f.hold > app.time)) { this.start(b, f); return; }
+    if (f.s >= 1 && !(f.hold > app.time)) { if (this._ready(b, f)) { f.y = f.pre.y; f.nx = f.pre.nx; f.nz = f.pre.nz; this.start(b, f); } return; }
     if (f.s <= 0.001 && f.heat <= 0) this.weak.delete(b);
   }
 
@@ -83,7 +83,30 @@ export class Collapse {
     return a;
   }
 
-  _build(b, from) {
+  _build(b, from) { const g = this._pieces(b, from); let r; do r = g.next(); while (!r.done); return r.value; }
+  // The same work in small bites while the building groans, so no single frame has to do it all: the pieces, their shapes on the graphics card,
+  // then the hill. True when everything is ready.
+  _ready(b, f) {
+    // the world may take several steps in one picture: one bite each picture
+    let q = f.pre; const pic = this.app.gfx.renderer.info.frame; if (q && q.pic === pic) return false;
+    if (!q) {
+      const c = this._cutOf(b, f), F = { b, all: c.all, cut: b.base + c.cut, lx: c.lx, lz: c.lz }, self = this;
+      q = f.pre = { y: f.y, nx: f.nx, nz: f.nz, from: c.from, F, cut: F.cut, gen: (function* () {
+        const built = yield* self._pieces(b, c.from), A = self.app.gfx.renderer._attributes; let n = 0; yield 1;
+        if (A) for (const m of built.meshes) { const g = m.geometry; for (const a of [...Object.values(g.attributes), g.index]) { A.update(a, a === g.index ? 2 : 1); if ((n += a.array.byteLength) > 260000) { n = 0; yield 1; } } }
+        yield 1; self._hill(F); yield 1; return built;
+      })() };
+    }
+    const t0 = performance.now(); this._cut = q.cut; q.pic = pic;
+    for (;;) { const r = q.gen.next(); if (r.done) { q.built = r.value; return true; } if (r.value || performance.now() - t0 > 3) return false; }
+  }
+  _cutOf(b, f) {
+    const len = Math.hypot(f.nx, f.nz) || 1; let lx = f.nx / len, lz = f.nz / len; if (!lx && !lz) lx = 1;
+    // where it gives way: at the cut, or right at the bottom when that is not far below
+    let cut = Math.max(0, f.y - b.base); const all = cut < Math.max(b.groundH + b.floorH * 1.5, b.height * 0.42), stump = all ? 0 : b.groundH + Math.max(1, Math.round((cut - b.groundH) / b.floorH)) * b.floorH; if (!all) cut = stump; else cut = Math.min(cut, b.groundH);
+    return { lx, lz, all, stump, cut, from: all ? 0 : Math.max(b.groundH, stump - b.floorH) };
+  }
+  *_pieces(b, from) {
     const list = [], F = { pos: [], nor: [], fuv: [], fid: [], pc: [], pe: [], idx: [] }, K = { pos: [], nor: [], pc: [], kc: [], idx: [] }, col = (COLOR[b.st.wall] || COLOR.concrete), H = b.height - from;
     const area = b.faces.reduce((s, f) => s + f.len * Math.max(0, f.vol.y1 - Math.max(f.vol.y0, from)), 0), fl = b.floorH, step = Math.max(1, Math.round(Math.sqrt(area / 420) / fl)), ph = step * fl, pw = Math.max(4.5, ph * 1.05);
     const piece = (x, y, z, hx, hy, hz, type) => { list.push({ x, y, z, cx: x, cy: y, cz: z, hx, hy, hz, type, r: Math.max(hx, hy, hz), vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, qx: 0, qy: 0, qz: 0, qw: 1, st: 0, t: 0, loose: 0, up: y > this._cut, k: Math.random() }); return list.length - 1; };
@@ -106,11 +129,11 @@ export class Collapse {
     for (const f of b.faces) { const y0 = Math.max(f.vol.y0, from), y1 = f.vol.y1; if (y1 - y0 < 0.5) continue; const nu = Math.max(1, Math.round(f.len / pw)), ny = Math.max(1, Math.round((y1 - y0) / ph)), du = f.len / nu, dy = (y1 - y0) / ny;
       for (let i = 0; i < nu; i++) for (let j = 0; j < ny; j++) { const u0 = i * du, v0 = y0 + j * dy, um = u0 + du / 2, vm = v0 + dy / 2, p = piece(f.a[0] + f.t[0] * um - f.n[0] * 0.2, b.base + vm, f.a[1] + f.t[1] * um - f.n[2] * 0.2, Math.abs(f.t[0]) * du / 2 + 0.2, dy / 2, Math.abs(f.t[1]) * du / 2 + 0.2, 0), n = f.n, t = f.t;
         const V = (a, y) => [t[0] * a + n[0] * 0.2, y, t[1] * a + n[2] * 0.2], o = F.pos.length / 3; for (const [a, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { F.pos.push(...V(a * du / 2, y * dy / 2)); F.nor.push(...n); F.fuv.push(um + a * du / 2, vm + y * dy / 2, f.len, f.nBays); if (f.rect) F.fid.push(b.index, f.fi, f.rect.x, f.rect.y - f.vol.y0 * 2); else F.fid.push(b.index, f.fi, -1e5, 0); F.pc.push(p); F.pe.push(a, y); } F.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
-        plate(p, t, n, du / 2 - 0.15, dy / 2 - 0.12, -0.22, 0.14, Math.random() < 0.3 ? col : grey()); } }
+        plate(p, t, n, du / 2 - 0.15, dy / 2 - 0.12, -0.22, 0.14, Math.random() < 0.3 ? col : grey()); yield 0; } }
     // floors: every storey, or every second and third in a tall one
     const cells = Math.max(6, Math.sqrt(b.w * b.d * (H / (fl * step)) / 300)), slab = [0.52, 0.5, 0.46];
     for (let k = Math.ceil((from - b.groundH) / fl / step) * step; k <= b.floors; k += step) { const y = b.groundH + k * fl; if (y < from + 0.5) continue; const vol = b.volumes.find(v => y <= v.y1 + 0.01 && y > v.y0 + 0.01) || b.volumes[0], W = vol.w - 1, D = vol.d - 1, nx = Math.max(1, Math.round(W / cells)), nz = Math.max(1, Math.round(D / cells));
-      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const hx = W / nx / 2 * 0.97, hz = D / nz / 2 * 0.97, p = piece(b.x - W / 2 + (i + 0.5) * W / nx, b.base + y - 0.17, b.z - D / 2 + (j + 0.5) * D / nz, hx, 0.17, hz, 1); plate(p, null, null, hx, hz, -0.17, 0.17, grey(), true); void slab; } }
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const hx = W / nx / 2 * 0.97, hz = D / nz / 2 * 0.97, p = piece(b.x - W / 2 + (i + 0.5) * W / nx, b.base + y - 0.17, b.z - D / 2 + (j + 0.5) * D / nz, hx, 0.17, hz, 1); plate(p, null, null, hx, hz, -0.17, 0.17, grey(), true); void slab; yield 0; } }
     // columns and beams
     for (let i = 0, n = Math.min(70, 14 + H * 0.7 | 0); i < n; i++) { const L = 1.6 + Math.random() * 2.6, r = 0.12 + Math.random() * 0.16, p = piece(b.x + (Math.random() - 0.5) * (b.w - 4), b.base + from + 2 + Math.random() * (H - 4), b.z + (Math.random() - 0.5) * (b.d - 4), r, L, r, 2); box(p, [1, 0], [0, 0, 1], -r, r, -L, L, -r * 0.7, r * 0.7, Math.random() < 0.5 ? [0.2, 0.09, 0.06] : [0.5, 0.48, 0.44], false); }
     const n = list.length, a = this._alloc(Math.min(n, MAX)); for (const G of [F, K]) for (let i = 0; i < G.pc.length; i++) G.pc[i] += a;
@@ -122,21 +145,18 @@ export class Collapse {
 
   start(b, f = this._state(b)) {
     if (b.down || b.immune) return; const app = this.app, BU = app.buildings; this.weak.delete(b); b.down = true;
-    const len = Math.hypot(f.nx, f.nz) || 1; let lx = f.nx / len, lz = f.nz / len; if (!lx && !lz) lx = 1;
-    // where it gives way: at the cut, or right at the bottom when that is not far below
-    let cut = Math.max(0, f.y - b.base); const all = cut < Math.max(b.groundH + b.floorH * 1.5, b.height * 0.42); const stump = all ? 0 : b.groundH + Math.max(1, Math.round((cut - b.groundH) / b.floorH)) * b.floorH; if (!all) cut = stump; else cut = Math.min(cut, b.groundH);
-    this._cut = b.base + cut; const from = all ? 0 : Math.max(b.groundH, stump - b.floorH), built = this._build(b, from), H = b.height - cut;
+    const { lx, lz, all, stump, cut, from } = this._cutOf(b, f); this._cut = b.base + cut; const built = f.pre?.built && f.pre.from === from ? f.pre.built : this._build(b, from), H = b.height - cut;
     BU.hurt(b, { cut: from, heat: f.heat, crack: 1, sx: 0, sz: 0 }); BU.strip(b, from);
     const reach = Math.abs(lx) * b.w / 2 + Math.abs(lz) * b.d / 2;
     const F = { b, ...built, all, stump: b.base + stump, from: b.base + from, cut: b.base + cut, lx, lz, px: b.x + lx * reach * 0.45, pz: b.z + lz * reach * 0.45, th: 0, om: 0, drop: 0, dv: 0, t: 0, H, landed: 0, done: false, snd: 0, dustT: 0, heat: f.heat, live: built.n, people: 0, hitT: 0, x: f.x, z: f.z, slow: 0 };
-    for (const m of F.meshes) app.gfx.scene.add(m); this.falls.push(F); this._hill(F);
+    for (const m of F.meshes) app.gfx.scene.add(m); this.falls.push(F); if (f.pre?.F.h) { const { b: b0, all: a0, cut: c0, lx: x0, lz: z0, ...hill } = f.pre.F; Object.assign(F, hill); f.pre = null; void b0; void a0; void c0; void x0; void z0; } else { f.pre = null; this._hill(F); }
     // rows left standing on the stump: broken teeth
     if (!all) for (const p of F.list) if (p.cy < F.stump + 0.2) { p.st = 4; p.loose = 1; if (p.type === 1 && p.cy > F.stump - 1) p.loose = 0.3; }
     F.kept = F.list.filter(p => p.st === 4).length; for (let i = 0; i < F.n; i++) this._write(F, i, true);
     // what stood on it and in it
     for (const q of b.boxes || []) { if (all || q.minY >= F.stump - 0.5) { q.off = true; app.physics.refresh(q); } else if (q.maxY > F.stump) { q.maxY = F.stump; app.physics.refresh(q); } }
     const inside = (x, z, r) => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r, props = app.props; let n = 0;
-    for (const p of [...props.list]) { if (!(inside(p.x, p.z, 0.6) || (p.wall && p.on === b && p.st === 0)) || p.y < F.from + 1 || p.st === 3) continue;      /* p.wall: hung on this building's wall, and a pot on its balcony stands a metre out from it */ if (n++ < 10 && !p.sp.flat) { props.free(p, (Math.random() - 0.5) * 3 + lx * 3, 1, (Math.random() - 0.5) * 3 + lz * 3, 2); } else props.remove(p); }
+    for (const p of props.list.filter(p => (Math.abs(p.x - b.x) < b.w / 2 + 3 && Math.abs(p.z - b.z) < b.d / 2 + 3) || p.on === b)) { if (!(inside(p.x, p.z, 0.6) || (p.wall && p.on === b && p.st === 0)) || p.y < F.from + 1 || p.st === 3) continue;      /* p.wall: hung on this building's wall, and a pot on its balcony stands a metre out from it */ if (n++ < 10 && !p.sp.flat) { props.free(p, (Math.random() - 0.5) * 3 + lx * 3, 1, (Math.random() - 0.5) * 3 + lz * 3, 2); } else props.remove(p); }
     if (all) app.shops.demolish(b);
     // everyone still inside
     const warned = f.warnT ? app.time - f.warnT : 0, live = b.floors * b.w * b.d * (b.homes ? 0.0032 : 0.0055) * (all ? 1 : Math.max(0.15, (b.height - stump) / b.height)); F.people = f.people ?? Math.max(1, Math.round(live * (0.25 + 0.75 * Math.exp(-warned / 14))));

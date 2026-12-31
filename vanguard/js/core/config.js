@@ -17,6 +17,7 @@ export const params = {
   save: q.has('save'),                   // keep progress even in automated checks
   nocap: q.has('nocap'),                 // no frame limit (measurements)
   fixedRes: q.has('fixedres'),           // switch dynamic resolution off
+  noEarlyZ: q.has('noearlyz'),           // draw the city the old way (comparisons)
   muted: q.has('mute') || window.__testMuted === true,
 };
 
@@ -35,7 +36,7 @@ export const PRESETS = {
     crowd: 170, traffic: 58, debris: 240, particles: 0.75, drawDist: 0.85, interiorDetail: 1,
   },
   high: {
-    label: 'High', maxPixels: 7.6e6, scale: 1.0, minScale: 0.75, aa: 'traa', ao: true, aoScale: 0.5, bloom: true, shafts: true, motionBlur: true,
+    label: 'High', maxPixels: 7.6e6, scale: 1.0, minScale: 0.9, aa: 'traa', ao: true, aoScale: 0.5, bloom: true, shafts: true, motionBlur: true,
     shadowSize: 2048, cascades: 4, shadowFar: 450, reflections: 2, anisotropy: 8,
     crowd: 280, traffic: 88, debris: 360, particles: 1, drawDist: 1, interiorDetail: 1,
   },

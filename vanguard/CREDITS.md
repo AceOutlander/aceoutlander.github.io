@@ -116,5 +116,6 @@ source page and licence: [CREDITS_SOUND.md](CREDITS_SOUND.md).
 ## Code
 - three.js (MIT), `lib/three/LICENSE`
 - Rapier physics (Apache 2.0), `lib/rapier/LICENSE`
+- The light sharpening follows the RCAS method of AMD FidelityFX (MIT)
 
 The furniture he can buy for his home (60 pieces, `assets/props/props_home*`, `js/gfx/furniture.js`) is original work, modelled in Blender for this game (the marble bust is cast from the hero model above); the pictures on the canvases are drawn by the game.

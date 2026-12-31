@@ -25,7 +25,7 @@ export class Shops {
   build(scene, env, rooms) {
     const M = this.materials = shopMaterials(env, this.tex, signTexture(), rooms), blocks = new Map(), no = noMesher(), fars = new Map(); this.sets = []; this.scene = scene; this.no = no;
     // everywhere: the pictures behind the panes. The fronts themselves are built when he comes near (stream).
-    for (const u of this.units) { if (!blocks.has(u.blk)) blocks.set(u.blk, []); blocks.get(u.blk).push(u); const fk = Math.floor(u.blk.cx / 348) + ',' + Math.floor(u.blk.cz / 328); let F = fars.get(fk); if (!F) fars.set(fk, F = paneMesher()); const v0 = F.pos.length / 3; buildFront(u, no, F, no); u.farV = [F, v0, F.pos.length / 3]; }
+    for (const u of this.units) { if (!blocks.has(u.blk)) blocks.set(u.blk, []); blocks.get(u.blk).push(u); const fk = 'all'; let F = fars.get(fk); if (!F) fars.set(fk, F = paneMesher()); const v0 = F.pos.length / 3; buildFront(u, no, F, no); u.farV = [F, v0, F.pos.length / 3]; }
     const mesh = (m, mat, name, shadow, order = 0) => { if (!m.idx.length) return null; const o = new THREE.Mesh(m.geometry(), mat); o.name = name; o.castShadow = shadow; o.receiveShadow = true; o.renderOrder = order; scene.add(o); return o; };
     this._mesh = mesh; for (const F of fars.values()) { const o = mesh(F, M.far, 'shop_far', false); if (o) { o.receiveShadow = false; F.geo = o.geometry; } }
     for (const [blk, list] of blocks) this.sets.push({ blk, list, x: blk.cx, z: blk.cz, r: Math.hypot(blk.x1 - blk.x0, blk.z1 - blk.z0) / 2, on: false, job: null, front: null, glass: null, room: null });
@@ -147,7 +147,7 @@ export class Shops {
       // which meshes are worth drawing
       for (const s of this.sets) { if (s.wait) continue; const d = Math.hypot(s.x - c.x, s.z - c.z) - s.r, any = s.list.some(u => u.state || u.wrecked); if (s.front) { s.front.visible = d < 420; s.front.castShadow = d < 70; } if (s.glass) s.glass.visible = any; if (s.room) s.room.visible = any; }
     }
-    this.stream(c.x, c.z); this._traffic(dt); for (const u of this.real) if (u.todo >= 0) { this._more(u, 26); break; }
+    /* building goes on in quiet frames; a frame that is late already is left alone, but never two in a row */ this._usual = (this._usual || dt) + (dt - (this._usual || dt)) * 0.05; if (dt < this._usual * 1.3 + 0.001 || this._waited) { this._waited = false; this.stream(c.x, c.z); } else this._waited = true; this._traffic(dt); for (const u of this.real) if (u.todo >= 0) { this._more(u, 26); break; }
     if (this.queue && this.queue.length) this.furnish(this.queue.shift());
     // soft shadows under furniture and people
     const K = app.contact; if (K) {

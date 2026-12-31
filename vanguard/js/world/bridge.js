@@ -6,8 +6,8 @@ export function buildBridge(city, scene, mat) {
   const z = city.zs[BRIDGE.row], x0 = city.xs[0] - AVE_HALF, half = BRIDGE.half, W = half + 2.1, L = BRIDGE.len, [T1, T2] = BRIDGE.towers, X = s => x0 - s, H = bridgeHeight, steel = [0.33, 0.12, 0.075], dark = [0.055, 0.055, 0.06], top = BRIDGE.towerH, meshes = [], solids = [];
   const flush = (k, n) => { const m = k.mesh(mat, n); if (m) { scene.add(m); meshes.push(m); } };
   // the road and its kerbs, in pieces so what is out of sight is not drawn
-  for (let a = 0; a < L; a += 200) {
-    const k = new Kit(); for (let s = a; s < Math.min(L, a + 200); s += 10) {
+  for (let a = 0; a < L; a += 400) {
+    const k = new Kit(); for (let s = a; s < Math.min(L, a + 400); s += 10) {
       const e = Math.min(L, s + 10), ha = H(s) + 0.02, hb = H(e) + 0.02, A = X(s), B = X(e), dk = s > 40;
       k.paint(dark, 0, 0.92).quad([B, hb, z + half], [A, ha, z + half], [A, ha, z - half], [B, hb, z - half]);
       k.paint([0.55, 0.54, 0.5], 0, 0.7); for (const y of [-0.16, 0.16]) k.quad([B, hb + 0.012, z + y + 0.06], [A, ha + 0.012, z + y + 0.06], [A, ha + 0.012, z + y - 0.06], [B, hb + 0.012, z + y - 0.06]); if ((s / 10) % 2 === 0) for (const y of [-4.1, 4.1]) k.quad([B + 4, hb + 0.012, z + y + 0.07], [A, ha + 0.012, z + y + 0.07], [A, ha + 0.012, z + y - 0.07], [B + 4, hb + 0.012, z + y - 0.07]);
@@ -23,7 +23,7 @@ export function buildBridge(city, scene, mat) {
       solids.push([B - 0.01, Math.min(ha, hb) - 1, z - W - 0.2, A, Math.min(ha, hb) + 0.02, z + W + 0.2]);
     }
     // piers under the approach
-    for (let s = a; s < a + 200; s += 66) if (s > 90 && (s < T1 - 60 || s > T2 + 60) && s < L - 30) { k.paint([0.32, 0.31, 0.29], 1, 0.9); const y = H(s) - 5.4; if (y > 2) { for (const q of [-1, 1]) k.box(X(s) - 1.6, -14, z + q * 6.6 - 1.7, X(s) + 1.6, y, z + q * 6.6 + 1.7, 'u'); k.box(X(s) - 1.9, y - 1.8, z - W, X(s) + 1.9, y, z + W, 'u'); solids.push([X(s) - 1.6, -14, z - 8.3, X(s) + 1.6, y, z + 8.3]); } }
+    for (let s = a; s < a + 400; s += 66) if (s > 90 && (s < T1 - 60 || s > T2 + 60) && s < L - 30) { k.paint([0.32, 0.31, 0.29], 1, 0.9); const y = H(s) - 5.4; if (y > 2) { for (const q of [-1, 1]) k.box(X(s) - 1.6, -14, z + q * 6.6 - 1.7, X(s) + 1.6, y, z + q * 6.6 + 1.7, 'u'); k.box(X(s) - 1.9, y - 1.8, z - W, X(s) + 1.9, y, z + W, 'u'); solids.push([X(s) - 1.6, -14, z - 8.3, X(s) + 1.6, y, z + 8.3]); } }
     flush(k, 'bridge_road');
   }
   // towers: two legs that step in as they rise, tied by crossed frames
@@ -35,8 +35,8 @@ export function buildBridge(city, scene, mat) {
   }
   // the cables hang in a parabola between the towers and run straight-ish to the ends, a hanger every ten metres
   const mid = (T1 + T2) / 2, low = H(mid) + 4, sag = s => low + (top - low) * ((s - mid) / ((T2 - T1) / 2)) ** 2, E1 = T1 - 380, E2 = L - 14, side = (s, t, e) => { const u = (s - t) / (e - t), d = H(e) + 1.2; return top + (d - top) * u - 34 * u * (1 - u); }, cab = s => s < T1 ? side(s, T1, E1) : s > T2 ? side(s, T2, E2) : sag(s);
-  for (let a = E1; a < E2; a += 160) {
-    const k = new Kit(); k.paint(steel, 0, 0.5, 0.2); for (const q of [-1, 1]) { const c = z + q * (W + 0.55); for (let s = a; s < Math.min(E2, a + 160); s += 10) { const e = Math.min(E2, s + 10); k.beam([X(s), cab(s), c], [X(e), cab(e), c], 0.86); const y = H(s) - 0.2; if (cab(s) - y > 2 && Math.abs(s - T1) > 5 && Math.abs(s - T2) > 5) k.beam([X(s), y, c], [X(s), cab(s), c], 0.13); } }
+  for (let a = E1; a < E2; a += 480) {
+    const k = new Kit(); k.paint(steel, 0, 0.5, 0.2); for (const q of [-1, 1]) { const c = z + q * (W + 0.55); for (let s = a; s < Math.min(E2, a + 480); s += 10) { const e = Math.min(E2, s + 10); k.beam([X(s), cab(s), c], [X(e), cab(e), c], 0.86); const y = H(s) - 0.2; if (cab(s) - y > 2 && Math.abs(s - T1) > 5 && Math.abs(s - T2) > 5) k.beam([X(s), y, c], [X(s), cab(s), c], 0.13); } }
     flush(k, 'bridge_cable');
   }
   const lamps = []; for (let s = 50; s < L; s += 40) for (const q of [-1, 1]) lamps.push([X(s), H(s) + 0.2, z + q * (W - 0.5), q > 0 ? Math.PI : 0]);

@@ -29,14 +29,13 @@ export class Railway {
       for (const q of [-1, 1]) { const x = X + q * 2.3; k.box(x - 0.09, 8.15, a, x + 0.09, 9.2, b, 'fb'); k.box(x - 0.24, 9.12, a, x + 0.24, 9.2, b, 'fb'); k.box(x - 0.24, 8.15, a, x + 0.24, 8.23, b, 'fb'); for (let z = a + 1; z < b; z += 2.05) k.box(x - 0.2, 8.23, z - 0.05, x + 0.2, 9.12, z + 0.05, 'tu'); k.box(X + q * 0.72 - 0.12, 8.6, a, X + q * 0.72 + 0.12, 9.2, b, 'fb'); const w = X + q * 3.3; k.beam([w, TOP + 0.75, a], [w, TOP + 0.75, b], 0.06); k.beam([w, TOP + 0.3, a], [w, TOP + 0.3, b], 0.045); for (let z = a + 1; z < b; z += 2.05) k.beam([w, 9.1, z], [w, TOP + 0.78, z], 0.055); k.box(Math.min(x, w), 9.16, a, Math.max(x, w), 9.24, b, 'fb'); }
       for (let z = a + 4; z < b; z += 6.15) { k.beam([X - 2.3, 8.35, z], [X + 2.3, 8.35, z], 0.18, 0.3); k.beam([X - 2.3, 8.3, z], [X + 2.3, 8.3, Math.min(b, z + 6.15)], 0.1); }
       k.paint(WOOD, 5, 0.9); for (let z = a + 0.5; z < b; z += 1.15) k.box(X - 2.1, 9.2, z - 0.13, X + 2.1, 9.36, z + 0.13, 'u'); k.paint([0.3, 0.29, 0.28], 0, 0.3, 0.9); for (const q of [-1, 1]) k.box(X + q * 0.72 - 0.04, 9.36, a, X + q * 0.72 + 0.04, TOP, b, 'u'); k.paint([0.16, 0.13, 0.1], 0, 0.6, 0.6).box(X + 1.35, 9.4, a, X + 1.47, 9.56, b, 'u'); this.solids.push([X - 3.35, 8.15, a, X + 3.35, 9.36, b]);
-      if (Math.round((a - this.z0) / 82) % 2) flush();
     }
-    flush(); k.paint(STEEL, 0, 0.55, 0.25);
+    k.paint(STEEL, 0, 0.55, 0.25);
     this.cols.forEach((z, i) => {
       for (const q of [-1, 1]) { const x = X + q * 9.75; k.paint(STEEL, 0, 0.55, 0.25); for (const e of [-1, 1]) { k.box(x - 0.27, 0.1, z + e * 0.25 - 0.03, x + 0.27, 7.1, z + e * 0.25 + 0.03, 'tu'); k.box(x + e * 0.24 - 0.03, 0.1, z - 0.25, x + e * 0.24 + 0.03, 7.1, z + 0.25, 'tu'); } k.box(x - 0.4, 0.1, z - 0.4, x + 0.4, 0.34, z + 0.4, 'u'); k.beam([x, 5.3, z], [x - q * 2.3, 7.3, z], 0.24, 0.3); k.paint([0.62, 0.45, 0.04], 0, 0.7); k.box(x - 0.3, 0.5, z - 0.31, x + 0.3, 0.72, z + 0.31, 'tu'); k.box(x - 0.3, 0.95, z - 0.31, x + 0.3, 1.17, z + 0.31, 'tu'); this.solids.push([x - 0.3, 0, z - 0.3, x + 0.3, 7.2, z + 0.3]); }
       k.paint(STEEL, 0, 0.55, 0.25); k.box(X - 10.1, 7.1, z - 0.06, X + 10.1, 8.15, z + 0.06); k.box(X - 10.1, 8.05, z - 0.3, X + 10.1, 8.15, z + 0.3); k.box(X - 10.1, 7.05, z - 0.3, X + 10.1, 7.15, z + 0.3); this.solids.push([X - 10.1, 7.05, z - 0.3, X + 10.1, 8.15, z + 0.3]); if (i % 12 === 11) flush();
     });
-    flush(); for (const s of this.stops) { this._station(k, s); flush(); }
+    for (const s of this.stops) this._station(k, s);
     for (const [z, d] of [[this.z0, 1], [this.z1, -1]]) { k.paint([0.5, 0.06, 0.03], 0, 0.5); k.box(X - 1.7, 9.4, z - 0.3, X + 1.7, 10.7, z + 0.3); k.paint([0.7, 0.68, 0.62], 0, 0.5); k.box(X - 1.72, 9.9, z - 0.32, X + 1.72, 10.2, z + 0.32); k.paint(STEEL, 0, 0.5, 0.2); for (const q of [-1, 1]) k.beam([X + q * 1.2, 10.5, z], [X + q * 1.2, 9.4, z - d * 2.4], 0.2); k.paint([1, 0.05, 0.02], 6).box(X - 0.2, 10.75, z - 0.1, X + 0.2, 11, z + 0.1); } flush();
     this._train(scene); void zs;
   }

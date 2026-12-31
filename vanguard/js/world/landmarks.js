@@ -8,7 +8,7 @@ export const FT40 = [12.19, 2.59, 2.44];
 
 export function buildLandmarks(city, rng, scene, mat, { crane = null } = {}) {
   const kits = new Map(), solids = [], out = { stacks: [], cranes: [], smoke: [], fuel: [], stalls: [], mesh: [] }, r = (a, b) => a + (b - a) * rng();
-  const kit = (x, z) => { const k = Math.floor(x / 348) + ',' + Math.floor(z / 328); let q = kits.get(k); if (!q) kits.set(k, q = new Kit()); return q; };
+  const kit = (x, z) => { const k = 'all'; void x; void z; let q = kits.get(k); if (!q) kits.set(k, q = new Kit()); return q; };
   const steel = [0.3, 0.31, 0.32], conc = [0.42, 0.41, 0.38];
   const DO = {
     chimney(s, K) { const h = s.h, R = s.r || 2; K.paint(s.big ? conc : [0.17, 0.08, 0.055], 1, 0.9).lathe(0, 0, [[R * 1.25, 0], [R * 1.05, h * 0.3], [R * 0.72, h], [R * 0.55, h]], 24); K.paint([0.02, 0.02, 0.02], 0, 1).lathe(0, 0, [[R * 0.55, h], [R * 0.5, h - 3], [0, h - 3]], 24); if (s.big) for (const [a, b] of [[0.8, 0.86], [0.92, 0.98]]) K.paint([0.5, 0.05, 0.03], 1, 0.8).lathe(0, 0, [[R * (1.05 - 0.33 * (a - 0.3) / 0.7) + 0.06, h * a], [R * (1.05 - 0.33 * (b - 0.3) / 0.7) + 0.06, h * b]], 24); K.paint(steel, 0, 0.5, 0.5); for (const y of [0.55, 0.97]) K.lathe(0, 0, [[R * 1.2, h * y], [R * 1.2, h * y + 0.15]], 20); solids.push([s.x - R, 0, s.z - R, s.x + R, h, s.z + R]); if (s.big || rng() < 0.6) out.smoke.push({ x: s.x, y: h + 1, z: s.z, k: s.big ? 2.4 : 1 }); },
