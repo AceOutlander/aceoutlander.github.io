@@ -5,12 +5,14 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { settings, saveSettings } from '../core/settings.js';
+import { Fn, uniform, vec3, sin, cos, smoothstep, positionLocal, normalLocal } from 'three/tsl';
+import { PLUME } from './capesolid.js';
 
 const READY = true;           /* true once all five have passed their checks in the game */
 const ON = { helmet: 'head', crest: 'head', neckpiece: 'neck' };
 
 export class Helmets {
-  constructor(app) { this.app = app; this.protos = new Map(); this.set = new Map(); this.now = ''; this.suit = ''; this.glow = 0; this.hidden = false; }
+  constructor(app) { this.app = app; this.protos = new Map(); this.set = new Map(); this.now = ''; this.suit = ''; this.glow = 0; this.hidden = false; this.lay = uniform(0); /* how far the plume is laid back by the cape under it */ }
   get ready() { return READY; }
   get on() { return READY && settings.helmet !== false; }
   // the model as it came from the file (kept whole: the suit stands at home copy it)
@@ -38,9 +40,20 @@ export class Helmets {
     for (const [n, bone] of Object.entries(ON)) {
       const o = src.getObjectByName(n); if (!o) continue; const c = o.clone(true);
       c.traverse(m => { if (!m.isMesh) return; const one = x => { let y = mats.get(x); if (!y) { y = x.clone(); mats.set(x, y); if (/^eyes_/.test(x.name)) h.eyes.push([y, y.emissiveIntensity ?? 1]); } return y; }; m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material); });
-      const g = this._attach(sk, bone, c); if (g) { g.visible = false; h.parts.push(g); }
+      const g = this._attach(sk, bone, c); if (g && n === 'crest') this._bend(c, g); if (g) { g.visible = false; h.parts.push(g); }
     }
     return h;
+  }
+  /* the hanging end of the plume is horsehair, not metal: it bends at the back of the helmet (the same bend as plume() in capesolid.js) */
+  _bend(c, g) {
+    c.traverse(m => {
+      if (!m.isMesh) return; const r = new THREE.Matrix4(); for (let o = m; o && o !== g; o = o.parent) { o.updateMatrix(); r.premultiply(o.matrix); } const e = r.elements, k = e[5], ty = e[13], tz = e[14], one = x => { const y = x.clone();
+        y.positionNode = Fn(() => {
+          const p = positionLocal.toVar(), u = p.y.mul(k).add(ty), v = p.z.mul(k).add(tz), w = this.lay.mul(smoothstep(0.08, 0.17, u).oneMinus()).mul(smoothstep(-0.125, -0.08, v).oneMinus()).toVar(), s = sin(w).toVar(), q = cos(w).toVar(), a = u.sub(PLUME.up).toVar(), b = v.sub(PLUME.back).toVar(), N = normalLocal.toVar();
+          normalLocal.assign(vec3(N.x, N.y.mul(q).sub(N.z.mul(s)), N.z.mul(q).add(N.y.mul(s)))); return vec3(p.x, a.mul(q).sub(b.mul(s)).add(PLUME.up - ty).div(k), b.mul(q).add(a.mul(s)).add(PLUME.back - tz).div(k));
+        })(); return y; };
+      m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material);
+    });
   }
   _show() { for (const [n, h] of this.set) for (const g of h.parts) g.visible = n === this.now && !this.hidden; this.app.hero.helmeted?.(!!this.now && !this.hidden); }
   // show the helmet that goes with this suit (or none)

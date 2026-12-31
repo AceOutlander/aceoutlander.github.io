@@ -373,7 +373,7 @@ class App {
     this.worstMs = Math.max(this.worstMs || 0, dtMs);
     this.weather.frame(fdt); this.daytime.frame(fdt); this.silo?.lights(); this.sky.update(); this.nightlights.frame();
     const undo = this.warming ? this.snaps.openAll() : null;
-    this.cape.frame(this.menu.screen === 'suits' || this.photo.on ? dtMs / 1000 : mine);          /* last of all: the cape is sewn to the pose that is about to be drawn */
+    this.cape.frame(this.menu.screen === 'suits' || this.photo.on ? dtMs / 1000 : mine); if (this.cape.kind) this.gear.tuck(this.gfx.camera);          /* last of all: the cape is sewn to the pose that is about to be drawn */
     this.gfx.render(dtMs);
     undo?.();
     this.photo.after(); this.slots.after(); this.hitView.frame();
