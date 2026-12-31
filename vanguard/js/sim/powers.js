@@ -12,6 +12,7 @@ export const ARM = { on: 0.03, off: 0.15, reach: 1.02 };
 const BD = { a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0.26 }, CP = new THREE.Vector3(), TP = new THREE.Vector3(), SH = new THREE.Vector3(), SS = {}, BA = new THREE.Vector3(), BB = new THREE.Vector3(), AX = new THREE.Vector3();
 const HP = new THREE.Vector3(), NP = new THREE.Vector3(), CQ = new THREE.Quaternion(), CQ2 = new THREE.Quaternion(), CE = new THREE.Euler();
 
+const GE = new THREE.Vector3(), GG = new THREE.Vector3();
 const pickS = a => a[Math.floor(Math.random() * a.length)];
 export class Powers {
   constructor(app) {
@@ -38,13 +39,16 @@ export class Powers {
     const on = wantHeat || wantStare;
     this.glow += ((on ? 1 : 0) - this.glow) * (1 - Math.exp(-dt * (on ? 9 : 5)));
     if (!wantHeat && this.heatT > 0.3) app.skills.released(this.heatT); this.heatT = wantHeat ? this.heatT + dt : 0;
-    const firing = this.firing = wantHeat && this.heatT > (app.skills.has('heat', 4) ? 0.02 : 0.3);
+    /* He looks where he shoots: eyes, head, chest, all of him. The beam waits until his face is there, and then goes where his face goes. */
+    this.looking = on && !app.phone?.isOpen; app.hero.look(this.looking ? aim : null); const face = app.hero.faceDir(this.face || (this.face = v())), off = face.angleTo(aim), was = this.firing;
+    const firing = this.firing = wantHeat && this.heatT > (app.skills.has('heat', 4) ? 0.02 : 0.3) && off < (was ? 1.2 : 0.2);
+    const beam = this.beam || (this.beam = v()); if (off < 0.2) beam.copy(aim); else beam.copy(face).lerp(aim, 0.2 / off).normalize();
     app.hero.eyes(this.eyeL, this.eyeR);
     this.eyeMid.copy(this.eyeL).add(this.eyeR).multiplyScalar(0.5);
     const o = this.eyeMid;
 
     // ---- heat vision ----
-    if (firing) {
+    if (firing) { const aim = beam;
       const ray = app.solids.raycast(o.x, o.y, o.z, aim.x, aim.y, aim.z, 600, this._ray, p.inside);
       let t = ray ? ray.t : 600;
       const victim = crowd.rayHit(o.x, o.y, o.z, aim.x, aim.y, aim.z, t, this._ray2);
@@ -452,12 +456,14 @@ export class Powers {
     }
   }
 
+  // where the drawn beam ends: at what it hits, along the way his face points now
+  _end() { const o = this.eyeMid.copy(this.eyeL).add(this.eyeR).multiplyScalar(0.5), d = GE.copy(this.hit).sub(o), l = d.length() || 1; d.multiplyScalar(1 / l); const f = this.app.hero.faceDir(GG), a = f.angleTo(d); if (a <= 0.22) return this.hit; return d.copy(f.lerp(d, 0.22 / a).normalize()).multiplyScalar(Math.min(l, 600)).add(o); }
   // Per rendered frame: put the glow and the beams where his eyes are now.
   frame() {
     const app = this.app;
     if (this.held) this._carry(); if (app.paths.also.length) app.paths.carry(Math.atan2(Math.sin(app.player.yaw), Math.cos(app.player.yaw))); this._fist();
     app.hero.eyes(this.eyeL, this.eyeR);
     app.fx.setEyes(this.eyeL, this.eyeR, this.glow);
-    app.fx.wide.value = app.skills.is('heat', 5, 0) ? 3 : app.skills.is('heat', 5, 1) ? 0.45 : 1; app.fx.setBeam(this.firing ? this.hit : null, 1);
+    app.fx.wide.value = app.skills.is('heat', 5, 0) ? 3 : app.skills.is('heat', 5, 1) ? 0.45 : 1; app.fx.setBeam(this.firing ? this._end() : null, 1);
   }
 }

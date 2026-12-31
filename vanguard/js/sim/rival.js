@@ -12,6 +12,7 @@ import { SAY, ARGUE, ARGUESEA, ALLYSAY } from './sagatext.js';
 
 const V = () => new THREE.Vector3(), A = V(), B = V(), C = V(), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), pick = a => a[Math.floor(Math.random() * a.length)];
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), turn = (a, b, k, dt) => { const d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * (1 - Math.exp(-k * dt)); };
+const FD = new THREE.Vector3();
 const GATE = [66, 33, 0], TOP = [100, 66, 33], PART = ['STREET BRAWL', 'AIR CHASE', 'LAST STAND'], CALM = ['talk', 'follow', 'help', 'beaten', 'scene', 'down', 'gone', 'gloat'];
 
 class Body extends Hero {
@@ -20,12 +21,15 @@ class Body extends Hero {
   update(dt) {
     const r = this.r, sp = r.vel.length(); this.root.position.copy(r.view); this.root.rotation.set(0, r.yaw, 0); this.pivot.rotation.set(r.pitch, r.spin, r.roll, 'YXZ'); this.root.scale.setScalar(1.04);
     if (r.state === 'down') { /* lies as they fell */ } else if (!this.oneShot) { if (r.state === 'beaten' || (r.state === 'scene' && r.pose === 'kneel')) this.play(this.first('kneel'), 0.4); else if (r.state === 'scene') this.play(r.pose === 'held' ? this.first('scared', 'stagger_back') : this.first('idle_look', 'idle_a'), 0.35); else if (r.state === 'talk' || (r.state === 'follow' && sp < 6)) this.play('hover_arms_crossed', 0.4); else if (r.state === 'tumble') this.play('stagger_back', 0.1); else if (r.state === 'pose') this.play('hover_arms_crossed', 0.4); else if (r.state === 'gloat') this.play('idle_angry', 0.3); else if (sp > 120) this.play('fly_fast', 0.2); else if (sp > 24) this.play('fly_cruise', 0.25); else this.play('hover_idle', 0.3); }
-    this._face(dt); this.mixer.update(dt); this.root.updateMatrixWorld(true);
+    this._face(dt); this._mix(dt); this.look(r.aiming ? r.aim : null); this._gaze(dt); this.root.updateMatrixWorld(true);
   }
 }
 
 export class Rival {
   constructor(app) { this.app = app; this.pos = V(); this.prev = V(); this.view = V(); this.vel = V(); this.aim = V(); this.state = 'none'; this.hp = 0; this.strain = 100; this.glow = 0; this.yaw = this.pitch = this.roll = this.spin = 0; this.t = 0; this.eyeL = V(); this.eyeR = V(); this.mid = V(); this.end = V(); this.beam = false; this._r = {}; this.met = 0; this.outT = 0; this.sinceHit = 9; this.log = []; this.stage = 0; this.T = SAY; this.used = {}; this.falling = null; this.drops = 0; this.rest = 0; this.pose = 'kneel'; this.visiting = ''; }
+  // eyes on what they are about to burn: the whole body comes round to it, and the beam waits for the face
+  get aiming() { return this.beam || this.state === 'beam' && this.t > 0.05; }
+  get facing() { return this.body.faceDir(FD).angleTo(this.aim) < 0.24; }
   get name() { return this.app.saga?.foe.name || 'HALCYON'; }
   get round() { return this.app.saga?.s.round || 1; }
   get counter() { return this.round > 1 ? this.app.saga?.s.last || '' : ''; }
@@ -204,7 +208,7 @@ export class Rival {
       // new: they do not let go of him. Up, and then down into the road
       if (this.t < 0.85) { want = 74; wy = 1; k = 9; glow = 0.7; p.mode = 'air'; p.pos.set(P.x - Math.sin(this.yaw) * 0.8, P.y + 0.1, P.z - Math.cos(this.yaw) * 0.8); p.vel.copy(this.vel); p.stagger = Math.max(p.stagger, 0.25); } else { p.stagger = 0.9; this.strike(9, this.aim.x * 0.3, -1, this.aim.z * 0.3, 85); app.fx.ring(P.x, P.y, P.z, 16); if (this.state !== 'gloat') this.go('recover'); }
     } else if (S === 'beam') {
-      const wind = 0.8 / fast, len = 1.9 + this.phase * 0.5; glow = this.t < wind ? 0.3 + this.t / wind * 0.7 : 1; k = 3; A.set(H.x, H.y + 1.05, H.z).sub(this.mid).normalize(); if (this.t < wind) { this.aim.copy(A); } else { const q = 1 - Math.exp(-dt * (2.6 + this.phase * 0.6)); this.aim.lerp(A, q).normalize(); this._beam(dt, d); } if (this.t > wind + len) this.go(this.stage === 1 ? 'flee' : 'circle'), this.wait = 0.8 + Math.random();
+      const wind = 0.8 / fast, len = 1.9 + this.phase * 0.5; glow = this.t < wind ? 0.3 + this.t / wind * 0.7 : 1; k = 3; A.set(H.x, H.y + 1.05, H.z).sub(this.mid).normalize(); if (this.t < wind) { this.aim.copy(A); } else { const q = 1 - Math.exp(-dt * (2.6 + this.phase * 0.6)); this.aim.lerp(A, q).normalize(); if (this.facing) this._beam(dt, d); } if (this.t > wind + len) this.go(this.stage === 1 ? 'flee' : 'circle'), this.wait = 0.8 + Math.random();
     } else if (S === 'dive') {
       const g = app.solids.groundAt(H.x, H.z); if (this.t < 0.7) { want = 60; wx = dx / d * 0.5; wy = 1; wz = dz / d * 0.5; glow = 0.5; this.aim.set(H.x, g, H.z); } else { A.copy(this.aim).sub(P); const l = A.length(); want = 210; wx = A.x / l; wy = A.y / l; wz = A.z / l; k = 12; if (l < 4 || this.t > 2.6 || P.y < g + 0.6) { app.fx.ring(P.x, g, P.z, 18); app.debris.blast?.(P.x, g, P.z, 14, 9); app.destruction.groundHit(P.x, g, P.z, 1.3); app.traffic.shock(P.x, g, P.z, 14, 1, 'rival'); app.props.blast(P.x, g, P.z, 14, 0.8, { by: 'rival' }); app.audio?.boom?.(P.x, P.y, P.z); app.cam.addShake(cl(1.2 - d / 60)); const h = Math.hypot(H.x - P.x, H.z - P.z); const hx = (H.x - P.x) / (h || 1), hz = (H.z - P.z) / (h || 1), got = h < 13 && H.y - g < 5 ? this.strike(16 * (1 - h / 16), hx, 0.7, hz, 40, 'dive') : ''; if (got === 'perfect') return this._parried(hx, hz); this.vel.set(0, 6, 0); if (this.state !== 'gloat') this.go('recover'); } }
     } else if (S === 'recover') { k = 2; if (this.t > (0.95 - this.phase * 0.18) + this.open) { this.go(this.stage === 1 ? 'flee' : 'circle'); this.wait = (0.9 + Math.random() * 1.1) / fast; this.side = Math.random() < 0.5 ? 1 : -1; } }
@@ -223,7 +227,7 @@ export class Rival {
     }
     if (this.downed && S === 'tumble' && this.sea(P.x, P.z)) { /* beaten over the water: they come down on the shore, not in the sea */ const C = app.city, B = this._sh || (this._sh = this._shore()), x = B.x - P.x, z = B.z - P.z, l = Math.hypot(x, z) || 1, v = Math.max(70, l * 0.9); this.vel.x = x / l * v; this.vel.z = z / l * v; this.vel.y = Math.max(this.vel.y, P.y < 30 ? 14 : -40); void C; } else if (this.downed) this._sh = null;
     this._move(dt); this.glow = damp(this.glow, glow, 9, dt); const sp = this.vel.length();
-    if (S === 'scene' || S === 'down') { /* saga.js turns them */ } else if (S !== 'tumble') { const run = sp > 26 && S !== 'recover'; this.yaw = turn(this.yaw, run && S !== 'circle' && S !== 'talk' && S !== 'drop' && S !== 'toss' ? Math.atan2(-this.vel.x, -this.vel.z) : face, 9, dt); const lean = cl(sp / 60) * (S === 'circle' ? 0.35 : 1); this.pitch = damp(this.pitch, S === 'beaten' ? 0 : lean * (-1.45 + Math.atan2(this.vel.y, Math.hypot(this.vel.x, this.vel.z) || 0.01)), 7, dt); this.roll = damp(this.roll, S === 'circle' ? this.side * -0.3 : 0, 5, dt); this.spin = damp(this.spin, 0, 8, dt); } else this.pitch = damp(this.pitch, -0.9, 3, dt);
+    if (S === 'scene' || S === 'down') { /* saga.js turns them */ } else if (S !== 'tumble') { const run = sp > 26 && S !== 'recover' && !this.aiming; this.yaw = turn(this.yaw, run && S !== 'circle' && S !== 'talk' && S !== 'drop' && S !== 'toss' ? Math.atan2(-this.vel.x, -this.vel.z) : this.aiming ? Math.atan2(-this.aim.x, -this.aim.z) : face, this.aiming ? 14 : 9, dt); const lean = cl(sp / 60) * (S === 'circle' || this.aiming ? 0.35 : 1); this.pitch = damp(this.pitch, S === 'beaten' ? 0 : lean * (-1.45 + Math.atan2(this.vel.y, Math.hypot(this.vel.x, this.vel.z) || 0.01)), 7, dt); this.roll = damp(this.roll, S === 'circle' ? this.side * -0.3 : 0, 5, dt); this.spin = damp(this.spin, 0, 8, dt); } else this.pitch = damp(this.pitch, -0.9, 3, dt);
     // he comes through: ramming him, or a car thrown at him
     if (this.fighting && S !== 'arrive' && S !== 'tumble') {
       if (this.counter === 'ram' && p.speed > 70 && d < 20 && d > 4 && !['recover', 'charge', 'seize'].includes(S) && (this.dodgeAt || 0) < app.time && (dx * p.vel.x + dy * p.vel.y + dz * p.vel.z) / d / p.speed < -0.85) { this.dodgeAt = app.time + 1.6; if (Math.random() < 0.72) { this._read('ram'); const q = Math.random() < 0.5 ? 1 : -1; this.vel.set(p.fwd.z * q * 95, 22, -p.fwd.x * q * 95); this.guard = 0.35; } }
@@ -317,6 +321,6 @@ export class Rival {
   frame(dt) {
     this._marks(dt); const show = this.fighting || this.state === 'gloat', k = show ? 1 : 0; if (this._show !== k) { this._show = k; this.el.classList.toggle('on', !!k); } if (show) { this.bars[0].style.width = this.strain + '%'; this.bars[1].style.width = this.hp + '%'; const G = this.app.guard; this.grd.style.width = G.power + '%'; const c = G.broken ? 'out' : G.on ? 'up' : ''; if (this._gc !== c) { this._gc = c; this.grd.parentNode.className = c; } }
     if (show) { const tt = this.name + ' · public trust ' + Math.round(this.trust) + '%'; if (this._tt !== tt) { this._tt = tt; this.title.textContent = tt; } }
-    if (!this.on) return; this.body.setLod(this.app.gfx.camera); this.body.update(dt); this.body.eyes(this.eyeL, this.eyeR); this.mid.copy(this.eyeL).add(this.eyeR).multiplyScalar(0.5); this.fx.setEyes(this.eyeL, this.eyeR, this.glow > 0.2 ? this.glow : 0); this.fx.setBeam(this.beam ? this.end : null, 1); if (this.shield > 0 && Math.random() < 0.5) this.app.particles.sparks(this.view.x, this.view.y + 1.1, this.view.z, Math.random() - 0.5, 0.3, Math.random() - 0.5, 2, [0.5, 0.8, 1]);
+    if (!this.on) return; this.body.setLod(this.app.gfx.camera); this.body.update(dt); this.body.eyes(this.eyeL, this.eyeR); this.mid.copy(this.eyeL).add(this.eyeR).multiplyScalar(0.5); this.fx.setEyes(this.eyeL, this.eyeR, this.glow > 0.2 ? this.glow : 0); this.fx.setBeam(this.beam && this.facing ? this.end : null, 1); if (this.shield > 0 && Math.random() < 0.5) this.app.particles.sparks(this.view.x, this.view.y + 1.1, this.view.z, Math.random() - 0.5, 0.3, Math.random() - 0.5, 2, [0.5, 0.8, 1]);
   }
 }

@@ -68,6 +68,16 @@ export class Player {
   }
   // the water he is in or right over, kept for this step
   _wet(W) { const w = W?.at(this.pos.x, this.pos.z, this.pos.y, this._ww || (this._ww = { y: 0, bed: 0, kind: '' })); this.water = w && this.pos.y < w.y + (this.mode === 'ground' ? 0.3 : -0.35) ? w : null; return w && this.pos.y < w.y + 3 + Math.max(0, -this.vel.y) * 0.03 ? w : null; }
+  // the way he goes, but never further than lim from the way he looks
+  _towards(go, look, lim) { return look + Math.max(-lim, Math.min(lim, angleDiff(go, look))); }
+  // Flying with his eyes on something: his chest stays towards it, whichever way he goes. Forward he lies on his front, away from it on his back,
+  // across it on his side, and never bent further than a neck and a back can make up for.
+  _lookFly(dt, cam, hs) {
+    const v = this.vel, sp = this.speed, go = hs > 2 ? Math.atan2(-v.x, -v.z) : cam.yaw; this.yaw = angleDamp(this.yaw, this._towards(go, cam.yaw, 0.6), 18, dt);
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), h = Math.max(hs, 0.01), f = hs > 2 ? (v.x * fx + v.z * fz) / h : 1, s = hs > 2 ? (v.x * -fz + v.z * fx) / h : 0;
+    const a = Math.min(1.15, Math.acos(Math.max(-1, Math.min(1, v.y / Math.max(sp, 0.01)))) * Math.min(1, sp / 45)), e = Math.asin(Math.max(-1, Math.min(1, this.aim.y))), sa = Math.sin(a), roll = -Math.asin(Math.max(-0.9, Math.min(0.9, s * sa))), pitch = Math.max(e - 1.2, Math.min(e + 1.0, Math.atan2(-f * sa, Math.cos(a))));
+    this.pitch = damp(this.pitch, pitch, 9, dt); this.roll = damp(this.roll, roll, 7, dt);
+  }
   _swim(dt, input, wet, v) {
     const { move, lookX, lookY, lookZ, rightX, rightZ, boost } = v, S0 = this.app.water, top = boost ? 34 * (this.app.progress?.k.speed || 1) : 6.5, up = (input.down('ascend') ? 1 : 0) - (input.down('descend') ? 1 : 0), high = this.pos.y > wet.y - 1.9, dive = !high || lookY < -0.45 || up < 0;
     const w = this._wish.set(lookX * move.y + rightX * move.x, (dive || lookY > 0.2 ? lookY * move.y : 0) + up, lookZ * move.y + rightZ * move.x), l = w.length(); if (l > 1) w.multiplyScalar(1 / l); w.multiplyScalar(top); const go = Math.min(1, Math.hypot(this.vel.x, this.vel.z) / 5);
@@ -76,7 +86,7 @@ export class Player {
     const k = this.speed > 60 ? 2.4 : 3.2; this.vel.x = damp(this.vel.x, w.x, k, dt); this.vel.y = damp(this.vel.y, w.y, k + 1, dt); this.vel.z = damp(this.vel.z, w.z, k, dt);
     if ((input.pressed('ascend') && high) || (this.vel.y > 7 && this.pos.y > wet.y - 0.9)) {          /* out of the water and up */
       const f = Math.min(1, this.speed / 34); this.mode = 'air'; this.water = null; this.vel.y = Math.max(this.vel.y * 1.2, 11 + 14 * f); this.takeoffT = 0.5; S0.splash(this.pos.x, wet.y, this.pos.z, 1 + 1.4 * f, this.vel.x, this.vel.z); this.emit('takeoff', { speed: this.speed, water: true }); return; }
-    const hs = Math.hypot(this.vel.x, this.vel.z), sp = this.vel.length(), lean = Math.min(1, sp / 4.5); this.yaw = angleDamp(this.yaw, hs > 1 ? Math.atan2(-this.vel.x, -this.vel.z) : Math.atan2(-lookX, -lookZ), 6, dt); this.pitch = damp(this.pitch, lean * (-Math.PI / 2 + 0.16) + lean * Math.atan2(this.vel.y, Math.max(hs, 0.01)) * (high && !dive ? 0.2 : 1), 5, dt); this.roll = damp(this.roll, 0, 5, dt);
+    const hs = Math.hypot(this.vel.x, this.vel.z), sp = this.vel.length(), lean = Math.min(1, sp / 4.5) * (this.app.powers?.looking ? 0.45 : 1); if (this.app.powers?.looking) this.yaw = angleDamp(this.yaw, this._towards(hs > 1 ? Math.atan2(-this.vel.x, -this.vel.z) : Math.atan2(-lookX, -lookZ), Math.atan2(-lookX, -lookZ), 0.7), 14, dt); else this.yaw = angleDamp(this.yaw, hs > 1 ? Math.atan2(-this.vel.x, -this.vel.z) : Math.atan2(-lookX, -lookZ), 6, dt); this.pitch = damp(this.pitch, lean * (-Math.PI / 2 + 0.16) + lean * Math.atan2(this.vel.y, Math.max(hs, 0.01)) * (high && !dive ? 0.2 : 1), 5, dt); this.roll = damp(this.roll, 0, 5, dt);
   }
   _move(dt, input, cam, wet, big, v) {
     const solids = this.app.solids, { move, lookX, lookY, lookZ, flatX, flatZ, rightX, rightZ, G, gd, boost } = v, depth = wet ? wet.y - wet.bed : 0;
@@ -94,7 +104,7 @@ export class Player {
       const k = boost ? 3.2 : 9;
       this.vel.x = damp(this.vel.x, wx, k, dt); this.vel.z = damp(this.vel.z, wz, k, dt);
       this.vel.y = 0;
-      if (gd) this.yaw = angleDamp(this.yaw, G.yaw, 16, dt); else if (Math.hypot(wx, wz) > 0.3) this.yaw = angleDamp(this.yaw, Math.atan2(-this.vel.x, -this.vel.z), 12, dt);
+      const lk = !gd && this.app.powers?.looking; if (gd) this.yaw = angleDamp(this.yaw, G.yaw, 16, dt); else if (lk) this.yaw = angleDamp(this.yaw, this._towards(Math.hypot(this.vel.x, this.vel.z) > 1 ? Math.atan2(-this.vel.x, -this.vel.z) : cam.yaw, cam.yaw, 0.7), 18, dt); else if (Math.hypot(wx, wz) > 0.3) this.yaw = angleDamp(this.yaw, Math.atan2(-this.vel.x, -this.vel.z), 12, dt);
       this.pitch = damp(this.pitch, 0, 10, dt); this.roll = damp(this.roll, 0, 10, dt);
       if (input.pressed('ascend')) {                 // take off
         this.mode = 'air'; this.onGround = false; this.vel.y = 9; this.takeoffT = 0.5;
@@ -132,12 +142,14 @@ export class Player {
       const hs = Math.hypot(this.vel.x, this.vel.z);
       const targetYaw = hs > 2 ? Math.atan2(-this.vel.x, -this.vel.z) : cam.yaw;
       const prevYaw = this.yaw;
+      const lk = !gd && this.app.powers?.looking; if (lk) this._lookFly(dt, cam, hs); else {
       this.yaw = angleDamp(this.yaw, gd ? G.yaw : this.speed > 14 ? targetYaw : cam.yaw, gd ? 16 : 7, dt);
       const turn = angleDiff(this.yaw, prevYaw) / Math.max(dt, 1e-4);
       const lean = Math.min(1, this.speed / 45) * (1 - 0.8 * (G?.k || 0));                                // 0 upright hover, 1 fully prone
       const climb = Math.atan2(this.vel.y, Math.max(hs, 0.01));
       this.pitch = damp(this.pitch, lean * (-Math.PI / 2 + 0.12) + lean * climb, 6, dt);
       this.roll = damp(this.roll, Math.max(-0.9, Math.min(0.9, -turn * 0.35 * lean - move.x * 0.25 * (1 - lean))), 5, dt);
+      }
     }
 
     // ---- move and collide ----

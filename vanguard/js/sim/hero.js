@@ -6,6 +6,7 @@ import { interleavedGradientNoise, screenCoordinate, uniform, float, vec3, mix, 
 const HIP = 1.0;      // height of the pivot used for tilting the body in flight
 
 const HA = new THREE.Vector3(), HB = new THREE.Vector3(), HD = new THREE.Vector3(), HQ = new THREE.Quaternion(), HQ2 = new THREE.Quaternion();
+const GF = new THREE.Vector3(), GD = new THREE.Vector3(), GA = new THREE.Vector3();
 
 export class Hero {
   constructor(app) {
@@ -66,7 +67,7 @@ export class Hero {
       const rest = new THREE.Matrix4().copy(sk.boneInverses[hi]).invert();
       const q = new THREE.Quaternion().setFromRotationMatrix(rest).invert();
       this.eyeLocal = [-1, 1].map(sx => new THREE.Vector3(0.032 * sx, 0.078, 0.092).applyQuaternion(q));
-      this.head = sk.bones[hi];
+      this.head = sk.bones[hi]; this.faceLocal = new THREE.Vector3(0, 0, 1).applyQuaternion(q);          /* straight out of his face, in the head bone's own frame */
       // a model with its own eye meshes: take the real eye centres from them (rest pose)
       const eyeMesh = this.meshes.find(m => m.isEyes && m.visible);
       if (eyeMesh) {
@@ -117,6 +118,20 @@ export class Hero {
     return true;
   }
 
+  // where his face points, in the world
+  faceDir(o) { return o.copy(this.faceLocal).transformDirection(this.head.matrixWorld); }
+  // What he wants to look at (a direction), or nothing. His whole upper body goes there: the chest gives a part, the neck a part, the head the rest.
+  look(dir) { const g = this.gz || (this.gz = { k: 0, on: false, d: new THREE.Vector3(0, 0, -1) }); g.on = !!dir; if (dir) g.d.copy(dir); }
+  _turnTo(bone, dir, share, max) {
+    this.faceDir(GF); const c = Math.max(-1, Math.min(1, GF.dot(dir))), a = Math.acos(c); if (a < 0.002) return a; GA.crossVectors(GF, dir); if (GA.lengthSq() < 1e-6) GA.set(0, 1, 0); GA.normalize(); const t = Math.min(a * share, max);
+    HQ.setFromAxisAngle(GA, t); bone.getWorldQuaternion(HQ2).premultiply(HQ); bone.quaternion.copy(bone.parent.getWorldQuaternion(HQ).invert().multiply(HQ2)); bone.updateMatrixWorld(true); return a - t;
+  }
+  _gaze(dt, last) {
+    const g = this.gz; if (!g) return; if (!last) g.k += ((g.on ? 1 : 0) - g.k) * (1 - Math.exp(-dt * (g.on ? 16 : 6))); if (g.k < 0.01) return; const B = this.bones; this.root.updateMatrixWorld(true);
+    this.faceDir(GF); GD.copy(GF).lerp(g.d, g.on && g.k > 0.97 ? 1 : g.k); if (GD.lengthSq() < 0.05) GD.copy(GF); GD.normalize(); if (GF.angleTo(GD) > 2.5) return;          /* straight behind him: the body comes round first */
+    if (last) { this._turnTo(this.head, GD, 1, 0.45); return; }
+    this._turnTo(B.spine, GD, 0.12, 0.2); this._turnTo(B.spine1, GD, 0.16, 0.24); this._turnTo(B.spine2, GD, 0.2, 0.28); this._turnTo(B.neck, GD, 0.45, 0.5); this._turnTo(this.head, GD, 1, 1.05);
+  }
   // world positions of the two eyes
   /* the light he wears after ascending: 0 none */
   setAura(c) { this.auraC = c; if (this.auraU) this.auraU.value.set(c || 0).multiplyScalar(c ? 1.5 : 0); }
@@ -196,7 +211,7 @@ export class Hero {
     for (const [b, q] of this._holdPose) b.quaternion.slerp(q, w);
     // The clip bends the elbow, which brings them into his chest: straighten the arm out in front, hand at collar height.
     this.armU ||= this.root.getObjectByName('upperarm_r'); this.armF ||= this.root.getObjectByName('forearm_r');
-    const yaw = this.root.rotation.y, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const yaw = this.root.rotation.y; this.asideK = (this.asideK || 0) + ((this.app.powers?.looking ? 1 : 0) - (this.asideK || 0)) * (1 - Math.exp(-dt * 12)); const o = this.asideK * 1.25, fx = -Math.sin(yaw) * (1 - this.asideK * 0.55) + Math.cos(yaw) * o, fz = -Math.cos(yaw) * (1 - this.asideK * 0.55) - Math.sin(yaw) * o;          /* out of the way of his eyes while they burn */
     this.root.updateMatrixWorld(true);
     this._aimBone(this.armU, this.armF, HD.set(fx, 0.2, fz).normalize(), w);
     this._aimBone(this.armF, this.handR, HD.set(fx, 0.55, fz).normalize(), w);          // high enough that their feet hang clear of the ground
@@ -310,10 +325,10 @@ export class Hero {
       if (p.mode === 'ground') {
         const s = Math.hypot(p.vel.x, p.vel.z);
         const pw = this.app.powers;
-        if (pw && pw.firing && s < 2 && this.has('heat_vision')) this.play('heat_vision', 0.12);
+        const back = s > 0.4 && p.vel.x * -Math.sin(p.yaw) + p.vel.z * -Math.cos(p.yaw) < -0.25 * s ? -1 : 1;          /* he looks one way and goes the other: his feet go backwards */ if (pw && pw.firing && s < 0.6 && this.has('heat_vision')) this.play('heat_vision', 0.12);
         else if (s < 0.4) this.play(this.first('idle_a'));
-        else if (s < 8) this.play(this.first('walk_proud', 'walk'), 0.2, Math.max(0.6, s / 1.5));
-        else this.play(this.first('run_super', 'sprint'), 0.15, Math.min(2.2, 0.9 + s / 60));
+        else if (s < 8) this.play(this.first('walk_proud', 'walk'), 0.2, back * Math.max(0.6, s / 1.5));
+        else this.play(this.first('run_super', 'sprint'), 0.15, back * Math.min(2.2, 0.9 + s / 60));
       } else {
         const pw = this.app.powers;
         if (this.app.gear?.ride) this.play(this.first('hover_idle', 'idle_a'), 0.3); else if (p.speed < 6 && pw && pw.glow > 0.25 && !pw.firing && this.has('hover_arms_crossed')) this.play('hover_arms_crossed', 0.35);
@@ -322,15 +337,17 @@ export class Hero {
         else this.play(this.first('fly_fast', 'fly_cruise', 'idle_a'), 0.35);
       }
     }
-    this._face(dt);
+    this._face(dt); this._mix(dt);
+    this._hover(dt, p); this._stroke(dt, p); this._gaze(dt);
+    this._grip(dt);
+    this._hold(dt); this._guard(); this._strike(dt); this.app.gear?.pose(this, dt); this._gaze(dt, true);
+    this.root.updateMatrixWorld(true);
+  }
+  _mix(dt) {
     /* What is bent and turned by hand further down stays on a bone until the animation writes it again, and an animation with one still key never
        does: so the clean pose of the last picture is put back first. */
     const C = this._clean || (this._clean = []); if (!C.length) this.root.traverse(o => { if (o.isBone) C.push([o, o.quaternion.clone(), o.position.clone()]); }); else for (const c of C) { c[0].quaternion.copy(c[1]); c[0].position.copy(c[2]); }
     this.mixer.update(dt);
     for (const c of C) { c[1].copy(c[0].quaternion); c[2].copy(c[0].position); }
-    this._hover(dt, p); this._stroke(dt, p);
-    this._grip(dt);
-    this._hold(dt); this._guard(); this._strike(dt); this.app.gear?.pose(this, dt);
-    this.root.updateMatrixWorld(true);
   }
 }
