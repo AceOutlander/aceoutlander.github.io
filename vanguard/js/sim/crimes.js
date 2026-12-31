@@ -12,6 +12,8 @@ const v1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), m1 = new THREE.Matr
 const FUNNY = [['shrug', '"This? This is a lighter. It is a novelty lighter. Look, I am throwing it away."'], ['hands_up', '"NOPE. Nope nope nope. Here. Take the gun. Take the wallet. Take MY wallet."'], ['wave', '"Officer! I caught this man robbing... me. I caught me."'], ['clap', '"Wow. Great landing. Ten out of ten. I was just leaving, on my knees."'], ['scared', '"I told Kevin. I SAID Vanguard lives here. Kevin said he would be busy."'], ['nod', '"You know what, this is the push I needed. I am going back to dental school."'], ['refuse', '"Can we say a bus hit me? My cousins are going to ask."'], ['kneel', '"I have been kneeling this whole time. Ask anyone."'], ['take_photo', '"Before you arrest me, one selfie? No? No. That is fair."'], ['scared', 'He looks at you, looks at the pistol, and says sorry to the pistol.'], ['present', 'He holds the gun out to you like a waiter with the bill.']];
 
 const CONFESS = ['"Okay! Okay. It was not even my gun."', '"I will tell them everything. The car is round the corner, the keys are in it."', '"Do not look at me like that. Please. I am putting it down."', '"It was Benny\'s idea. Benny is the one in the green jacket. I hate Benny."', '"I did the pharmacy on Tuesday as well. I do not know why I said that."', '"There is a man who pays us. I never saw his face. I swear I never saw it."'];
+function turnTo(a, b, k) { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * Math.min(1, k); }
+
 export class Crimes {
   constructor(app) {
     this.app = app; this.list = []; this.extraArmed = []; this.timer = 14; this.count = 0; this.maxActive = 2;
