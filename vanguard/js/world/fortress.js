@@ -134,7 +134,7 @@ export class Fortress {
     }
     station('gate', 0, H - 6, 2);
     // ---- behind the hall: the library, his bedroom over it, the trophy hall
-    station('library', -27.2, -41.5, 3.4); station('bed', -27.2, -37.4, 2.9, 9.06); if (tier >= 3) station('trophies', 24, -40, 3.2);
+    station('library', -27.2, -41.5, 3.4); station('stairup', -33.2, -39.0, 1.6); station('stairdown', -34.2, -36.8, 1.2, 4.3); station('bed', -27.2, -37.4, 2.9, 9.06); if (tier >= 3) station('trophies', 24, -40, 3.2);
 
     // ---- one mesh per material; the light of its lamps and the shade of its corners worked out for every corner of every stone
     const V = new THREE.Vector3(), inRoom = (x, y, z) => { for (let i = 0; i < rooms.length; i++) { const r = rooms[i]; if (x > r[0] - 0.03 && x < r[1] + 0.03 && y > r[2] - 0.1 && y < r[3] + 0.05 && z > r[4] - 0.6 && z < r[5] + 0.6 && (z > r[4] - 0.03 && z < r[5] + 0.03 || (x > r[0] + 0.2 && x < r[1] - 0.2 && false))) return i; } return -1; }; const L = lamps.map(l => [...l, inRoom(l[0], l[1], l[2])]), LG = L.map(l => ({ l, r2: l[4] * l[4] }));

@@ -8,7 +8,8 @@ import * as THREE from 'three/webgpu';
 export const SITES = { cliffs: ['Under the sea cliffs', 'South of the city, with a wall of rock behind it.'], mountain: ['On the mountain', 'The highest ground outside the city.'], sky: ['Above the clouds', 'A rock that hangs over the bay.'] };
 export { TIERS };
 const WHO = { guard: ['soldier_m_01', 'soldier_m_02'], armorer: ['fire_m_01'], trainer: ['civ_m_track'], analyst: ['biz_f_black'], scientist: ['biz_f_red', 'biz_m_check'], prisoner: ['thug_m_beanie', 'thug_m_hood', 'thug_m_hoodie'], patient: ['civ_m_shirt', 'civ_f_tee'], medic: ['medic_f_01'], petitioner: ['civ_f_skirt', 'civ_m_blazer', 'civ_f_purple', 'civ_m_denim', 'biz_m_navy'], pilot: ['soldier_m_03'] };
-const DOES = { gate: 'Back to the city', record: 'Read the record', armory: 'Change suit', arena: 'Train', map: 'Look at the crime map', lab: 'Run an experiment', prison: 'Talk to the prisoners', medbay: 'See the patients', throne: 'Hold court', hangar: 'Take off', bed: 'Sleep', library: 'Sit down and read', trophies: 'Look at the trophies' };
+const GALLERY = { x: -34.2, y: 4.32, z: -36.82 };          // the head of the library stair
+const DOES = { gate: 'Back to the city', record: 'Read the record', armory: 'Change suit', arena: 'Train', map: 'Look at the crime map', lab: 'Run an experiment', prison: 'Talk to the prisoners', medbay: 'See the patients', throne: 'Hold court', hangar: 'Take off', bed: 'Sleep', library: 'Sit down and read', trophies: 'Look at the trophies', stairup: 'Climb to the gallery', stairdown: 'Go down the stair' };
 const pickOne = L => L[Math.floor(Math.random() * L.length)];
 const dollars = n => '$' + Math.round(n).toLocaleString('en-US');
 
@@ -96,6 +97,7 @@ export class Fort {
     else if (id === 'bed') app.home.rest();
     else if (id === 'trophies') this._trophies();
     else if (id === 'library') this._read();
+    else if (id === 'stairup' || id === 'stairdown') { const a = this.F.at, up = id === 'stairup'; app.home.dark(() => { app.player.teleport(a.x + (up ? GALLERY.x : GALLERY.x + 1.5), a.y + (up ? GALLERY.y + 0.05 : 0.12), a.z + (up ? GALLERY.z : GALLERY.z - 1.9), 'ground'); app.player.vel.set(0, 0, 0); app.cam.yaw = app.player.yaw = up ? -Math.PI / 2 : 0; }, 300); }
     else if (id === 'gate') this._go('city');
     else if (id === 'map') { const L = this.calls().slice(0, 3); if (!L.length) { app.hud.toast('Crime map', 'The map is quiet. Nothing is burning, for once.'); return; } ask('Crime map', `${L.length === 1 ? 'One red light' : L.length + ' red lights'} on the map. Which one?`, [...L.map(c => [c.place, c.what + '. Go there now']), ['None', 'Let the police have it']], i => { const c = L[i]; if (c) this._go('at', c.x, c.z, c.y > 200 ? c.y + 20 : 160); }); }
     else if (id === 'lab') { const cost = 250000; ask('Laboratory', `We learn something about you every time, and so do you. One run costs ${dollars(cost)}.`, [['Run it', '60 experience'], ['Not now', 'Leave them to their glassware']], i => { if (i !== 0) return; if (!this._ready('lab', 300)) return; if (!this.os?.spend(cost, 'Fortress laboratory')) { this.cd.lab = 0; app.hud.toast('Laboratory', 'There is not enough money for that.'); return; } app.progress.gain?.(60); app.hud.toast('Laboratory', 'The numbers came out strange. That is good news.'); }); }
