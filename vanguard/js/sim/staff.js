@@ -1,6 +1,7 @@
 // The people who work for him: eight jobs, two applicants for each. Everyone has a wage, a character, a place where they
 // stand (his home or the Fortress) and something they really do. They can be thanked, paid extra, moved and dismissed, and they
 // leave by themselves when he behaves in a way they cannot live with, or when the wages do not come.
+import { DOWN } from '../world/downstairs.js';
 import { PSTATE as S } from './crowd.js';
 import { DISTRICTS } from '../world/city.js';
 
@@ -49,7 +50,7 @@ export const PEOPLE = [
 ];
 export const person = id => PEOPLE.find(p => p.id === id);
 // where they stand at home, in the house's own frame: x, z, which way they look, what they do
-const HOME = { assistant: [1.6, -4.2, 0.6, 'phone_text'], publicist: [0.9, -11.9, 0.3, 'phone_talk'], lawyer: [-2.6, -8.4, 1.2, 'idle_b'], pilot: [6.4, 1.6, 2.4, 'idle_look'], engineer: [-5.1, -13.9, 1.4, 'idle_look_b'], medic: [-5.4, -2.2, 0.4], security: [0.2, -1.2, 0, 'idle_look'], housekeeper: [-8.65, -13.85, 0] };
+const HOME = { assistant: [1.6, -4.2, 0.6, 'phone_text'], publicist: [9.4, -12.2, 0.2, 'phone_talk', 1], lawyer: [-2.6, -8.4, 1.2, 'idle_b'], pilot: [6.4, 1.6, 2.4, 'idle_look'], engineer: [-2.75, 0.9, -1.2, 'idle_look_b', 1], medic: [-5.4, -2.2, 0.4], security: [0.2, -1.2, 0, 'idle_look'], housekeeper: [-8.65, -13.85, 0] };
 // what the city is flown to
 export const STOPS = app => { const C = app.city, L = [['home', 'Home', 'The terrace']]; if (app.fort?.owned) L.push(['fort', 'The Fortress', 'The courtyard']); if (app.bowl) L.push(['bowl', 'Harrow Bowl', 'The north gate']); for (const k in DISTRICTS) if (C.nodesOf?.[k] || centre(app, k)) L.push(['d:' + k, DISTRICTS[k].name, ABOUT[k] || '']); return L; };
 const ABOUT = { downtown: 'Towers, the avenue, the most trouble', north: 'Quiet streets under the hills', park: 'Trees, the lake, dogs without leads', ostler: 'Old brick and narrow roads', lantern: 'Signs, food, late nights', suburb: 'Houses, lawns, the school', east: 'Markets and workshops', docks: 'Cranes, ships, containers', calder: 'The city across the bridge', strand: 'Shops along the water', saltmarket: 'Stalls and side streets' };
@@ -138,8 +139,8 @@ export class Staff {
   _place(q) {
     const app = this.app, p = person(q.id), P = app.people; let x, y, z, yaw, act = 'idle_a';
     if (q.at) { const F = app.fort.F, s = F.stations.find(o => o.id === role(p.role).spot) || F.spawn, c = F.at; if (!s) return null; const a = Math.atan2((c.x || 0) - s.x, (c.z || 0) - s.z), sx = Math.cos(a), sz = -Math.sin(a); x = s.x + sx * 1.9 + Math.sin(a) * 0.8; z = s.z + sz * 1.9 + Math.cos(a) * 0.8; y = s.y; yaw = a; }
-    else { const h = HOME[p.role], w = app.penthouse.world(h[0], 0, h[1]); x = w[0]; y = w[1]; z = w[2]; yaw = h[2] + app.penthouse.yaw; act = h[3] || act; for (let i = 0; i < 24; i++) { const a = i * 2.4, r = i * 0.09, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (!(app.decor?.items || []).some(o => Math.hypot(o.x - X, o.z - Z) < 0.95 && Math.abs(o.y - y) < 1.5)) { x = X; z = Z; break; } } }
-    const k = P.byId[p.char]?.layer ?? P.byId[p.alt]?.layer, ag = app.crowd._add(null, x, z, yaw, S.SCRIPT, { act, char: k }); if (!ag) return null; ag.y = y; ag.kind = 'staff'; ag.crew = q; P.play(ag.id, P.hasClip(ag.id, act) ? act : 'idle_a', 0, { time: 'random' }); P.place(ag.id, x, y, z, yaw); const b = { q, ag, p, x, y, z, yaw, act: P.hasClip(ag.id, act) ? act : 'idle_a' }; this.bodies.push(b); return b;
+    else { const h = HOME[p.role], w = app.penthouse.world(h[0], h[4] ? DOWN : 0, h[1]); x = w[0]; y = w[1]; z = w[2]; yaw = h[2] + app.penthouse.yaw; act = h[3] || act; for (let i = 0; i < 24; i++) { const a = i * 2.4, r = i * 0.09, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (!(app.decor?.items || []).some(o => Math.hypot(o.x - X, o.z - Z) < 0.95 && Math.abs(o.y - y) < 1.5)) { x = X; z = Z; break; } } }
+    const down = !q.at && HOME[p.role][4], l = down ? app.penthouse.local(x, y, z) : null; const k = P.byId[p.char]?.layer ?? P.byId[p.alt]?.layer, ag = app.crowd._add(null, x, z, yaw, S.SCRIPT, { act, char: k }); if (!ag) return null; ag.y = y; ag.kind = 'staff'; ag.crew = q; P.play(ag.id, P.hasClip(ag.id, act) ? act : 'idle_a', 0, { time: 'random' }); P.place(ag.id, x, y, z, yaw); if (!q.at) P.indoor[ag.id] = down ? 0.8 : 0.55; const b = { q, ag, p, x, y, z, yaw, down, lx: l?.[0], lz: l?.[2], act: P.hasClip(ag.id, act) ? act : 'idle_a' }; this.bodies.push(b); return b;
   }
   hint() { if (!this.near || this.app.decor?.on || this.app.saga?.panel) return null; return [['grab', 'Talk to ' + this.near.p.name.split(' ').slice(0, this.near.p.name.startsWith('Dr.') ? 3 : 1).join(' ')]]; }
   keys(input) {

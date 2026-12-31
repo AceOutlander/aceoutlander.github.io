@@ -4,7 +4,7 @@
 // (SAINT, MONARCH), split in two tails (THUNDERHEAD), or none (BARE STEEL).
 import * as THREE from 'three/webgpu';
 import { CapeSolids } from './capesolid.js';
-import { uniform, uv, sin, mix, float, vec3, time, smoothstep, faceDirection, step as tstep, positionLocal, normalLocal, cameraPosition } from 'three/tsl';
+import { uniform, uv, sin, mix, float, vec3, time, smoothstep, faceDirection, step as tstep, positionLocal, normalLocal, cameraPosition, normalWorld } from 'three/tsl';
 
 const V = () => new THREE.Vector3(), A = V(), B = V(), C = V(), T = V();
 const GRID = { low: [12, 20, 1], medium: [18, 30, 1], high: [24, 40, 2], ultra: [24, 40, 2] };          /* points across, points down, how much finer it is drawn */
@@ -56,7 +56,7 @@ export class Cape {
     this.mat.colorNode = mix(mix(this.cIn, this.cOut, tstep(0, faceDirection)).mul(weave).mul(hemShade).mul(edge), this.cTrim, band);
     // MONARCH: the hem is eaten ragged and glows, and embers drift off it; all of it brighter for a while after heat vision
     this.burn = uniform(0); this.heat = uniform(0); const ux = uv().x, flick = sin(ux.mul(37).add(time.mul(6))).mul(sin(ux.mul(91).sub(time.mul(9.3)).add(uv().y.mul(40)))).mul(0.5).add(0.5), rag = sin(ux.mul(53)).mul(0.5).add(0.5).mul(sin(ux.mul(17).add(1.3)).mul(0.5).add(0.5)).mul(0.075).mul(this.burn);
-    this.mat.emissiveNode = vec3(1, 0.3, 0.05).mul(smoothstep(float(0.075), float(0.0), uv().y.sub(rag))).mul(flick.mul(0.6).add(0.4)).mul(this.burn).mul(this.heat.mul(3).add(1.1));
+    this.mat.emissiveNode = vec3(1, 0.3, 0.05).mul(smoothstep(float(0.075), float(0.0), uv().y.sub(rag))).mul(flick.mul(0.6).add(0.4)).mul(this.burn).mul(this.heat.mul(3).add(1.1)).add(this.mat.colorNode.rgb.mul(vec3(1, 0.9, 0.76)).mul(mix(0.26, 0.6, normalWorld.y.mul(0.5).add(0.5))).mul(this.room = uniform(0)));          /* room: the light of the lamps in a room falls on it as it does on his suit */ this.mat.aoNode = float(1).sub(this.room.min(1).mul(0.84));
     this.mat.opacityNode = tstep(rag, uv().y.add(0.0001)); this.mat.alphaTest = 0.5;
     /* it is drawn a finger's breadth nearer to whoever looks at the outside of it (and further from whoever looks at the lining), along the line of sight, so nothing shifts in the picture: a seam or a knuckle that only just touches the cloth never shows through */
     this.out = OUT; const eye = cameraPosition.sub(positionLocal).normalize(); this.mat.positionNode = positionLocal.add(eye.mul(normalLocal.dot(eye).mul(6).clamp(-1, 1).mul(OUT))); this.mat.castShadowPositionNode = positionLocal;          /* its shadow is that of the cloth itself */

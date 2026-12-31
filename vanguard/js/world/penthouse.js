@@ -7,6 +7,7 @@ import * as THREE from 'three/webgpu';
 import { SetMesh } from './pentset.js';
 import { PK, PLAN, AREA, SUIT_NAMES, PrintSheet, pentMaterials, levels } from '../gfx/pentmat.js';
 import { Gfx } from '../gfx/renderer.js';
+import { ALCOVES, CORNERS, DOWN, Downstairs, HOLES } from './downstairs.js';
 
 const { hx: HX, zb: ZB, zf: ZF, ceil: CEIL } = PLAN, TOP = 4.08, OVER = { x: 12.6, z0: -17.0, z1: 0.5 }, PI = Math.PI;
 const POOL = { x0: -17, z0: 10.6, x1: -3, z1: 15.6 }, WATER = -0.09, PAD = [3.6, 7.4], BAY = 1.14, POST = 0.12, ROW0 = -5.86;     // the row of alcoves starts here
@@ -22,11 +23,11 @@ export class Penthouse {
     for (const q of b.roofBoxes || []) q.maxY = b.base + v.y1; for (const q of b.rim || []) q.off = true;          /* his own roof is a floor laid over the parapet */
     this.x = b.x; this.y = b.base + v.y1 + 0.14; this.z = b.z; this.yaw = -PI / 2; this.cs = Math.cos(this.yaw); this.sn = Math.sin(this.yaw); this.RX = v.d / 2; this.RZ = v.w / 2;      // half the roof, in the house's frame
     this.L = levels(); this.night = -1; this.occ = []; this.lamps = []; this.trees = []; this.panes = []; this.props = [];
-    this.shell = new SetMesh(31); this.fit = new SetMesh(77); this._deck(); this._house(); this._terrace(); this._suits(); this._trophies(); this._media(); this._living(); this._kitchen(); this._bed(); this._console(); this._reading();
+    this.shell = new SetMesh(31); this.fit = new SetMesh(77); this.down = new Downstairs(app, this); this.down.hollow(b); this._deck(); this._house(); this._terrace(); this._media(); this._living(); this._kitchen(); this._console(); this._reading();
     const at = (x, y, z, look = 0) => { const p = this.world(x, y, z); return { x: p[0], y: p[1], z: p[2], yaw: norm(look + this.yaw) }; };
     this.spawn = at(PAD[0], 0, PAD[1], 0);
-    this.stations = [{ id: 'suits', ...at(-2.44, 0, -13.6, 0), r: 2.6 }, { id: 'training', ...at(-7.75, 0, -5.4, PI / 2), r: 1.5 }, { id: 'trophies', ...at(3.45, 0, -14.1, 0), r: 1.9 }, { id: 'bed', ...at(8.55, 0, -13.15, 0), r: 1.6 }, { id: 'screen', ...at(3.3, 0, -7.6, -PI / 2), r: 1.6 }];
-    this.alcoves = SUIT_NAMES.map((name, i) => ({ name, ...at(ROW0 + POST + (BAY + POST) * i + BAY / 2, 0.16, -15.78, PI) }));
+    this.stations = [{ id: 'training', ...at(-7.75, 0, -5.4, PI / 2), r: 1.5 }, { id: 'screen', ...at(3.3, 0, -7.6, -PI / 2), r: 1.6 }, ...CORNERS.map(([id, x, z, yaw, r]) => ({ id, ...at(x, DOWN, z, yaw), r }))];          /* suits, bed and front pages are downstairs */
+    this.alcoves = SUIT_NAMES.map((name, i) => ({ name, ...at(ALCOVES[i][0], DOWN + ALCOVES[i][1], ALCOVES[i][2], ALCOVES[i][3]) }));
   }
   // Always the same one: the tallest plain flat roof of at least 34 x 34 m within 130 m of where the game begins.
   static choose(list) { let best = null; for (const b of list) { const v = b.volumes[b.volumes.length - 1]; if (b.mast || b.spec.roof || b.style === 'shed' || Math.min(v.w, v.d) < 34 || v.d < 38 || Math.hypot(b.x + 58, b.z - 40) > 130) continue; if (!best || b.height > best.height) best = b; } return best || list.reduce((a, b) => b.floors > 20 && b.w * b.d > a.w * a.d ? b : a); }
@@ -38,7 +39,7 @@ export class Penthouse {
   world(x, y, z) { return [this.x + x * this.cs + z * this.sn, this.y + y, this.z - x * this.sn + z * this.cs]; }
   get poolRect() { return POOL; }
   local(x, y, z) { const a = x - this.x, b = z - this.z; return [a * this.cs - b * this.sn, y - this.y, a * this.sn + b * this.cs]; }
-  inside(x, y, z) { if (Math.abs(x - this.x) > 20 || Math.abs(z - this.z) > 20) return false; const p = this.local(x, y, z); return Math.abs(p[0]) < HX && p[1] > -0.3 && p[1] < CEIL && p[2] > ZB && p[2] < ZF; }
+  inside(x, y, z) { if (Math.abs(x - this.x) > 20 || Math.abs(z - this.z) > 20) return false; if (y < this.y - 0.4) return this.down.inside(x, y, z); const p = this.local(x, y, z); return Math.abs(p[0]) < HX && p[1] > -0.3 && p[1] < CEIL && p[2] > ZB && p[2] < ZF; }
   onTerrace(x, y, z) { const p = this.local(x, y, z); return Math.abs(p[0]) < this.RX && Math.abs(p[2]) < this.RZ && p[1] > -0.4 && p[1] < 4 && !this.inside(x, y, z); }
 
   // ---- things in the way ----
@@ -60,7 +61,7 @@ export class Penthouse {
     // the edge of the roof: a dark band over the parapet with a line of light under its lip
     S.paint(BRONZE, PK.PANEL, 0.42, 0.75); for (const s of [-1, 1]) { S.box(0, -0.2, s * (ez + 0.03), ex * 2 + 0.12, 0.42, 0.12, { r: 0.02 }); S.box(s * (ex + 0.03), -0.2, 0, 0.12, 0.42, ez * 2, { r: 0.02 }); } S.paint(WARM, PK.LAMP, 0.5, 0, 2.2); for (const s of [-1, 1]) { S.box(0, -0.43, s * (ez + 0.03), ex * 2, 0.035, 0.05, { r: 0 }); S.box(s * (ex + 0.03), -0.43, 0, 0.05, 0.035, ez * 2, { r: 0 }); }
     // what he stands on
-    this.solid(-ex, -0.6, -ez, ex, 0, P.z0); this.solid(-ex, -0.6, P.z1, ex, 0, ez); this.solid(-ex, -0.6, P.z0, P.x0, 0, P.z1); this.solid(P.x1, -0.6, P.z0, ex, 0, P.z1);
+    { const [a, b] = HOLES, y = -0.6; this.solid(-ex, y, -ez, ex, 0, a[1]); this.solid(-ex, y, a[1], a[0], 0, a[3]); { const q = this.solid(a[2], y, a[1], b[0], 0, a[3]); if (q) q.step = true; } this.solid(b[2], y, a[1], ex, 0, a[3]); this.solid(-ex, y, a[3], ex, 0, P.z0); }          /* open where the stairs and the lift come up */ this.solid(-ex, -0.6, P.z1, ex, 0, ez); this.solid(-ex, -0.6, P.z0, P.x0, 0, P.z1); this.solid(P.x1, -0.6, P.z0, ex, 0, P.z1);
     // glass railing: a steel shoe, clear panes, a slim rail
     const gx = RX - 0.12, gz = RZ - 0.12, F = this.fit; const run = (ax, az, bx, bz) => { const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, k = Math.round(len / 1.7); for (let i = 0; i < k; i++) { const a = len * i / k + 0.012, b = len * (i + 1) / k - 0.012; this.panes.push([[ax + ux * a, 0.05, az + uz * a], [ux * (b - a), 0, uz * (b - a)], 0.98, 1]); }
       F.paint(STEEL, 0, 0.32, 0.9); F.box((ax + bx) / 2, 0.05, (az + bz) / 2, ux ? len : 0.07, 0.1, uz ? len : 0.07, { r: 0.01 }); F.box((ax + bx) / 2, 1.055, (az + bz) / 2, ux ? len : 0.05, 0.035, uz ? len : 0.05, { r: 0.012 }); this.solid(Math.min(ax, bx) - 0.05, 0, Math.min(az, bz) - 0.05, Math.max(ax, bx) + 0.05, 1.08, Math.max(az, bz) + 0.05); };
@@ -70,7 +71,7 @@ export class Penthouse {
   // ---------------------------------------------------------------- the house
   _house() {
     const S = this.shell, F = this.fit, D = ZF - ZB, bronze = () => S.paint(BRONZE, 0, 0.4, 0.8);
-    S.paint(OAK, PK.PLANK, 0.36, 0, 0.19); S.plane([-HX, 0, ZF], [HX * 2, 0, 0], [0, 0, -D], [0, 1, 0], 0.34, 0.34, { off: [0.4, 0.05] });
+    S.paint(OAK, PK.PLANK, 0.36, 0, 0.19); S.plane([-HX, 0, ZF], [HX * 2, 0, 0], [0, 0, -D], [0, 1, 0], 0.34, 0.34, { off: [0.4, 0.05], holes: HOLES.map(q => [q[0] + HX, ZF - q[3], q[2] + HX, ZF - Math.max(q[1], ZB + 0.001)]) });
     bronze(); S.slab(-HX, -0.03, ZF - 0.05, HX, 0.006, ZF + 0.05, { r: 0.004 });
     // ceiling and soffit in one: boards from the back wall out over the terrace
     S.paint(CEDAR, PK.PLANK, 0.55, 0, 0.12); S.plane([-OVER.x + 0.14, CEIL, OVER.z0 + 0.14], [0, 0, OVER.z1 - OVER.z0 - 0.28], [OVER.x * 2 - 0.28, 0, 0], [0, -1, 0], 0.42, 0.42, {});
@@ -277,7 +278,8 @@ export class Penthouse {
     // out of sight, whatever got knocked over is put back
     this._t = (this._t || 0) + dt; if (this._t > 4) { this._t = 0; if (d > 260) this._plant(); }
     // a soft shadow under him indoors, as in the shops
-    const p = app.player.view, K = app.contact; if (K && d < 60 && this.inside(p.x, p.y + 0.5, p.z) && p.y - this.y < 1.4) { K.put(p.x, this.y + 0.02, p.z, 0, 0.2, 0.2, 0.26 + (p.y - this.y) * 0.4, Math.max(0, 0.7 - (p.y - this.y) * 0.45)); K.end(); }
+    const p = app.player.view, K = app.contact; if (K && d < 60 && this.inside(p.x, p.y + 0.5, p.z) && p.y - this.y < 1.4) { const f = p.y > this.y - 0.4 ? this.y : this.y + DOWN, u = Math.max(0, p.y - f); if (u < 1.4) { K.put(p.x, f + 0.02, p.z, 0, 0.2, 0.2, 0.26 + u * 0.4, Math.max(0, 0.7 - u * 0.45)); K.end(); } }
+    this.down.frame(dt);
   }
 }
 const norm = a => { while (a > PI) a -= PI * 2; while (a < -PI) a += PI * 2; return a; };

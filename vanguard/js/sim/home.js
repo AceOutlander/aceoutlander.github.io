@@ -28,7 +28,7 @@ export class Home {
     for (const [i, a] of this.pent.alcoves.entries()) {
       const m = new THREE.MeshStandardNodeMaterial(); m.name = 'stand_' + a.name; m.map = std.map; m.normalMap = std.normalMap; m.normalScale.copy(std.normalScale); m.roughnessMap = m.metalnessMap = std.roughnessMap; m.roughness = std.roughness; m.metalness = std.metalness; m.envMapIntensity = 1; m.side = THREE.DoubleSide;
       // no sky in there: a lamp over the shoulders, a bright line on each side, the room in front
-      const n = normalWorld, lamp = saturate(n.y).mul(0.95).mul(smoothstep(0.1, 1.7, positionLocal.y).mul(0.6).add(0.4)), edge = n.z.abs().pow(1.5).mul(0.55), front = saturate(n.x.negate()).mul(0.5);
+      const n = normalWorld, lamp = saturate(n.y).mul(0.95).mul(smoothstep(0.1, 1.7, positionLocal.y).mul(0.6).add(0.4)), edge = n.x.abs().pow(1.5).mul(0.55), front = saturate(n.z.negate()).mul(0.5);          /* they look along -z of the world */
       const c = this._maps ||= []; const t = texture(std.map, uv()); c.push(t); m.aoNode = float(0.22); m.emissiveNode = t.rgb.mul(vec3(0.94, 0.98, 1.05)).mul(lamp.add(edge).add(front).add(0.12)).mul(this.lit); 
       const o = new THREE.Mesh(this.geo, m), p = new THREE.Mesh(this.capGeo, cap); o.add(p); o.position.set(a.x, a.y, a.z); o.rotation.y = a.yaw; o.castShadow = false; o.receiveShadow = false; g.add(o); this.stands.push({ o, m, t, name: a.name.toLowerCase().replace(/\s/g, '') }); void i;
     }
@@ -57,13 +57,19 @@ export class Home {
   }
 
   // ---------------------------------------------------------------- what he can do there
-  hint() { if (this.app.decor?.on) return []; const q = this.app.stores?.hint() || this.app.stadium?.hint() || this.app.staff?.hint() || this.app.silo?.hint() || this.app.amends?.hint(); if (q) return q; const f = this.app.fort?.hint(); if (f) return f; const h = this.near && !this.asleep ? [['grab', this.near.id === 'screen' ? 'Next story' : USE[this.near.id]]] : this.atHome && !this.asleep ? this.furn.hint() : null; return this.atHome ? [...(h || []), ['slam', 'Decorate']] : h; }
+  hint() { if (this.app.decor?.on) return []; const q = this.app.stores?.hint() || this.app.stadium?.hint() || this.app.staff?.hint() || this.app.silo?.hint() || this.app.amends?.hint(); if (q) return q; const f = this.app.fort?.hint(); if (f) return f; const lift = this.atHome && this.pent.down.hint(); if (lift) return lift; const h = this.near && !this.asleep ? [['grab', this.near.id === 'screen' ? 'Next story' : USE[this.near.id]]] : this.atHome && !this.asleep ? this.furn.hint() : null; return this.atHome ? [...(h || []), ['slam', 'Decorate']] : h; }
   step(dt, input) {
     const app = this.app, p = app.player.pos, P = this.pent; this.t += dt; if (!this.loading && this.t > 3) { this.loading = true; this.load().catch(e => console.warn('suit stands', e)); }
     if (!this.told && this.t > 75 && app.escalation.level === 0 && !app.params?.nolock) { this.told = true; app.hud.toast('Home', `Your penthouse is on the roof near ${this.street()}. It is marked on the map.`); }
     this.atHome = !app.siege?.on && !!app.decor?.where(p.x, p.y + 0.6, p.z) && app.player.mode === 'ground' && !app.powers.held; if (app.decor?.on) { this.near = null; return; } if (this.atHome && !this.asleep && input.pressed('slam')) { input.state.slam.pressed = false; app.decor.enter(); return; }
-    this.near = null; this.furn.near = null; if (this.atHome) { const st = P.inside(p.x, p.y + 0.6, p.z) && P.stations.some(s => Math.hypot(s.x - p.x, s.z - p.z) < s.r + 0.3); if (this.furn.step(input, st ? 0.62 : 1.15)) return; }          /* right in front of a piece of furniture the piece comes first, otherwise the corner he stands in */ if (Math.abs(p.y - P.y) > 1.2 || !P.inside(p.x, p.y + 0.6, p.z) || app.powers.held) return; let best = 1; for (const s of P.stations) { const d = Math.hypot(s.x - p.x, s.z - p.z) / (s.r + 0.3); if (d < best) { best = d; this.near = s; } }
+    this._room(); this.near = null; this.furn.near = null; if (this.atHome && !this.asleep && P.down.hint()) { if (input.pressed('grab')) { input.state.grab.pressed = false; P.down.use(); } return; } if (this.atHome) { const st = P.inside(p.x, p.y + 0.6, p.z) && P.stations.some(s => Math.abs(s.y - p.y) < 1.2 && Math.hypot(s.x - p.x, s.z - p.z) < s.r + 0.3); if (this.furn.step(input, st ? 0.62 : 1.15)) return; }          /* right in front of a piece of furniture the piece comes first, otherwise the corner he stands in */ if (!P.inside(p.x, p.y + 0.6, p.z) || app.powers.held) return; let best = 1; for (const s of P.stations) { if (Math.abs(s.y - p.y) > 1.2) continue; const d = Math.hypot(s.x - p.x, s.z - p.z) / (s.r + 0.3); if (d < best) { best = d; this.near = s; } }
     if (this.near && !this.asleep && input.pressed('grab')) { input.state.grab.pressed = false; this.use(this.near.id); }
+  }
+  // The lower floor and the bar came later: whatever he had put where they are now goes into storage, once per game.
+  _room() {
+    const app = this.app, D = app.decor, own = app.phone?.os?.s?.own, U = this.pent.down.upBoxes; if (!D || D.on || !own || !U || own.n_floors) return; own.n_floors = 1;
+    const L = D.items.filter(i => { if (i.place !== 'home') return false; const B = D._box(i), a = this.pent.local(B[0], B[1], B[2]), b = this.pent.local(B[3], B[4], B[5]), lo = a.map((v, k) => Math.min(v, b[k]) + 0.03), hi = a.map((v, k) => Math.max(v, b[k]) - 0.03); if (hi[1] < 0) return false; return [...U.map(q => [q[0], q[1] - 4.2, q[2], q[3], q[4] - 4.2, q[5]]), [-5.6, 0, -16.4, 4.6, 3, -13.9]].some(q => lo[0] < q[3] && hi[0] > q[0] && lo[1] < q[4] && hi[1] > q[1] && lo[2] < q[5] && hi[2] > q[2]); });
+    for (const i of L) D._drop(i); if (L.length) { app.hud?.toast('Home', `${L.length === 1 ? 'One piece' : L.length + ' pieces'} stood where the stairs, the bar and the dining table are now. You find ${L.length === 1 ? 'it' : 'them'} in storage.`); app.progress?.save?.(); }
   }
   street() { const p = this.pos; return this.app.placeName ? this.app.placeName(p.x, p.z) : 'downtown'; }
   use(id) {
@@ -87,7 +93,7 @@ export class Home {
   }
 
   frame() {
-    const app = this.app, c = app.gfx.camera.position, d = Math.hypot(c.x - this.pos.x, c.y - this.pos.y, c.z - this.pos.z), on = app.warming || d < 90 && c.y > this.pos.y - 6; if (!this.group) return; this.group.visible = on;
+    const app = this.app, c = app.gfx.camera.position, d = Math.hypot(c.x - this.pos.x, c.y - this.pos.y, c.z - this.pos.z), on = app.warming || this.pent.down.vis.has('p_wardrobe'); if (!this.group) return; this.group.visible = on;
     if (on) for (const s of this.stands) s.o.visible = app.warming || s.name !== (app.wardrobe.now || 'standard'); this.lit.value = app.fort?.here ? 1.5 : 0.62 - 0.2 * app.env.nightU.value;
     if (this.dirty && d < 420) { this.dirty = false; const L = app.progress.pages.slice().reverse(); for (let i = 0; i < 8; i++) this._hang(i, L[i]); }
   }

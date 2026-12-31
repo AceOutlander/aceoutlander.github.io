@@ -166,7 +166,7 @@ export class Solids {
       if (!list) continue;
       for (let i = 0; i < list.length; i++) {
         const b = list[i];
-        if (b.stamp === stamp || b.off || b === skip || (skip && b.ref && b.ref === skip.ref)) continue;
+        if (b.stamp === stamp || b.off || b === skip || (skip && b.ref && b.ref === skip.ref) || b.step && this.stride && b.maxY - p.y + r < 0.56) continue;          /* step: a tread he can put his foot on */
         b.stamp = stamp;
         const qx = Math.max(b.minX, Math.min(p.x, b.maxX)), qy = Math.max(b.minY, Math.min(p.y, b.maxY)), qz = Math.max(b.minZ, Math.min(p.z, b.maxZ));
         let dx = p.x - qx, dy = p.y - qy, dz = p.z - qz;

@@ -197,7 +197,7 @@ class App {
     this.traffic = new Traffic(this, this.vehicles, makeRng(params.seed + 19));
     this.traffic.populate();
     this.collapse = new Collapse(this);
-    this.props = new PropSim(this, this.propGfx).populate(makeRng(params.seed + 23)); this.penthouse.build();
+    this.props = new PropSim(this, this.propGfx).populate(makeRng(params.seed + 23)); this.penthouse.build(); this.penthouse.down.build().catch(e => console.error('lower floor', e));
     this.rep = new Reputation(this);
     this.fx = new Fx(this.env);
     this.hits = new Hits(this); this.hitView = new HitView(this); this.powers = new Powers(this); this.guard = new Guard(this); this.skills = null;
@@ -294,7 +294,7 @@ class App {
     this.time += dt;
     this.frame++; this.airliners.keep();
     this.railway.step(dt); this.guard.step(dt, this.input); this.skills.run(dt); this.skills.step(dt, this.input);
-    this.stores.keys(this.input); this.stadium?.keys(this.input); this.staff.keys(this.input); this.fort.keys(this.input); this.silo?.keys(this.input); this.amends?.keys(this.input); this.home.step(dt, this.input); this.intro.step(dt); this.gear.step(dt, this.input); this.crowd.mine = true; this.powers.step(dt, this.input); this.crowd.mine = false;
+    this.stores.keys(this.input); this.stadium?.keys(this.input); this.staff.keys(this.input); this.fort.keys(this.input); this.silo?.keys(this.input); this.amends?.keys(this.input); this.penthouse.down.step(dt); this.home.step(dt, this.input); this.intro.step(dt); this.gear.step(dt, this.input); this.crowd.mine = true; this.powers.step(dt, this.input); this.crowd.mine = false;
     this.rep.update(dt);
     if (this.input.pressed('speak')) { this.lines.speak(); this.skills.spoke(); }
     if (this.input.pressed('later')) this.daytime.later();

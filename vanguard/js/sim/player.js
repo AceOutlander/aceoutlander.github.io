@@ -179,7 +179,7 @@ export class Player {
         this.emit('smash', { box: this.inside, x: c.x, y: c.y, z: c.z, nx: -this.vel.x / (speedBefore || 1), ny: 0, nz: -this.vel.z / (speedBefore || 1), speed: speedBefore, exit: true });
         this.inside = null;
       }
-      let hit = solids.resolveSphere(c, RAD, this.inside);
+      solids.stride = this.mode === 'ground'; let hit = solids.resolveSphere(c, RAD, this.inside); solids.stride = false;
       // his head counts too: upright in the air, a ceiling stops him before it goes through
       if (this.mode === 'air' && this.speed < 16 && !this.inside) { const h = this._head || (this._head = { x: 0, y: 0, z: 0 }); h.x = c.x; h.y = c.y + 0.88; h.z = c.z; const y = h.y, up = solids.resolveSphere(h, 0.42, null); if (up && up.box && h.y < y - 1e-4 && up.ny < -0.5) { c.y += h.y - y; if (this.vel.y > 0) this.vel.y = 0; } }
       const car = this.app.traffic && c.y < 30 ? this.app.traffic.resolve(c, RADIUS, this) : null;
@@ -243,7 +243,7 @@ export class Player {
       if (roof !== null && (!below || below.ground || roof > below.y)) { this.pos.y = roof; this.onGround = true; }
       else if (solids.groundAt(this.pos.x, this.pos.z) - solids.groundY > 0.2 && (!below || below.ground) && this.pos.y - solids.groundAt(this.pos.x, this.pos.z) < 1.1) { const gy = solids.groundAt(this.pos.x, this.pos.z); this.pos.y = damp(this.pos.y, gy, this.pos.y > gy ? 14 : 24, dt); this.onGround = true; }
       else if (!below) { this.mode = 'air'; this.onGround = false; }
-      else { this.pos.y = below.ground ? solids.groundAt(this.pos.x, this.pos.z) : below.y; this.onGround = true; }
+      else { this.pos.y = below.ground ? solids.groundAt(this.pos.x, this.pos.z) : below.box?.step ? damp(this.pos.y, below.y, this.pos.y > below.y ? 14 : 22, dt) : below.y; this.onGround = true; }
     }
 
     const sp = this.vel.length();

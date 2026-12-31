@@ -21,7 +21,7 @@ export class Mine {
   // which place of his a point belongs to
   at(x, y, z) {
     const f = this.app.fort, a = f?.F?.at; if (a && f.owned && f.F.tier > 0 && Math.abs(x - a.x) < HALF + 26 && Math.abs(z - a.z) < HALF + 26 && y > a.y - 130 && y < a.y + f.F.top + 40) return 'fort';
-    const p = this.app.penthouse; if (p && Math.abs(x - p.x) < 40 && Math.abs(z - p.z) < 40) { const l = p.local(x, y, z); if (Math.abs(l[0]) < p.RX + 1.5 && Math.abs(l[2]) < p.RZ + 1.5 && l[1] > -2 && l[1] < 16) return 'home'; } return null;
+    const p = this.app.penthouse; if (p && Math.abs(x - p.x) < 40 && Math.abs(z - p.z) < 40) { const l = p.local(x, y, z); if (Math.abs(l[0]) < p.RX + 1.5 && Math.abs(l[2]) < p.RZ + 1.5 && l[1] > -5.2 && l[1] < 16) return 'home'; } return null;
   }
   get here() { const p = this.app.player.pos; return this.at(p.x, p.y + 0.5, p.z); }
   // up here nobody in the street below hears a thing
