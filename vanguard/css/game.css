@@ -281,5 +281,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .m-gear .m-det p.he, .m-gear .m-det p.ty { padding-left: 92px; } .m-gear .m-det kbd { white-space: nowrap; font-size: 12px; }
 .hud-wheel.big { width: 340px; height: 340px; } .hud-wheel.big i { width: 52px; height: 52px; font-size: 25px; } .m-gear .m-list h3 { margin-top: 6px; } .m-gear .m-btn.m-sk { padding-top: 7px; padding-bottom: 7px; }
 .m-trail { display: inline-block; width: 46px; height: 7px; border-radius: 4px; margin-right: 12px; vertical-align: middle; }
+/* people talking */
+.talk { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.say, .who { position: absolute; left: 0; top: 0; max-width: 270px; width: max-content; padding: 7px 12px 8px; border-radius: 11px; background: rgba(250,247,240,.95); color: #1c1a17; font-size: 15px; line-height: 1.32; font-weight: 500; box-shadow: 0 3px 14px rgba(0,0,0,.35); opacity: 0; transition: opacity .18s ease; transform-origin: 0 0; }
+.say.on, .who.on { opacity: 1; }
+.say::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
+.say b { display: block; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: #97602a; margin-bottom: 1px; }
+.say.quiet { background: rgba(24,34,48,.92); color: #d8ecff; font-style: italic; } .say.quiet b { color: #8fc4ef; }
+.say.call { background: #f6d9ac; }
+.who { background: rgba(14,24,38,.9); color: #cfe6ff; font-size: 13px; max-width: 210px; border-radius: 6px; border-left: 3px solid #6fc0ff; } .who b { display: block; font-size: 14px; color: #fff; } .who i { display: block; font-style: normal; font-size: 12px; color: #8fc4ef; margin-bottom: 3px; }
 .fps-box { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 60; padding: 2px 8px; border-radius: 5px; background: rgba(8,9,12,.55); color: #cfe9d2; font: 600 12px/1.4 ui-monospace, Consolas, monospace; pointer-events: none; }
 .decor-ui li i { font-style: normal; opacity: 0.7; font-size: 11px; }

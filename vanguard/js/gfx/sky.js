@@ -76,7 +76,7 @@ export class Sky {
   radiance(dir, detail = true) {
     const d = normalize(dir), az = atan(d.z, d.x), elev = asin(clamp(d.y, -1, 1));
     if (!detail) return texture(this.map.texture, vec2(az.div(TAU), clamp(elev.add(0.06).div(Math.PI / 2 + 0.06), 0.002, 0.998))).level(0).rgb;
-    const one = (tex, yaw, k, gain) => { const v = float(0.5).sub(this.warp(elev, k).div(Math.PI)).mul(this.vScale); return Sky.decode(tex.sample(vec2(az.sub(yaw).div(TAU), clamp(v, 0.001, 0.999))).rgb).mul(gain); };
+    const one = (tex, yaw, k, gain) => { const v = float(0.5).sub(this.warp(elev, k).div(Math.PI)).mul(this.vScale); return Sky.decode(tex.sample(vec2(clamp(az.sub(yaw).div(TAU).fract(), 0.00007, 0.99993), clamp(v, 0.001, 0.999))).rgb).mul(gain); };
     let col = mix(one(this.texA, this.yaw, this.warpK, this.gainA), one(this.texB, this.yawB, this.warpB, this.gainB), this.mixK);
     // Procedural detail: the photograph is soft at full size, so fine noise breaks up cloud edges and bodies.
     const p = vec3(d.x, d.y.mul(2.2), d.z).mul(float(1).div(d.y.abs().add(0.18)));
@@ -87,7 +87,7 @@ export class Sky {
     col = col.mul(float(1).add(n.mul(0.16).mul(cloudiness)));
     // Below the horizon the picture is only haze: fade it to the horizon colour of that side.
     const sunSide = dot(normalize(vec3(d.x, 0, d.z)), normalize(vec3(this.sunDirU.x, 0, this.sunDirU.z))).mul(0.5).add(0.5);
-    const horizon = mix(this.hazeAway, this.hazeSun, pow(sunSide, 3.0));
+    const horizon = mix(this.hazeAway, this.hazeSun, pow(sunSide.max(0), 3.0));
     col = mix(col, horizon, smoothstep(0.0, -0.05, d.y));
     return col.mul(this.brightness);
   }
@@ -96,7 +96,7 @@ export class Sky {
   haze(dir) {
     const d = normalize(dir);
     const sunSide = dot(normalize(vec3(d.x, 0, d.z)), normalize(vec3(this.sunDirU.x, 0, this.sunDirU.z))).mul(0.5).add(0.5);
-    return mix(this.hazeAway, this.hazeSun, pow(sunSide, 3.0)).mul(this.brightness);
+    return mix(this.hazeAway, this.hazeSun, pow(sunSide.max(0), 3.0)).mul(this.brightness);
   }
 
   // Aerial perspective for everything in the scene: exponential haze that thins with height, coloured from the
@@ -115,7 +115,7 @@ export class Sky {
     // towards the sun the horizon in the photograph is many times brighter than anything on the ground: a full-strength
     // haze of that colour would bleach whole districts, so the haze takes a share of it
     const d2 = normalize(dir), side = dot(normalize(vec3(d2.x, 0, d2.z)), normalize(vec3(this.sunDirU.x, 0, this.sunDirU.z))).mul(0.5).add(0.5);
-    const hazeCol = mix(this.hazeAway, this.hazeSun.mul(0.45), pow(side, 5.0)).mul(this.brightness);
+    const hazeCol = mix(this.hazeAway, this.hazeSun.mul(0.45), pow(side.max(0), 5.0)).mul(this.brightness);
     return fog(hazeCol.add(glow), f);
   }
 

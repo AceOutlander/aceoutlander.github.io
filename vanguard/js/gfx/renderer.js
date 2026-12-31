@@ -9,6 +9,7 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { PRESETS, params } from '../core/config.js';
+import { Clouds } from './clouds.js';
 
 // No shader may hand an invalid number to the anti-aliasing: it would spread from one pixel into a black blob.
 const setupOutput = THREE.NodeMaterial.prototype.setupOutput;
@@ -178,6 +179,7 @@ export class Gfx {
     }
 
     wetFrame(this);
+    this.clouds?.dispose(); this.clouds = new Clouds(this); if (!this.prePassDepth || params.noClouds) this.clouds.on = false; out = this.clouds.on ? this.clouds.compose(out, this.prePassDepth) : out;          /* the clouds are laid over the finished picture (clouds.js) */
     if (p.bloom) {
       const bloomPass = bloom(out.min(vec4(9, 9, 9, 1)), 0.16, 0.45, 4.0);   // clamped so a sun glint in a window gives a small glow, not a fog bank
       this.bloomPass = bloomPass;
@@ -317,6 +319,7 @@ export class Gfx {
     this._shadowRanges();
     this._dynamicResolution(dtMs);
     this._updateShafts();
+    if (this.clouds?.on && this.sky3) this.clouds.frame(this.renderer, this.sky3, dtMs / 1000, this.air || (this.air = {}));
     this.renderer.toneMappingExposure = this.exposure.value;
     this.pipeline.render();
   }

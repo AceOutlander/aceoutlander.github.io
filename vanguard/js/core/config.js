@@ -17,6 +17,7 @@ export const params = {
   save: q.has('save'),                   // keep progress even in automated checks
   nocap: q.has('nocap'),                 // no frame limit (measurements)
   fixedRes: q.has('fixedres'),           // switch dynamic resolution off
+  noClouds: q.has('noclouds'),           // the sky as it was (comparisons)
   noEarlyZ: q.has('noearlyz'),           // draw the city the old way (comparisons)
   muted: q.has('mute') || window.__testMuted === true,
 };

@@ -60,6 +60,7 @@ import { Reputation } from './sim/reputation.js';
 import { Fx } from './gfx/fx.js';
 import { Decals, DECAL } from './gfx/decals.js';
 import { Hud } from './ui/hud.js';
+import { Talk } from './sim/talk.js';
 import { Lines } from './sim/lines.js';
 import { Crimes } from './sim/crimes.js';
 import { wetUniforms } from './gfx/wet.js';
@@ -216,7 +217,7 @@ class App {
     this.phone = new Phone(this);
     this.beat = new Beat(this); this.handhelds = new Handhelds(this); this.arsenal = new Arsenal(this); this.plumes = new Plumes(this, this.outland.places.smoke); this.snaps = new Snapshots(this); this.appearances = new Appearances(this);
     this.mods = new Mods(this); this.perks = new Perks(this); this.paths = new Paths(this); this.trial = new Trial(this); this.skills = new Skills(this); this.gear = new Gear(this); this.trails = new Trails(this); this.stores = new Stores(this); this.stadium = this.bowl ? new Stadium(this) : null; this.saga = new Saga(this); this.sponsorWorld = new SponsorWorld(this); this.staff = new Staff(this); this.cameras = new Cameras(this); this.siloSite = new SiloSite(this); this.silo = new Silo(this); this.silo.load(this.siloSaved); this.siege = new Siege(this); this.siege.load(this.siegeSaved); this.amends = new Amends(this); this.amends.load(this.amendsSaved); this.adquads = new AdQuads(this); this.helmets = new Helmets(this); this.statue = new Statue(this); this.slamRing = new SlamRing(this); this.decor = new Decor(this); this.mine = new Mine(this); this.decor.addPlace('home', 'Penthouse', (x, y, z) => this.penthouse.inside(x, y, z) || this.penthouse.onTerrace(x, y, z)); if (this.progress?.decorSaved) this.decor.load(this.progress.decorSaved); this.fort = new Fort(this); if (this.progress?.fortSaved) this.fort.load(this.progress.fortSaved); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.rewards = new Rewards(this); this.cape = new Cape(this); this.progress = new Progress(this); this.skills.load(this.progress.skSaved); this.progress._apply(); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
-    this.photo = new PhotoMode(this); this.menu = new Menu(this, el('overlay')); this.home = new Home(this).build();
+    this.talk = new Talk(this); this.photo = new PhotoMode(this); this.menu = new Menu(this, el('overlay')); this.home = new Home(this).build();
     this.intro = new Intro(this); if (params.intro || (!params.auto && !params.nolock && !params.debug && !params.spot)) this.intro.place(); if (params.intro) this.intro.begin();
     this.slots = new Slots(this); this.slots.resume(); this.slots.ready.then(() => { if (this.menu.screen === 'title') this.menu.show('title'); });
     if (!params.auto && !params.nolock && !params.debug) this.menu.title();
@@ -241,7 +242,7 @@ class App {
       if (e.box && e.speed > 14 && this.mine?.bump(e)) { this.cam.addShake(Math.min(0.8, e.speed / 80)); this.audio.impact(e.x, e.y, e.z, Math.min(1.8, e.speed / 45)); return; }
       if (e.box && e.speed > 14) this.destruction.wallHit(e.box, e.x, e.y + 0.6, e.z, e.nx, 0, e.nz, { radius: 0.9, depth: Math.min(0.3, e.speed * 0.012), shatter: Math.min(4, e.speed * 0.2), debris: 0.4 });
     });
-    this.player.on('sonicBoom', () => { this.cam.addShake(0.7); const p = this.player.pos; this.audio.boom(p.x, p.y, p.z); if (p.altitude < 70) this.props.blast(p.x, 0, p.z, 26, 0.55, { by: 'hero', breaks: false }); this.crowd.alarm(p.x, p.z, p.altitude < 120 ? 90 : 0, 1); });
+    this.player.on('sonicBoom', () => { this.cam.addShake(0.7); const p = this.player.pos; this.gfx.clouds?.punch?.(p.x, p.y, p.z, 150); this.audio.boom(p.x, p.y, p.z); if (p.altitude < 70) this.props.blast(p.x, 0, p.z, 26, 0.55, { by: 'hero', breaks: false }); this.crowd.alarm(p.x, p.z, p.altitude < 120 ? 90 : 0, 1); });
     this.debug = vg.debug = new Debug(this);
     vg.spot = n => this.debug.spot(n);
     vg.cam = (...a) => this.debug.cam(...a);
@@ -280,6 +281,12 @@ class App {
   }
 
   // A soft dark patch on whatever is below him, wider and fainter the higher he is: how far up he is, at a glance.
+  // the clouds: what the weather does to them, and what he does to them on his way through
+  _air(dt) {
+    const C = this.gfx.clouds; if (!C?.on) { this.mistIn = 0; return; } const p = this.player.pos, v = this.player.vel, A = this.gfx.air || (this.gfx.air = {}); this.gfx.sky3 = this.env; A.rain = this.weather.rain; A.flash = this.weather.light || 0;
+    const c = this.gfx.camera.position, d = C.at(c.x, c.y, c.z); this.mistIn = (this.mistIn || 0) + (d - (this.mistIn || 0)) * Math.min(1, dt * 6); const sp = v.length(); if (sp > 25 && p.y > 500 && p.y < 900) { const L = this._lastPuff || (this._lastPuff = p.clone().setY(-999)), r = Math.min(46, 13 + sp * 0.11); if (L.distanceTo(p) > r * 0.95) { L.copy(p); C.punch(p.x + v.x * 0.05, p.y + v.y * 0.05, p.z + v.z * 0.05, r); } }
+  }
+
   _heightShadow() {
     const p = this.player.view, S = this.solids; let q = this.hShadow;
     if (!q) { const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(0.45, 'rgba(0,0,0,.75)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
@@ -297,7 +304,7 @@ class App {
     this.railway.step(dt); this.guard.step(dt, this.input); this.skills.run(dt); this.skills.step(dt, this.input);
     this.stores.keys(this.input); this.stadium?.keys(this.input); this.staff.keys(this.input); this.fort.keys(this.input); this.silo?.keys(this.input); this.amends?.keys(this.input); this.penthouse.down.step(dt); this.home.step(dt, this.input); this.intro.step(dt); this.gear.step(dt, this.input); this.crowd.mine = true; this.powers.step(dt, this.input); this.crowd.mine = false;
     this.rep.update(dt);
-    if (this.input.pressed('speak')) { this.lines.speak(); this.skills.spoke(); }
+    this.talk.keys(this.input); if (this.input.pressed('speak')) { this.lines.speak(); this.skills.spoke(); }
     if (this.input.pressed('later')) this.daytime.later();
     if (this.input.pressed('weather')) this.weather.toggle();
     if (this.helmets.ready && this.input.pressed('helmet') && !this.phone?.isOpen) try { this.helmets.toggle(); } catch (e) { console.error(e); }
@@ -307,7 +314,7 @@ class App {
     if (!this._ts && this.audio?.around) { this._ts = true; this.audio.around.sources.push((W, cp) => this.troubles.sounds(W, cp)); }
     if (this.input.pressed('photo')) this.photo.open();
     this.ahead.step(dt); this.beat.step(dt); this.mods.step(dt); this.perks.step(dt); this.staff.step(dt); this.slots.step(dt); this.cameras.step(dt); this.silo?.step(dt); this.siege?.step(dt); this.amends?.step(dt); this.stores.step(dt); this.stadium?.step(dt); this.locals.step(dt); this.made.step(dt); this.outland.north.update(dt, this.gfx.camera.position); this.helmets.step(dt); this.slamRing.step(dt); this.decor.step(dt); this.fort.step(dt); this.mine.step(dt); this.sponsorWorld.step(dt); if (!this._stOff) try { this.statue.step(dt); } catch (e) { this._stOff = true; console.error(e); } this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.bigs.step(dt); this.snipers.step(); this.family.step(dt); this.conductor.step(dt); this.rewards.step(dt); this.sun.step(dt); this.custody.step(dt);
-    this.missions.step(); this.rival.step(dt, this.input); this.saga.step(dt, this.input); this.appearances.step(dt, this.input);
+    this.talk.step(dt); this.missions.step(); this.rival.step(dt, this.input); this.saga.step(dt, this.input); this.appearances.step(dt, this.input);
     this.escalation.step(dt);
     this.news.update(dt); this.broadcast.update(dt);
     this.traffic.step(dt); this.bigs.late(); this.forces.step(dt);
@@ -347,7 +354,7 @@ class App {
     this.decals.clock.value = this.time;
     this.fx.update(fdt);
     this.phone.frame(dtMs / 1000);
-    this.hud.update(dtMs / 1000);
+    this.hud.update(dtMs / 1000); this.talk.frame(fdt);
     this.audio.update(dtMs / 1000, this.env.gfx.camera);
     this.menu.update(dtMs / 1000);
     if (this.titleMode) {
@@ -377,7 +384,7 @@ class App {
     this.weather.frame(fdt); this.daytime.frame(fdt); this.silo?.lights(); this.sky.update(); this.nightlights.frame();
     const undo = this.warming ? this.snaps.openAll() : null;
     this.cape.frame(this.menu.screen === 'suits' || this.photo.on ? dtMs / 1000 : mine);          /* last of all: the cape is sewn to the pose that is about to be drawn */
-    this.gfx.render(dtMs);
+    this._air(fdt); this.gfx.render(dtMs);
     undo?.();
     this.photo.after(); this.slots.after(); this.hitView.frame();
     this.snaps.frame();                     // after the main picture: before it, the engine rebuilds its shadow shaders

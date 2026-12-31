@@ -7,6 +7,7 @@ const feared = o => o.app.rep.fear >= 45;
 
 export const CONTACTS = {
   mgr: { name: 'Lorna Vex', role: 'Your manager', color: '#e9b24a' },
+  people: { name: 'People you met', role: 'They got your number somehow', color: '#f0b27a', org: true },
   chief: { name: 'Chief Odell Brandt', role: 'Harrow Bay Police', color: '#6fa8dc' },
   fans: { name: 'Vanguard Fan Club', role: '48 members online', color: '#ff7eb6', org: true },
   press: { name: 'Mina Okoro', role: 'The Harrow Ledger', color: '#9bd2a0' },
@@ -17,7 +18,7 @@ export const CONTACTS = {
   crew: { name: 'Your crew', role: 'The people who work for you', color: '#4f7bd0', org: true },
   deals: { name: 'Deal desk', role: 'Sponsors and offers', color: '#35c9b3', org: true },
 };
-export const THREADS = ['mgr', 'chief', 'fans', 'press', 'rival', 'fam', 'deals', 'crew'];
+export const THREADS = ['mgr', 'people', 'chief', 'fans', 'press', 'rival', 'fam', 'deals', 'crew'];
 
 // A text that wants an answer. `when` decides whether it can arrive; each option says what he sends, what comes back,
 // and what it changes in the city.

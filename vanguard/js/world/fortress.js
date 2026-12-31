@@ -57,7 +57,7 @@ export class Fortress {
 
   // the clouds under the rock that hangs in the sky: three thin sheets, thick in the middle, gone at the rim
   sea(on, at) {
-    if (!on) { if (this.mist) this.mist.visible = false; return; }
+    if (!on || this.app.gfx.clouds?.on) { if (this.mist) this.mist.visible = false; return; }
     if (!this.mist) {
       const n = (p, o) => mx_noise_float(vec3(p.x, p.y, o)), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }), p = positionWorld.xz, h = attribute('tier', 'float'), q = p.mul(0.0021).add(h.mul(3.7)).add(time.mul(0.0016)), v = n(q, h).add(n(q.mul(2.7), h.add(4)).mul(0.5)).add(n(q.mul(7.3), h.add(9)).mul(0.22)), d = uv().sub(0.5).length().mul(2);
       m.colorNode = mix(vec3(0.95, 1.05, 1.25), vec3(2.5, 2.45, 2.35), smoothstep(-0.25, 0.65, v)).mul(this.app.env.nightU.oneMinus().mul(0.94).add(0.05)); m.opacityNode = smoothstep(-0.3, 0.12, v).mul(smoothstep(1, 0.55, d)).mul(0.93);
@@ -108,7 +108,7 @@ export class Fortress {
     // ---- the ground at once, so nobody falls while the models load; every other wall comes with their list
     const TH = T.tower, TZ = -41.6, PY = TH + 0.6;
     { hit(-H - 5, base === 'float' ? -16 : -60, -H - 5, H + 5, 0.05, H + 5); this.sea(base === 'float', at); if (base === 'float') hit(-34, -40, -34, 34, -16, 34); }
-    this.fountain = { x: at.x, y: at.y + 3.7, z: at.z + 17 }; post('guard', -GW - 1.6, H - 6.2, 0); post('guard', GW + 1.6, H - 6.2, 0); station('record', 8.0, -25.5, 1.6);
+    this.fountain = { x: at.x, y: at.y + 3.7, z: at.z + 17 }; post('guard', -GW - 0.35, H - 7.4, 0); post('guard', GW + 0.35, H - 7.4, 0);          /* on the pavement, not in the hedge */ station('record', 8.0, -25.5, 1.6);
     if (tier >= 5) station('throne', 0, -28.6, 2.8);
     /* the great tower: its lift stops at three floors and on the platform */ { const W = (tier > 4 ? 4.8 : tier > 2 ? 5.4 : 6) + 1.5; this.lift = [[-4.75, 0.12, -36.88, 'The hall of the tower'], [-4.75, 6.72, -36.88, 'The council room'], [-4.75, 13.32, -36.88, 'The observatory'], [1.95 - W, PY + 0.09, TZ + W - 1.95, 'The balcony at the top']]; for (const [i, q] of this.lift.entries()) station('lift' + i, q[0], q[2], 1.7, q[1]); post('guard', 5.4, -44.6, -PI / 2); }
     this.deck = { x: at.x, y: at.y + PY + 0.05, z: at.z + TZ + 3 }; if (tier >= 6) { this.top = PY + 45; this._beacon(at.x, at.y + PY + 27, at.z + TZ); } else this.top = PY + 14;

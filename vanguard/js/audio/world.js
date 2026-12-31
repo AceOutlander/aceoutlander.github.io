@@ -95,7 +95,7 @@ export class SoundWorld {
     this.bed('bed_rain', rain * (sp.indoor ? 0.25 : 1) * (0.5 + street * 0.5) * (1 - s1 * 0.4) * 0.9, 0.8);
     this.bed('bed_interior', sp.indoor * life * 0.6, 0.25); this.bed('bed_hum', sp.indoor * 0.35, 0.25);
     // indoors the street is behind glass
-    A.muffle.frequency.setTargetAtTime(sp.indoor && !A.app.phone?.isOpen ? 1100 : 20000, t, 0.12); A.setSpace(sp);
+    A.muffle.frequency.setTargetAtTime(sp.indoor && !A.app.phone?.isOpen ? 1100 : A.app.mistIn > 0.05 ? 20000 * Math.pow(0.075, Math.min(1, A.app.mistIn * 1.4)) : 20000, t, 0.12); A.setSpace(sp);
 
     if (this.tick % 2 === 0) { this._sources(cp, speed); this._apply(dt); }
     this._steps(dt, p, cp); this._far(dt, cp, life, street, threat);

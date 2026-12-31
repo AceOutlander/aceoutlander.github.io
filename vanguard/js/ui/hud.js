@@ -196,7 +196,7 @@ export class Hud {
     else if (p.mode === 'air') hints = [['boost', 'Boost'], ['slam', 'Tap: soft landing · hold: shockwave'], ['heat', 'Heat vision'], ['stare', 'Stare'], ['descend', 'Down']];
     else {
       const near = app.crowd.nearest(p.pos.x, p.pos.y + 1, p.pos.z, 2.4);
-      hints = near ? [['grab', 'Grab'], ['punch', 'Punch'], ['stare', 'Stare'], ['heat', 'Heat vision']] : [['ascend', 'Fly'], ['boost', 'Super speed'], ['punch', 'Punch'], ['heat', 'Heat vision'], ['stare', 'Stare'], ['speak', 'Speak']];
+      hints = app.talk?.target ? [['speak', 'Talk'], ['grab', 'Grab'], ['punch', 'Punch'], ['stare', 'Stare']] : near ? [['grab', 'Grab'], ['punch', 'Punch'], ['stare', 'Stare'], ['heat', 'Heat vision']] : [['ascend', 'Fly'], ['boost', 'Super speed'], ['punch', 'Punch'], ['heat', 'Heat vision'], ['stare', 'Stare'], ['speak', 'Speak']];
     }
     const key = hints.map(h => h[0] + h[1] + (h[2] ? '!' : '')).join('|') + (input.usingPad ? 'p' : 'k');
     if (key !== this._hintKey) { this._hintKey = key; this.el.hints.innerHTML = hints.map(([a, t, now]) => `<span${now ? ' class="now"' : ''}><kbd>${L(a)}</kbd>${t}</span>`).join(''); }

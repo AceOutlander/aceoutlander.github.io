@@ -76,7 +76,7 @@ export class Crowd {
         ag.b = b; ag.x = x; ag.z = z; ag.y = app.solids.groundAt(x, z); ag.hurt = false; ag.crossing = false; ag.alarm = 0; ag.filming = false;
         if (stand) { ag.state = S.STAND; ag.speed = 0; ag.talk = false; ag.act = 'idle_a'; ag.yaw = rng() * 6.283; ag.t = rng() * 5; P.play(ag.id, 'idle_a', 0, { time: 'random' }); }
         else { ag.state = S.WALK; ag.yaw = Math.atan2(c.x - a.x, c.z - a.z); ag.dir = dir; ag.lat = lat; ag.to = to; ag.tx = c.x; ag.tz = c.z; this._gait(ag); }
-        P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw);
+        app.talk?.placed(ag); if (stand) this._pair(ag, x, z); P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw);
         moved++; break;
       }
     }
@@ -92,7 +92,13 @@ export class Crowd {
   _stroll(ag, trail, p, fx, fz, cam) {
     const rng = this.rng, [T, i] = trail[Math.floor(rng() * trail.length)], q = T.p[i], d = Math.hypot(q[0] - p.x, q[1] - p.z), ahead = (q[0] - cam.position.x) * fx + (q[1] - cam.position.z) * fz > 0; if (d < 30 || (d < 110 && ahead && p.y < 60)) return false;
     ag.trail = T; ag.td = rng() < 0.5 ? 1 : -1; ag.ti = i; ag.toff = 0.25 + rng() * T.w; ag.b = this.app.city.blocks.find(b => b.common) || ag.b; ag.crossing = false; ag.alarm = 0; ag.filming = false; ag.x = q[0]; ag.z = q[1]; this._along(ag); ag.y = T.y ? T.y(ag.x, ag.z) : this.app.solids.groundAt(ag.x, ag.z); ag.yaw = Math.atan2(ag.tx - ag.x, ag.tz - ag.z);
-    ag.state = S.WALK; ag.lat = 0; ag.gait = rng() < 0.24 ? 'jog' : rng() < 0.6 ? 'stroll' : 'walk'; ag.pace = 0; this._gait(ag); this.people.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); return true;
+    ag.state = S.WALK; ag.lat = 0; ag.gait = rng() < 0.24 ? 'jog' : rng() < 0.6 ? 'stroll' : 'walk'; ag.pace = 0; this._gait(ag); this.app.talk?.placed(ag); this.people.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); return true;
+  }
+  // Two who were put down one after the other stand together and talk.
+  _pair(ag, x, z) {
+    const L = this._lone, app = this.app, p = app.player.pos; this._lone = null; if (!L || L === ag || this.byPerson.get(L.id) !== L || L.state !== S.STAND || L.mate || L.talk || L.cross || Math.hypot(L.x - p.x, L.z - p.z) < 40) { this._lone = ag; return; }
+    const a = this.rng() * 6.283, qx = L.x + Math.sin(a) * 1.05, qz = L.z + Math.cos(a) * 1.05; if (app.solids.boxAt(qx, L.y + 1, qz) || !app.solids.clear(L.x, L.y + 1, L.z, qx, L.y + 1, qz)) { this._lone = ag; return; }
+    ag.b = L.b; ag.x = qx; ag.z = qz; ag.y = app.solids.groundAt(qx, qz); ag.talk = L.talk = true; ag.mate = L; L.mate = ag; ag.yaw = Math.atan2(L.x - qx, L.z - qz); L.yaw = ag.yaw + Math.PI; ag.act = 'talk_a'; L.act = 'listen'; this.people.play(ag.id, 'talk_a', 0, { time: 'random' }); this.people.play(L.id, 'listen', 0, { time: 'random' }); void x; void z;
   }
 
   populate(count) {
@@ -122,7 +128,7 @@ export class Crowd {
         for (let g = 0; g < group; g++) {
           const an = a0 + g / group * 6.283;
           const gx = x + Math.sin(an) * r, gz = z + Math.cos(an) * r;
-          this._add(b, gx, gz, Math.atan2(x - gx, z - gz), S.STAND, { talk: true, act: TALK_ACTS[Math.floor(rng() * TALK_ACTS.length)] });
+          const q = this._add(b, gx, gz, Math.atan2(x - gx, z - gz), S.STAND, { talk: true, act: TALK_ACTS[Math.floor(rng() * TALK_ACTS.length)] }); if (g === 1 && q && this._one) { q.mate = this._one; this._one.mate = q; } this._one = g ? null : q;
           made++;
         }
       }
@@ -166,7 +172,7 @@ export class Crowd {
       home: { x, z, yaw, state, act: o.act || 'idle_a' }, calm: 0.4 + rng() * 0.6, brave: rng(), fx: 0, fz: 0, alarm: 0, seen: 0, char: ci };
     if (state === S.STAND) P.play(id, ag.act, 0, { time: 'random' });
     this.list.push(ag);
-    this.byPerson.set(id, ag);
+    this.byPerson.set(id, ag); this.app.talk?.placed(ag, true);
     return ag;
   }
 
@@ -259,7 +265,7 @@ export class Crowd {
     if (P.c1[ag.id] !== D.clip) return; if (D.watch) { ag.seen = 0; this._watch(ag, !D.cheer); if (P.c1[ag.id] !== D.clip) return; } if (ag.state === S.WALK) this._gait(ag); else P.play(ag.id, D.back || 'idle_a', 0.3, { time: 'random' });
   }
 
-  remove(ag) {
+  remove(ag) { this.app.talk?.gone(ag);
     const k = this.list.indexOf(ag);
     if (k >= 0) this.list.splice(k, 1);
     this.byPerson.delete(ag.id);

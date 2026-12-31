@@ -19,6 +19,7 @@ const SUB = ['settings', 'controls', 'suits', 'training', 'gear', 'record', 'sav
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const slotName = s => s.kind === 'auto' ? esc(s.why || 'Autosave') : 'Slot ' + s.id.slice(1);
 const TIERS_NAME = app => { const f = app.fort; return f ? `Tier ${f.s.tier} of 6` : ''; };
+const CHATTER = [['lots', 'A lot'], ['some', 'Normal'], ['few', 'A little'], ['off', 'Off']];
 const SORRY = [['on', 'On'], ['rare', 'Rare'], ['off', 'Off']];
 export class Menu {
   constructor(app, root) {
@@ -107,6 +108,7 @@ export class Menu {
         <div class="m-row m-focus" data-key="notify"><span>Phone notifications</span><div class="m-seg">${[['all', 'All'], ['important', 'Important only'], ['muted', 'Muted']].map(([k, l]) => `<button data-notify="${k}" class="${k === (s.phoneNotify || 'important') ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         <div class="m-row m-focus" data-key="apology"><span>Apology events</span><div class="m-seg">${SORRY.map(([k, l]) => `<button data-sorry="${k}" class="${k === s.apology ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         <p class="m-note">After something really bad, one message on the phone, at most one in half an hour. Off: none at all. You can always ring the hospital or the press office yourself.</p>
+        <div class="m-row m-focus" data-key="chatter"><span>People talking</span><div class="m-seg">${CHATTER.map(([k, l]) => `<button data-chatter="${k}" class="${k === s.chatter ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         ${toggle('showAll', 'Show all mission markers')}
         ${slider('resScale', 'Resolution scale', 0.5, 1, 0.05)}${toggle('dynRes', 'Dynamic resolution')}
         <p class="m-note">Dynamic resolution lowers the picture a little only while the game runs below 57 fps. On High it never goes under 90%.</p>
@@ -124,6 +126,7 @@ export class Menu {
       else if (t.dataset.toggle) this.set(t.dataset.toggle, !settings[t.dataset.toggle]);
       else if (t.dataset.quality) this.quality(t.dataset.quality);
       else if (t.dataset.hour) this.hours(t.dataset.hour);
+      else if (t.dataset.chatter) this.chatter(t.dataset.chatter);
       else if (t.dataset.notify) this.app.phone?.setNotify(t.dataset.notify, true);
       else if (t.dataset.weather) this.skies(t.dataset.weather);
       else if (t.dataset.sorry) this.sorry(t.dataset.sorry);
@@ -176,6 +179,7 @@ export class Menu {
     const inp = row.querySelector('input'); if (inp) { if (!fromInput) inp.value = value; row.querySelector('em').textContent = fmtVal(key, value); }
   }
 
+  chatter(v) { settings.chatter = v; saveSettings(); this.root.querySelectorAll('[data-chatter]').forEach(b => b.classList.toggle('on', b.dataset.chatter === v)); }
   sorry(v) { settings.apology = v; saveSettings(); this.root.querySelectorAll('[data-sorry]').forEach(b => b.classList.toggle('on', b.dataset.sorry === v)); }
   skies(name) { settings.weather = name; saveSettings(); this.app.weather.set(name); this.root.querySelectorAll('[data-weather]').forEach(b => b.classList.toggle('on', b.dataset.weather === name)); }
   notifyChanged(mode) { this.root?.querySelectorAll('[data-notify]').forEach(b => b.classList.toggle('on', b.dataset.notify === mode)); }
