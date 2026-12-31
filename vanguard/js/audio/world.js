@@ -35,7 +35,7 @@ export class SoundWorld {
   }
   _voice(name, buffer, o) {
     const ctx = this.ctx, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), occ = ctx.createGain(), pn = this.A._panner(o.x, o.y, o.z, o.ref || 6, o.roll || 1.1); src.buffer = buffer; src.loop = true; f.type = 'lowpass'; f.frequency.value = 6000; f.Q.value = 0.3; g.gain.value = 0;
-    src.connect(f); f.connect(g); g.connect(occ); occ.connect(pn); pn.connect(this.A.sfxOut); const w = ctx.createGain(); w.gain.value = o.wet ?? 0.18; pn.connect(w); w.connect(this.A.echo); src.start(0, Math.random() * buffer.duration);
+    src.connect(f); f.connect(g); g.connect(occ); occ.connect(pn); pn.connect(this.A.sfxOut); const w = ctx.createGain(); w.gain.value = o.wet ?? 0.18; pn.connect(w); w.connect(this.A.echo); src.start(0, (o.from ?? Math.random() * buffer.duration) % buffer.duration);
     return { name, src, f, g, occ, pn, w, n: Math.floor(Math.random() * 3), fresh: true };
   }
   _drop(k, v) { this.loops.delete(k); const t = this.ctx.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.1); v.src.stop(t + 0.6); v.src.onended = () => { v.src.disconnect(); v.pn.disconnect(); v.w.disconnect(); }; }

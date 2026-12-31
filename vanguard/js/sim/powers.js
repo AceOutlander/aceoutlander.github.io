@@ -309,7 +309,7 @@ export class Powers {
     this._saved = this.held.caught || null; this.held = null;
     // against a wall there is no room in front of him: beside him then
     if (!app.solids.clear(p.pos.x, p.pos.y + 1, p.pos.z, ag.x, p.pos.y + 1, ag.z)) { ag.x = p.pos.x; ag.z = p.pos.z; }
-    ag.y = app.solids.groundAt(ag.x, ag.z);
+    ag.y = crowd.foot(ag.x, ag.z, p.pos.y);
     const sv = this._saved; this._saved = null; crowd.release(ag); if (ag.custody) return true; ag.fx = p.pos.x; ag.fz = p.pos.z;
     if (sv && !ag.kind) {
       /* out of the air and back on the ground: the one he threw wants to be anywhere else; anybody else cannot thank him enough */

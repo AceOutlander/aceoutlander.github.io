@@ -233,8 +233,13 @@ export class Crowd {
   // who makes room for him at all: passers-by. Never a robber, a hostage, somebody waiting to be saved, or an officer at work
   _yields(ag) { return (ag.state === S.WALK || ag.state === S.STAND || ag.state === S.WATCH || (ag.state === S.INDOOR && !ag.clerk)) && !ag.victim && !ag.custody && !ag.custodian && ag.kind !== 'thug' && ag.kind !== 'cuffed'; }
   // One or two real steps to a side with a clear place to stand; the other side if that one is taken; otherwise they stay where they are
+  // The surface somebody at height y stands on: the ground, or a deck over it (the pier, a bridge, a terrace).
+  foot(x, z, y) {
+    const S0 = this.app.solids, g = S0.groundAt(x, z); if (y - g < 0.4) return g;
+    const h = S0.raycast(x, y + 0.7, z, 0, -1, 0, 3.2, this._ft || (this._ft = {})); return h && h.y > g ? h.y : g;
+  }
   _aside(ag, x, z, fast) {
-    if (ag.dodge) return false; const S0 = this.app.solids, P = this.people, L = fast ? 2 : 1.1, g = S0.groundAt(ag.x, ag.z), ok = (a, b) => !S0.boxAt(ag.x + a * L, ag.y + 1, ag.z + b * L) && !S0.boxAt(ag.x + a * L * 0.5, ag.y + 1, ag.z + b * L * 0.5) && (fast || ag.shop || ag.crossing || Math.abs(S0.groundAt(ag.x + a * L, ag.z + b * L) - g) < 0.06);
+    if (ag.dodge) return false; const S0 = this.app.solids, P = this.people, L = fast ? 2 : 1.1, y0 = ag.y, up = y0 - S0.groundAt(ag.x, ag.z) > 0.4, g = this.foot(ag.x, ag.z, y0), ok = (a, b) => (!up || Math.abs(this.foot(ag.x + a * L, ag.z + b * L, y0) - g) < 0.4) && !S0.boxAt(ag.x + a * L, ag.y + 1, ag.z + b * L) && !S0.boxAt(ag.x + a * L * 0.5, ag.y + 1, ag.z + b * L * 0.5) && (fast || ag.shop || ag.crossing || Math.abs(this.foot(ag.x + a * L, ag.z + b * L, y0) - g) < 0.06);
     if (!ok(x, z)) { x = -x; z = -z; if (!ok(x, z)) return false; }
     const name = fast && P.hasClip(ag.id, 'run') ? 'run' : 'walk', clip = P.clip(ag.id, name); if (!clip) return false; const back = P.current(ag.id);
     ag.dodge = { x, z, t: 0, T: fast ? 0.62 : 0.72, v: fast ? 3.4 : 1.35, s: Math.min(ag.speed || 0, fast ? 3.4 : 1.35), clip, back }; P.play(ag.id, clip.name, 0.14, { time: 'random' }); ag.filming = false; return true;
@@ -242,7 +247,7 @@ export class Crowd {
   _step(ag, dt) {
     const D = ag.dodge, P = this.people; D.t += dt; const to = Math.atan2(D.x, D.z), off = Math.abs(turn(ag.yaw, to, 9) - ag.yaw); ag.yaw = turn(ag.yaw, to, dt * 11);
     const goal = D.t < D.T ? D.v * Math.max(0.12, Math.cos(Math.min(1.5, off))) : 0; D.s += (goal - D.s) * Math.min(1, dt * (goal > D.s ? 9 : 12));
-    const nx = ag.x + Math.sin(ag.yaw) * D.s * dt, nz = ag.z + Math.cos(ag.yaw) * D.s * dt; if (this.app.solids.boxAt(nx, ag.y + 1, nz)) { D.t = Math.max(D.t, D.T); D.s = 0; } else { ag.x = nx; ag.z = nz; if (!ag.shop) ag.y += (this.app.solids.groundAt(nx, nz) - ag.y) * Math.min(1, dt * 12); }
+    const nx = ag.x + Math.sin(ag.yaw) * D.s * dt, nz = ag.z + Math.cos(ag.yaw) * D.s * dt; const gy = this.foot(nx, nz, ag.y); if (this.app.solids.boxAt(nx, ag.y + 1, nz) || gy < ag.y - 1.2) { D.t = Math.max(D.t, D.T); D.s = 0; } else { ag.x = nx; ag.z = nz; if (!ag.shop) ag.y += (gy - ag.y) * Math.min(1, dt * 12); }
     if (P.c1[ag.id] === D.clip) P.rate1[ag.id] = Math.max(0.35, D.s / D.clip.speed);
     if (D.t < D.T || D.s > 0.12) return; ag.dodge = null; ag.speed = 0;
     if (P.c1[ag.id] !== D.clip) return; if (D.watch) { ag.seen = 0; this._watch(ag, !D.cheer); if (P.c1[ag.id] !== D.clip) return; } if (ag.state === S.WALK) this._gait(ag); else P.play(ag.id, D.back || 'idle_a', 0.3, { time: 'random' });
@@ -683,8 +688,9 @@ export class Crowd {
     ag.yaw = turn(ag.yaw, want, dt * (ag.state === S.FLEE ? 5 : 3));
     const target = ag.want * slow;
     ag.speed += (target - ag.speed) * Math.min(1, dt * 3);
-    ag.x += Math.sin(ag.yaw) * ag.speed * dt; ag.z += Math.cos(ag.yaw) * ag.speed * dt;
-    const gy = ag.trail?.y ? ag.trail.y(ag.x, ag.z) : this.app.solids.groundAt(ag.x, ag.z);
+    const ox = ag.x, oz = ag.z; ag.x += Math.sin(ag.yaw) * ag.speed * dt; ag.z += Math.cos(ag.yaw) * ag.speed * dt;
+    let gy = ag.trail?.y ? ag.trail.y(ag.x, ag.z) : this.foot(ag.x, ag.z, ag.y);
+    if (gy < ag.y - 1.2 && !ag.crossing) { /* the edge of a deck: nobody walks off it */ ag.x = ox; ag.z = oz; gy = ag.y; ag.speed = 0; ag.yaw += dt * 4; }
     ag.y += (gy - ag.y) * Math.min(1, dt * 12);
     // feet follow the real speed
     const clip = this.people.c1[ag.id];

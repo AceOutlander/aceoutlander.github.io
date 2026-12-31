@@ -323,7 +323,11 @@ export class Hero {
       }
     }
     this._face(dt);
+    /* What is bent and turned by hand further down stays on a bone until the animation writes it again, and an animation with one still key never
+       does: so the clean pose of the last picture is put back first. */
+    const C = this._clean || (this._clean = []); if (!C.length) this.root.traverse(o => { if (o.isBone) C.push([o, o.quaternion.clone(), o.position.clone()]); }); else for (const c of C) { c[0].quaternion.copy(c[1]); c[0].position.copy(c[2]); }
     this.mixer.update(dt);
+    for (const c of C) { c[1].copy(c[0].quaternion); c[2].copy(c[0].position); }
     this._hover(dt, p); this._stroke(dt, p);
     this._grip(dt);
     this._hold(dt); this._guard(); this._strike(dt); this.app.gear?.pose(this, dt);

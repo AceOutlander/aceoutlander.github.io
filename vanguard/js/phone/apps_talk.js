@@ -30,12 +30,12 @@ const pings = {
   },
 };
 
-const LINES = [['police', 'Harrow Bay Police', 'Hand a crime to the police', C.blue, os => os.police(false)], ['ambulance', 'Ambulance', 'For injured people near you', '#e0453a', os => os.ambulance()], ['visit', 'St. Brigid Hospital', 'Visit the people in the beds', '#5fc0b0', os => os.app.amends?.visit()], ['press', 'City Hall press office', 'Call a press conference', '#d8c28a', os => os.app.amends?.press()], ['crew', 'Meridian 7 news desk', 'Bring a camera crew to where you stand', C.gold, os => os.crew()], ['ally', 'Halcyon', 'Only picks up if he is on your side', '#b9a4ff', os => os.ally()]];
+const LINES = [['police', 'Harrow Bay Police', 'Hand a crime to the police', C.blue, os => os.police(false)], ['ambulance', 'Ambulance', 'For injured people near you', '#e0453a', os => os.ambulance()], ['visit', 'St. Brigid Hospital', 'Visit the people in the beds', '#5fc0b0', os => os.app.amends?.visit()], ['press', 'City Hall press office', 'Call a press conference', '#d8c28a', os => os.app.amends?.press()], ['crew', 'Meridian 7 news desk', 'Bring a camera crew to where you stand', C.gold, os => os.crew()], ['ally', 'Halcyon', os => os.app.saga?.stand || '', '#b9a4ff', os => os.ally()]];
 const dial = {
   name: 'Dial', col: '#3fae5a',
   draw(os, H) {
     const g = H.g; let y = start(H, os), y0 = y; y = head(H, 'Ring somebody', y);
-    for (const [id, name, sub, col, fn] of LINES) { if (id === 'ally' && !os.app.saga?.s.warned) continue; y += row(H, y, name, sub, 'Call', () => { os.app.audio?.ui('notify'); const r = fn(os); os.s.log = [{ n: name, t: os.app.daytime.clock(), out: 1 }, ...(os.s.log || [])].slice(0, 8); if (r) os.say(r, 4.5); else os.say('Connected. Help is on the way.', 3); }, { dot: col, rcol: C.green }); }
+    for (const [id, name, sub, col, fn] of LINES) { if (id === 'ally' && !os.app.saga?.s.warned) continue; y += row(H, y, id === 'ally' ? who(os, 'rival').name : name, typeof sub === 'function' ? sub(os) : sub, 'Call', () => { os.app.audio?.ui('notify'); const r = fn(os); os.s.log = [{ n: name, t: os.app.daytime.clock(), out: 1 }, ...(os.s.log || [])].slice(0, 8); if (r) os.say(r, 4.5); else os.say('Connected. Help is on the way.', 3); }, { dot: col, rcol: C.green }); }
     y = head(H, 'People who ring you', y + 14);
     for (const id of ['mayor', 'mgr', 'chief', 'press']) { const c = CONTACTS[id]; y += row(H, y, c.name, c.role, '', null, { dot: c.color }); }
     y = para(H, 'When somebody rings, the phone rings out loud unless it is muted. Answer, or hang up on them. Hanging up on the Mayor is allowed. It is noticed.', PAD + 8, y + 10, 21, 400, C.dim);

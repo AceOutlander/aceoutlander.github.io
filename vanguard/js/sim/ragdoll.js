@@ -188,7 +188,7 @@ export class Ragdolls {
       if (rd.clear && rd.age > 0.3) { rd.clear = false; if (!rd.sea) for (const b of rd.bodies) b.body.collider(0).setCollisionGroups(groups(GROUP_RAG, GROUP_STATIC | GROUP_BIG | GROUP_HERO)); }
       if (rd.alive) this._fly(rd, dt); else this._limits(rd);
       if (rd.hit) { /* how hard was that: the speed lost along the way they were going, over the next moment */ const H = rd.hit, w = rd.bodies[1].body.linvel(); H.t += dt; H.lost = Math.max(H.lost, H.v0 - (w.x * H.dx + w.y * H.dy + w.z * H.dz)); if (H.t > 0.14) { rd.hit = null; this.onImpact?.(rd.person, Math.max(H.dv, H.lost, Math.max(H.v0, H.peak * 0.8) * 0.4, -H.dy * H.v0 * 0.75), H); } }          /* skidding along the road at speed is no soft landing either */
-      { /* the sea: there is no floor out there, and the water carries a body */ const b0 = rd.bodies[0].body, t0 = b0.translation(); if (!rd.sea && t0.y < 3 && this._sea(t0.x, t0.z)) { rd.sea = true; for (const b of rd.bodies) b.body.collider(0).setCollisionGroups(groups(GROUP_RAG, GROUP_BIG | GROUP_HERO)); }
+      { /* the sea: there is no floor out there, and the water carries a body */ const b0 = rd.bodies[0].body, t0 = b0.translation(); if (!rd.sea && t0.y < 3 && this._sea(t0.x, t0.z, t0.y)) { rd.sea = true; for (const b of rd.bodies) b.body.collider(0).setCollisionGroups(groups(GROUP_RAG, GROUP_BIG | GROUP_HERO)); }
         if (rd.sea && t0.y < WATER + 0.1) { if (!rd.wet) this.app.particles?.dustBurst(t0.x, WATER + 0.1, t0.z, 0, 1, 0, 0.9, [0.8, 0.86, 0.92], 14); rd.wet = true; for (const b of rd.bodies) { const tt = b.body.translation(), w = b.body.linvel(), up = tt.y < WATER - 0.25 ? 16 * dt : 9.81 * dt * 0.9; b.body.setLinvel({ x: w.x * 0.93, y: w.y * 0.9 + up, z: w.z * 0.93 }, true); } } }
       let fast = 0;
       for (const b of rd.bodies) { const v = b.body.linvel(); fast = Math.max(fast, v.x * v.x + v.y * v.y + v.z * v.z); }
@@ -283,10 +283,12 @@ export class Ragdolls {
     }
   }
 
-  _sea(x, z) { const A = this.app; return x < A.city.shoreX - 2 || (z < A.city.bounds.z0 - 300 && x < 0) ? A.land.meshAt(x, z) < WATER : false; }
+  // over open water, with no deck in between (y: how high they are)
+  _sea(x, z, y = -9) { const A = this.app; if (!(x < A.city.shoreX - 2 || (z < A.city.bounds.z0 - 300 && x < 0)) || A.land.meshAt(x, z) >= WATER) return false; return !this._deck(x, z, y); }
+  _deck(x, z, y) { if (y < 0.2) return null; const h = this.app.solids.raycast(x, y + 0.5, z, 0, -1, 0, Math.min(400, y + 2), this._dk || (this._dk = {})); return h && h.y > WATER + 0.3 ? h : null; }
   _fly(rd, dt) {
     const al = rd.alive, B = rd.bodies, pel = B[0].body, t = pel.translation(), v = pel.linvel(), app = this.app, S = app.solids; al.t += dt;
-    const sea = this._sea(t.x, t.z), gy = sea ? WATER - 0.35 : S.groundAt(t.x, t.z), h = t.y - gy, hs = Math.hypot(v.x, v.z), sp = Math.hypot(hs, v.y);
+    const sea = this._sea(t.x, t.z, t.y), gy = sea ? WATER - 0.35 : t.y > 0.2 && S.groundAt(t.x, t.z) < WATER ? this._deck(t.x, t.z, t.y)?.y ?? S.groundAt(t.x, t.z) : S.groundAt(t.x, t.z), h = t.y - gy, hs = Math.hypot(v.x, v.z), sp = Math.hypot(hs, v.y);
     // a tree's crown gives way and takes the speed out of them
     if ((al.n = (al.n || 0) + 1) % 2 === 0 && sp > 4) for (const p of app.props.near(t.x, t.z, 4, this._trees || (this._trees = []))) { if (!p.crown || p.loose || p.gone) continue; if (Math.hypot(p.x - t.x, p.y + p.crown.y - t.y, p.z - t.z) > p.crown.r + 0.4) continue; const k = Math.exp(-dt * 9); for (const b of B) { const w = b.body.linvel(); b.body.setLinvel({ x: w.x * k, y: w.y * k, z: w.z * k }, true); if (b.pv) { b.pv.x *= k; b.pv.y *= k; b.pv.z *= k; } } al.tree = true; break; }
     // ---- has something stopped them? ----

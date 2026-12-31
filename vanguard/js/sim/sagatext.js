@@ -39,8 +39,10 @@ export const SAY = {
   successor: ['You killed the last one while they were kneeling. I was in the next room.', 'They gave me Halcyon\'s number, and crossed it out.', 'There will always be another one of us. You taught them that.'],
   hit: ['Is that what they were all afraid of?', 'You have never been hit before. I can tell.', 'Get up. I was promised more.'],
   air: ['Too many people down there. Come and catch me.', 'You want it? Up here. Away from them.'],
+  call: ['I am up here. You are the one standing between them and me.', 'Come up. I am not going to do this over their heads.', 'I can wait. I will not come down there to you.', 'Leave them out of it. Up here.'],
   slow: ['You are slowing down. I am not.', 'They patched me up in mid air. Did they do that for you?'],
   last: ['Then the city comes down with us. I will answer for it. Will you?', 'I would rather drop this street on you than leave you one of them.'],
+  lastSea: ['No roofs out here. No excuses either. Just you and me.', 'Nobody left to hide behind. Not for you, not for me.'],
   drop: ['Look up.', 'Forgive me.', 'It is empty enough. I checked. I think I checked.'],
   parried: ['...You felt that one coming.', 'Who taught you that?', 'Good. Now do it again.'],
   broke: ['You cannot hide behind your arms.', 'Everything breaks. Even that.'],
@@ -51,11 +53,24 @@ export const SAY = {
 // the argument while they fight: [they say, he answers]
 export const ARGUE = [
   [['How many of them know your real name?', 'None. It would only make them comfortable.'], ['You could have been what they thought you were.', 'I am better than what they thought I was.'], ['They cheered you because they were scared not to.', 'Cheering is cheering.']],
-  [['Every camera in the city is on us. Say something nice.', 'Tell your makers I want a harder one.'], ['You are chasing me through people\'s bedrooms.', 'Then stop flying through them.'], ['I do not hate you. That is what makes this hard.', 'You should. It would help.']],
+  [['Every camera in the city is on us. Say something nice.', 'Tell your makers I want a harder one.'], ['Look at it from up here. It is so small, and you still could not leave it alone.', 'It is my city. I like it small.'], ['I do not hate you. That is what makes this hard.', 'You should. It would help.']],
   [['I am breaking everything I was made to protect, to stop you. What does that make me?', 'Like me. Welcome.'], ['When they ask why I did it, I will say your name.', 'They will still be saying mine when yours is a footnote.'], ['Stop, and I stop. Right now. Both of us.', 'You first.']],
 ];
 
-export const CHOICE = [['Finish them', 'One blow. It ends here.'], ['Spare them', 'Let them stand up and leave.'], ['Humiliate them', 'Live, on every screen in the city.']];
+export const ARGUESEA = [['There is nobody out here to clap for you.', 'I never needed them to.'], ['If you win, they will still be afraid of you.', 'They sleep fine.'], ['Stop, and I stop. Right now. Both of us.', 'You first.']];
+export const CHOICE = [['Finish them', 'One blow. The whole city fears you, and in time they send somebody else'], ['Spare them', 'Let them stand up. You decide what happens next'], ['Humiliate them', 'Live, on every screen. Fear goes up, and they come back angry']];
+// what he tells them after he has let them live: [button, small print, what he says, what they answer, how it stands]
+export const PACTS = [
+  ['Leave the city', 'They are gone for good', 'Leave. Do not come back.', 'Then I will not. You have my word. It is the only thing I own.', 'left'],
+  ['Leave me alone', 'They stay, and never come to you', 'Live where you like. Stay away from me.', 'You will not see me. I will see you. That is all.', 'alone'],
+  ['Come back better', 'A rematch one day, only if you say yes', 'Get better. Then we do this again.', 'I will ask first. I was not taught that. I am learning.', 'rematch'],
+  ['Work with me', 'The first step to being on the same side', 'Fly with me instead.', 'Ask me again when you have done something good. I will be watching.', 'ally'],
+];
+export const PACTSAY = {
+  warn: 'I kept my word. Today I counted what you did. One more day like that and I come back. Help people. Make it right.',
+  mended: 'I saw. All right. My word stands.', broken: 'I gave you my word, and a warning. You used up both.',
+  rematch: ['I am better now. Do you want to find out?', 'I have been training. You said we would do this again. Yes or no?'], back: 'All right. I am on my way. I hope you mean it.',
+};
 export const END = {
   finished: { hero: ['You were a good idea.', 'Eleven months. You should have asked for twelve.'], after: 'Anyone else?' },
   spared: { hero: ['Get up. I am not what they told you.', 'Go home. Tell them what I could have done.'], foe: ['Why? ...No. Do not answer. I will have to think about it.', 'You had me. Everybody saw it. I do not understand you.'] },
