@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 
 export const MACH1 = 343;
 const RADIUS = 0.55, HALF_H = 0.55;            // body sphere for collisions; centre height above the feet
-const WALK = 5.2, SPRINT = 62;                 // ground speeds, m/s
+const STROLL = 1.65, BRISK = 2.15, WALK = 5.2, SPRINT = 62;                 // ground speeds, m/s
 const HOVER_SPEED = 26, CRUISE = 95, MAX_SPEED = 520;
 const SMASH_SPEED = 38;                        // faster than this, walls break instead of stopping him
 
@@ -68,6 +68,14 @@ export class Player {
     const W = this.app.water, wet = this._wet(W); solids.sub = !!wet; try { this._move(dt, input, cam, wet, big, { move, lookX, lookY, lookZ, flatX, flatZ, rightX, rightZ, G, gd, boost }); } finally { solids.sub = false; }
   }
   // the water he is in or right over, kept for this step
+  // On foot he jogs. With the walk key, among people who are at ease and under a roof he walks; under a roof the walk key makes him jog.
+  _pace(dt, input) {
+    if ((this._pcT = (this._pcT || 0) - dt) <= 0) {
+      this._pcT = 0.25; const a = this.app, x = this.pos.x, y = this.pos.y + 0.5, z = this.pos.z, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); this.roofed = !!(a.shops?.roomAt(x, y, z) || a.penthouse?.inside(x, y, z) || (a.fort?.F.model?.lightAt(x, y, z) || 0) > 0.2);
+      let n = 0; if (!this.roofed) for (const g of a.crowd.list) { const dx = g.x - x, dz = g.z - z; if (dx * dx + dz * dz < 30 && Math.abs(g.y - this.pos.y) < 2 && dx * fx + dz * fz > -1 && g.fear !== 1 && !g.enemy && !a.crowd.scaredOf?.(g)) n++; } this.throng = n >= (this.throng ? 4 : 6);
+    }
+    const key = input.down('walk'), w = this.roofed ? (key ? WALK : BRISK) : key || this.throng ? STROLL : WALK; this.pace = damp(this.pace ?? w, w, 5, dt); return this.pace;
+  }
   _wet(W) { const w = W?.at(this.pos.x, this.pos.z, this.pos.y, this._ww || (this._ww = { y: 0, bed: 0, kind: '' })); this.water = w && this.pos.y < w.y + (this.mode === 'ground' ? 0.3 : -0.35) ? w : null; return w && this.pos.y < w.y + 3 + Math.max(0, -this.vel.y) * 0.03 ? w : null; }
   // the way he goes, but never further than lim from the way he looks
   _towards(go, look, lim) { return look + Math.max(-lim, Math.min(lim, angleDiff(go, look))); }
@@ -100,12 +108,12 @@ export class Player {
     if (this.mode === 'swim') this._swim(dt, input, wet, v);
     else if (this.mode === 'ground') {
       const wade = wet && depth > 0.15 && this.pos.y < wet.y ? 1 - 0.55 * Math.min(1, depth / 1.2) : 1;
-      const top = wade * (boost ? SPRINT * (this.app.skills?.has('speed', 8) ? 1.25 : 1) * (this.app.progress?.k.speed || 1) : gd ? WALK * 0.7 : WALK) * (this.pep || 1);          /* a sponsor's drink: a short, small lift */
+      const top = wade * (boost ? SPRINT * (this.app.skills?.has('speed', 8) ? 1.25 : 1) * (this.app.progress?.k.speed || 1) : gd ? WALK * 0.5 : this._pace(dt, input)) * (this.pep || 1);          /* a sponsor's drink: a short, small lift */
       const wx = (flatX * move.y + rightX * move.x) * top, wz = (flatZ * move.y + rightZ * move.x) * top;
       const k = boost ? 3.2 : 9;
       this.vel.x = damp(this.vel.x, wx, k, dt); this.vel.z = damp(this.vel.z, wz, k, dt);
       this.vel.y = 0;
-      const lk = !gd && this.app.powers?.looking; if (gd) this.yaw = angleDamp(this.yaw, G.yaw, 16, dt); else if (lk) this.yaw = angleDamp(this.yaw, this._towards(Math.hypot(this.vel.x, this.vel.z) > 1 ? Math.atan2(-this.vel.x, -this.vel.z) : cam.yaw, cam.yaw, 0.7), 18, dt); else if (Math.hypot(wx, wz) > 0.3) this.yaw = angleDamp(this.yaw, Math.atan2(-this.vel.x, -this.vel.z), 12, dt);
+      const lk = !gd && this.app.powers?.looking; if (gd) this.yaw = angleDamp(this.yaw, G.yaw, 16, dt); else if (lk) this.yaw = angleDamp(this.yaw, this._towards(Math.hypot(this.vel.x, this.vel.z) > 1 ? Math.atan2(-this.vel.x, -this.vel.z) : cam.yaw, cam.yaw, 0.7), 18, dt); else if (Math.hypot(wx, wz) > 0.3) { const y = angleDamp(this.yaw, Math.hypot(this.vel.x, this.vel.z) > 0.5 ? Math.atan2(-this.vel.x, -this.vel.z) : Math.atan2(-wx, -wz), 11, dt), d = angleDiff(y, this.yaw), m = 7.5 * dt; this.yaw += Math.max(-m, Math.min(m, d)); }          /* he turns, he does not spin */
       this.pitch = damp(this.pitch, 0, 10, dt); this.roll = damp(this.roll, 0, 10, dt);
       if (input.pressed('ascend')) {                 // take off
         this.mode = 'air'; this.onGround = false; this.vel.y = 9; this.takeoffT = 0.5;

@@ -2,14 +2,14 @@
 import { settings, saveSettings } from './settings.js';
 
 export const GROUPS = [
-  ['Moving', [['fwd', 'Forward'], ['back', 'Back'], ['left', 'Left'], ['right', 'Right'], ['ascend', 'Take off / up'], ['descend', 'Down / land'], ['boost', 'Boost / super speed']]],
+  ['Moving', [['fwd', 'Forward'], ['back', 'Back'], ['left', 'Left'], ['right', 'Right'], ['ascend', 'Take off / up'], ['descend', 'Down / land'], ['boost', 'Boost / super speed'], ['walk', 'Walk (hold); indoors: run']]],
   ['Powers', [['punch', 'Punch, throw what he holds'], ['heat', 'Heat vision'], ['block', 'Block (hold)'], ['grab', 'Grab / put down / use'], ['slam', 'In the air: tap for a soft landing, hold for the shockwave'], ['stare', 'Stare (eyes glow)'], ['arrest', 'Arrest'], ['speak', 'Speak'], ['power', 'Trained power (gamepad: hold for the next one)'], ['nextpower', 'Next trained power'], ['gear', 'Shield or spear: take out / put away (hold to choose)']]],
   ['Everyday', [['phone', 'Phone'], ['map', 'Map'], ['scan', 'Look around for clues and trouble (hold)'], ['helmet', 'Helmet on / off'], ['photo', 'Photo mode'], ['later', 'Skip to later in the day'], ['weather', 'Rain on / off'], ['mute', 'Mute the phone']]],
   ['Answers', [['opt1', 'First answer'], ['opt2', 'Second answer'], ['opt3', 'Third answer'], ['opt4', 'Fourth answer'], ['confirm', 'Confirm'], ['cancel', 'Cancel']]],
 ];
 export const NAME = Object.fromEntries(GROUPS.flatMap(g => g[1]));
 export const STD = {
-  fwd: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], ascend: ['Space'], descend: ['KeyC'], boost: ['ShiftLeft', 'ShiftRight'],
+  fwd: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], ascend: ['Space'], descend: ['KeyC'], boost: ['ShiftLeft', 'ShiftRight'], walk: ['CapsLock', 'KeyK'],
   punch: ['Mouse0'], heat: ['Mouse2'], block: ['KeyB', 'KeyX'], grab: ['KeyE'], slam: ['KeyF'], stare: ['KeyQ', 'Mouse1'], arrest: ['KeyR'], speak: ['KeyV'], power: ['KeyZ'], nextpower: ['KeyL'], gear: ['KeyJ'],
   phone: ['KeyP'], map: ['KeyM'], scan: ['Tab'], helmet: ['KeyH'], photo: ['KeyG'], later: ['KeyT'], weather: ['KeyY'], mute: ['KeyN'],
   opt1: ['Digit1'], opt2: ['Digit2'], opt3: ['Digit3'], opt4: ['Digit4'], confirm: ['Enter'], cancel: ['Backspace'],

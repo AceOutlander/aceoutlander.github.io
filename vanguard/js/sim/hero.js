@@ -1,6 +1,7 @@
 // Vanguard's body: the skinned model, its animation state machine, and the attitude of the body in flight.
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Gait } from './gait.js';
 import { interleavedGradientNoise, screenCoordinate, uniform, float, vec3, mix, normalWorld, materialColor, normalView, positionViewDirection, saturate, dot } from 'three/tsl';
 
 const HIP = 1.0;      // height of the pivot used for tilting the body in flight
@@ -84,6 +85,7 @@ export class Hero {
       this.clips[clip.name] = clip;
     }
     this.mixer.addEventListener('finished', e => { if (this.oneShot && e.action === this.oneShot) this.oneShot = null; });
+    this.gait = new Gait(this);
     this.app.gfx.scene.add(this.root);
     return this;
   }
@@ -104,7 +106,7 @@ export class Hero {
     a.timeScale = timeScale;
     if (this.current === a) return;
     a.reset(); a.setLoop(THREE.LoopRepeat); a.enabled = true; a.setEffectiveWeight(1); a.play();
-    if (this.current) this.current.crossFadeTo(a, fade, false);
+    if (this.current) this.current.crossFadeTo(a, fade, false); else if (this.gait?.k > 0.05) a.fadeIn(fade);
     this.current = a;
   }
 
@@ -113,7 +115,7 @@ export class Hero {
     if (!name || !this.clips[name]) return false;
     const a = this._action(name);
     a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = timeScale; a.enabled = true; a.setEffectiveWeight(1); a.play();
-    if (this.current && this.current !== a) this.current.crossFadeTo(a, fade, false);
+    if (this.current && this.current !== a) this.current.crossFadeTo(a, fade, false); else if (!this.current && this.gait?.k > 0.05) a.fadeIn(fade);
     this.oneShot = a; this.current = a;
     return true;
   }
@@ -324,7 +326,7 @@ export class Hero {
     this.nightK.value = this.app.env.nightU.value * (1 - this.indoor.value);
     this.root.position.copy(p.view);
     this.root.rotation.set(0, p.yaw, 0);
-    this.pivot.rotation.set(p.pitch, 0, p.roll, 'YXZ');
+    const gt = this.gait; gt.attitude(dt, p); this.pivot.rotation.set(p.pitch - gt.lean, 0, p.roll + gt.bank, 'YXZ'); let feet = false;
     const ph = this.app.phone;
     if (this.app.photo?.on) {                       // photo mode: the pose he was asked for, or frozen as he was
       const o = this.posing; if (!o) dt = 0; else { this.oneShot = null; this.play(o.clip, 0.25); if (o.still) dt = 0; this.pivot.rotation.set(o.prone ? p.pitch : 0, 0, 0, 'YXZ'); }
@@ -339,7 +341,8 @@ export class Hero {
         const s = Math.hypot(p.vel.x, p.vel.z);
         const pw = this.app.powers;
         const back = s > 0.4 && p.vel.x * -Math.sin(p.yaw) + p.vel.z * -Math.cos(p.yaw) < -0.25 * s ? -1 : 1;          /* he looks one way and goes the other: his feet go backwards */ if (pw && pw.firing && s < 0.6 && this.has('heat_vision')) this.play('heat_vision', 0.12);
-        else if (s < 0.4) this.play(this.first('idle_a'));
+        else if (s < 0.4) { this.play(this.first('idle_a')); feet = true; }
+        else if (gt.ready) { gt.go(dt, s, back); feet = true; }
         else if (s < 8) this.play(this.first('walk_proud', 'walk'), 0.2, back * Math.max(0.6, s / 1.5));
         else this.play(this.first('run_super', 'sprint'), 0.15, back * Math.min(2.2, 0.9 + s / 60));
       } else {
@@ -350,7 +353,7 @@ export class Hero {
         else this.play(this.first('fly_fast', 'fly_cruise', 'idle_a'), 0.35);
       }
     }
-    this._face(dt); this._mix(dt);
+    this._face(dt); gt.mix(dt); this._mix(dt); gt.plant(dt, p, feet);
     this._hover(dt, p); this._stroke(dt, p); this._gaze(dt);
     this._grip(dt);
     this._enthrone(this.app.fort?.throne?.k || 0); this._hold(dt); this._guard(); this._strike(dt); this.app.gear?.pose(this, dt); this._gaze(dt, true);

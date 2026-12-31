@@ -43,7 +43,7 @@ export class People {
     // animation: the current clip (1) and the one being faded out (0)
     this.c0 = new Array(n).fill(null); this.c1 = new Array(n).fill(null);
     this.t0 = new Float32Array(n); this.t1 = new Float32Array(n);
-    this.rate0 = new Float32Array(n); this.rate1 = new Float32Array(n);
+    this.rate0 = new Float32Array(n); this.rate1 = new Float32Array(n); this.pace = new Float32Array(n);
     this.mix = new Float32Array(n).fill(1); this.mixDur = new Float32Array(n).fill(0.25);
     this.done = new Uint8Array(n);
     this.data = new Float32Array(n * PW * 4);
@@ -400,7 +400,11 @@ export class People {
       let rowA = 0, rowB = 0, w = 0;
       if (this.dyn[i]) { rowA = rowB = this.dynBase + this.dyn[i] - 1; }
       else if (c1) {
-        let t = this.t1[i] + dt * this.rate1[i];
+        let rt = this.rate1[i];
+        if (c1.speed > 0.3 && dt > 0) { /* whoever sent them, their steps keep to the ground they cover */
+          const v = this.fresh[i] ? c1.speed * rt : Math.min(12, Math.hypot(this.px[i] - d[o + 8], this.pz[i] - d[o + 10]) / dt), g = this.pace[i] = this.pace[i] > 0 ? this.pace[i] + (v - this.pace[i]) * (1 - Math.exp(-dt * 5)) : v; if (g > 0.4 && rt > 0) rt = Math.max(0.6, Math.min(1.7, g / c1.speed));
+        } else this.pace[i] = 0;
+        let t = this.t1[i] + dt * rt;
         if (c1.loop) { if (t >= c1.dur) t %= c1.dur; } else if (t >= c1.dur) { t = c1.dur; this.done[i] = 1; }
         this.t1[i] = t;
         if (this.mix[i] < 1 && this.c0[i]) {
