@@ -56,6 +56,7 @@ export class Fx {
     this.eyes = [glowSprite(0.12, true), glowSprite(0.12, true)];
     this.halo = glowSprite(0.95, false);          // seen from behind too: a red rim round the head
     this.impact = glowSprite(1.6, true);
+    this.pops = [glowSprite(1.5, true), glowSprite(1.5, true)]; for (const f of this.pops) f.tint.value.set(1, 0.78, 0.42);          /* the flash with which gear comes into his hands */
     this.impactLight = new THREE.PointLight(0xff6a22, 0, 22, 2);
     this.impactLight.castShadow = false;
     if (!cold) scene.add(this.impactLight);
@@ -112,6 +113,8 @@ export class Fx {
     }
   }
 
+  // a flash in a hand: k 1 at its brightest, 0 gone
+  pop(i, at, k, size = 1) { const f = this.pops[i]; f.sprite.visible = k > 0.01; if (k <= 0.01) return; f.sprite.position.copy(at); f.strength.value = k * k * 9; f.sprite.scale.setScalar(f.size * size * (0.45 + 0.75 * (1 - k))); }
   ring(x, y, z, radius = 14) {
     const r = this.rings.find(k => k.t >= 1) || this.rings[0];
     r.t = 0; r.r = radius; r.mesh.position.set(x, y + 0.12, z); r.mesh.visible = true;
