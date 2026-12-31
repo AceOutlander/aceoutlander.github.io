@@ -22,6 +22,7 @@ export class Music {
     const app = this.app, t = this.ctx.currentTime; if (!Object.keys(this.bank.meta).length) return;
     this.hold -= dt; this.rest -= dt;
     if (app.conductor?.theme.on) { if (this.cur) this._stop(1.4); this.rest = 9; return; }          /* hers */
+    if (app.audio?.pursuit?.want && !this.manual) { if (this.cur) this._stop(1.6); this.rest = 6; return; }          /* the hunt has its own (pursuit.js) */
     if (this.manual) { const c = this.cur; if (!c || c.el.ended || (c.el.duration && c.el.currentTime > c.el.duration - 0.4)) { this.manual = null; if (c) this._stop(0.5); this.rest = 10; } else c.g.gain.setTargetAtTime(c.level * (quiet ? 0.45 : 1), t, 0.6); return; }
     const m = app.titleMode ? 'calm' : this.want(dt);
     const urgent = this.cur && this.cur.mood !== m;

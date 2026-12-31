@@ -78,6 +78,7 @@ import { Mods } from './sim/mods.js';
 import { Stores } from './sim/stores.js';
 import { Stadium } from './sim/stadium.js';
 import { Handhelds } from './gfx/handheld.js';
+import { Arsenal } from './gfx/arsenal.js';
 import { Appearances } from './sim/appearances.js';
 import { Broadcast } from './sim/broadcast.js';
 import { Weather } from './gfx/weather.js';
@@ -212,7 +213,7 @@ class App {
     if (!this.placeName) this.placeName = placeName;
     this.missions = new Missions(this); this.airliners = new Airliners(this); this.water = new Water(this); this.rafts = new Rafts(this);
     this.phone = new Phone(this);
-    this.beat = new Beat(this); this.handhelds = new Handhelds(this); this.plumes = new Plumes(this, this.outland.places.smoke); this.snaps = new Snapshots(this); this.appearances = new Appearances(this);
+    this.beat = new Beat(this); this.handhelds = new Handhelds(this); this.arsenal = new Arsenal(this); this.plumes = new Plumes(this, this.outland.places.smoke); this.snaps = new Snapshots(this); this.appearances = new Appearances(this);
     this.mods = new Mods(this); this.perks = new Perks(this); this.paths = new Paths(this); this.trial = new Trial(this); this.skills = new Skills(this); this.gear = new Gear(this); this.trails = new Trails(this); this.stores = new Stores(this); this.stadium = this.bowl ? new Stadium(this) : null; this.saga = new Saga(this); this.sponsorWorld = new SponsorWorld(this); this.staff = new Staff(this); this.cameras = new Cameras(this); this.siloSite = new SiloSite(this); this.silo = new Silo(this); this.silo.load(this.siloSaved); this.siege = new Siege(this); this.siege.load(this.siegeSaved); this.amends = new Amends(this); this.amends.load(this.amendsSaved); this.adquads = new AdQuads(this); this.helmets = new Helmets(this); this.statue = new Statue(this); this.slamRing = new SlamRing(this); this.decor = new Decor(this); this.mine = new Mine(this); this.decor.addPlace('home', 'Penthouse', (x, y, z) => this.penthouse.inside(x, y, z) || this.penthouse.onTerrace(x, y, z)); if (this.progress?.decorSaved) this.decor.load(this.progress.decorSaved); this.fort = new Fort(this); if (this.progress?.fortSaved) this.fort.load(this.progress.fortSaved); this.snipers = new Snipers(this); this.family = new Family(this); this.conductor = new Conductor(this); this.sun = new SunThrow(this); this.rewards = new Rewards(this); this.cape = new Cape(this); this.progress = new Progress(this); this.skills.load(this.progress.skSaved); this.progress._apply(); this.wardrobe = await new Wardrobe(this).load(); if (this.progress.suit !== 'standard') await this.wardrobe.wear(this.progress.suit);
     this.photo = new PhotoMode(this); this.menu = new Menu(this, el('overlay')); this.home = new Home(this).build();
     this.intro = new Intro(this); if (params.intro || (!params.auto && !params.nolock && !params.debug && !params.spot)) this.intro.place(); if (params.intro) this.intro.begin();
@@ -364,7 +365,7 @@ class App {
     // the camera pressed up against him (backed into a wall): do not look out through his head
     this.hero.setLod(this.gfx.camera);
     this.hero.root.visible = this.cameraHeld || onPhone || this.gfx.camera.position.distanceToSquared(this.powers.eyeMid) > 0.55;
-    this.people.update(fdt, this.gfx.camera, this.gfx.renderer); this.handhelds.frame(); this.rafts.frame();
+    this.arsenal.frame(fdt); this.people.update(fdt, this.gfx.camera, this.gfx.renderer); this.arsenal.draw(); this.handhelds.frame(); this.rafts.frame();
     this.collapse.frame(); this.vehicles.update(this.gfx.camera);
     this.shops.update(fdt, this.gfx.camera); this.penthouse.frame(fdt); this.home.frame(); this.decor.frame2(); this.adquads.frame(); this._heightShadow();
     this.propGfx.update(fdt, this.gfx.camera); this.wallArt?.update(this.gfx.camera);

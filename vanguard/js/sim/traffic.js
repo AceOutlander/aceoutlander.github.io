@@ -318,7 +318,7 @@ export class Traffic {
     this.stats.crashes++;
   }
   hurt(c, n, by) {
-    if (c.burnt >= 1) return; if (by === 'hero' && (c.type === 'tank' || c.type === 'apc' || c.side === 'military')) n /= Math.sqrt(this.app.skills?.foe || 1);          /* the army has learned from him too */ c.hp -= n; if (by) { const was = c.by; c.by = by; if (by !== 'hero') c.cause = null; else if (was !== 'hero' || !c.cause || this.app.time - c.cause.t > 20) this.app.rep.tag(c, c.x, c.y, c.z); }
+    if (c.burnt >= 1) return; if (by === 'hero' && (c.type === 'tank' || c.type === 'apc' || c.side === 'military' || c.side === 'strike')) n /= Math.sqrt(this.app.skills?.foe || 1);          /* the army has learned from him too */ c.hp -= n; if (by) { const was = c.by; c.by = by; if (by !== 'hero') c.cause = null; else if (was !== 'hero' || !c.cause || this.app.time - c.cause.t > 20) this.app.rep.tag(c, c.x, c.y, c.z); }
     if (c.hp <= 0 && c.burnT < 0) c.burnT = 3.5 + c.r * 5;                                    // on fire; it goes up when this runs out
     if (c.occ && c.occ.alive && n > 38 && c.mode === M.DYN) this._kill(c);
   }

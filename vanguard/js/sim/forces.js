@@ -18,6 +18,9 @@ const KIND = {
   tank: { type: 'tank', v: 11, stand: 62, doors: 0, side: 'military', hp: 900 },
   heli: { type: 'helicopter', air: true, side: 'police', paint: [0.03, 0.05, 0.13], hp: 45 },
   gunship: { type: 'helicopter', air: true, side: 'military', paint: [0.05, 0.062, 0.038], hp: 60 },
+  riotvan: { type: 'apc', v: 17, stand: 26, doors: 6, side: 'riot', hp: 300, paint: [0.02, 0.032, 0.07], siren: true },
+  blackcar: { type: 'apc', v: 19, stand: 30, doors: 4, side: 'strike', hp: 520, paint: [0.009, 0.0095, 0.011] },
+  blackhawk: { type: 'helicopter', air: true, side: 'strike', paint: [0.008, 0.0085, 0.01], hp: 110 },
   news: { type: 'helicopter', air: true, side: 'news', paint: [0.72, 0.72, 0.7], hp: 40 },
   jet: { type: 'jet', air: true, side: 'military', hp: 50 },
   pickup: { type: 'police_car', v: 17, stand: 8, doors: 0, side: 'police' },
@@ -27,6 +30,7 @@ const KIND = {
   chaser: { type: 'police_car', v: 27, stand: 15, doors: 2, side: 'police' },
 };
 
+const K_APC = u => u.K.type === 'apc';
 export class Forces {
   constructor(app) {
     this.app = app; this.units = []; this.shots = []; this.want = {}; this.hostile = false; this.t = 0; this.spawnT = 0; this.count = 0; this.lost = {};
@@ -49,8 +53,8 @@ export class Forces {
       for (let i = 0; i < 10 && ok.length; i++) { const n = ok[Math.floor(Math.random() * ok.length)]; if (this.units.some(o => Math.hypot(o.c.x - n.x, o.c.z - n.z) < 16)) continue; const f = { x: n.x, y: 1, z: n.z }; if (i < 8 && T._seen(f, 400)) continue; const c = T.make(K.type, Math.random()); if (!c) return null; c.x = n.x; c.z = n.z; u.c = c; break; } if (!u.c) return null;
       u.goal = goal; u.path = this._route(u.c.x, u.c.z, goal); if (!u.path) { T.remove(u.c); return null; } const w = u.path[Math.min(1, u.path.length - 1)]; u.c.yaw = Math.atan2(w.x - u.c.x, w.z - u.c.z); u.c.v = K.v * 0.8;
     }
-    const c = u.c, list = K.side === 'thug' ? app.crimes.thugChars : app.escalation.chars[K.side === 'military' ? 'military' : 'police']; c.mode = M.SCRIPT; c.unit = u; c.side = K.side; c.occ = { alive: true, char: list.length ? list[Math.floor(Math.random() * list.length)] : undefined }; if (K.hp) c.hp = K.hp;
-    c.px = c.x; c.py = c.y; c.pz = c.z; c.q.setFromEuler(E.set(0, c.yaw, 0, 'YXZ')); c.pq.copy(c.q); c.siren = K.side === 'police' && !K.air; this.units.push(u); this.count++; return u;
+    const c = u.c, list = K.side === 'thug' ? app.crimes.thugChars : (app.escalation.chars[K.side] || app.escalation.chars.police); if (K.paint && !K.air) { const d = T.V.data, o = c.id * 64; d[o + 16] = K.paint[0]; d[o + 17] = K.paint[1]; d[o + 18] = K.paint[2]; } c.mode = M.SCRIPT; c.unit = u; c.side = K.side; c.occ = { alive: true, char: list.length ? list[Math.floor(Math.random() * list.length)] : undefined }; if (K.hp) c.hp = K.hp;
+    c.px = c.x; c.py = c.y; c.pz = c.z; c.q.setFromEuler(E.set(0, c.yaw, 0, 'YXZ')); c.pq.copy(c.q); c.siren = (K.side === 'police' || !!K.siren) && !K.air; this.units.push(u); this.count++; return u;
   }
   // a patrol car for somebody in handcuffs (custody.js): it goes to him, not to Vanguard
   pickup(goal) { const u = this._spawn('pickup', null, goal); if (u) u.own = true; return u; }
@@ -113,13 +117,13 @@ export class Forces {
   }
   // where the next man gets out: { x, z } or null
   door(side) {
-    const p = this.app.player.pos; for (const u of this.units) { if (u.doors <= 0 || u.K.side !== side || u.mode !== 'stand' || u.t < 0.5 || Math.hypot(u.c.x - p.x, u.c.z - p.z) > 110) continue; const c = u.c, k = u.doors--, s = k % 2 ? 1 : -1; if (u.kind === 'apc') A.set((k % 2 ? 0.5 : -0.5), 0, c.z0 - 0.7 - (k >> 1) * 0.5); else A.set(s * (c.hw + 0.5), 0, 0.4); A.applyQuaternion(c.q); const x = c.x + A.x, z = c.z + A.z; if (this.app.solids.boxAt(x, 1.2, z)) continue; return { x, z, u }; } return null;
+    const p = this.app.player.pos; for (const u of this.units) { if (u.doors <= 0 || u.K.side !== side || u.mode !== 'stand' || u.t < 0.5 || Math.hypot(u.c.x - p.x, u.c.z - p.z) > 110) continue; const c = u.c, k = u.doors--, s = k % 2 ? 1 : -1; if (K_APC(u)) A.set((k % 2 ? 0.5 : -0.5), 0, c.z0 - 0.7 - (k >> 1) * 0.5); else A.set(s * (c.hw + 0.5), 0, 0.4); A.applyQuaternion(c.q); const x = c.x + A.x, z = c.z + A.z; if (this.app.solids.boxAt(x, 1.2, z)) continue; return { x, z, u }; } return null;
   }
 
   // ---------------------------------------------------------------- in the air
 
   _hover(u, dt) {
-    const app = this.app, c = u.c, p = app.player.pos, T = app.traffic; if (u.mode === 'leave') { u.r += dt * 30; u.h += dt * 6; } u.a += dt * (u.kind === 'gunship' ? 0.16 : u.kind === 'news' ? 0.1 : 0.2) * (u.slot % 2 ? -1 : 1);
+    const app = this.app, c = u.c, p = app.player.pos, T = app.traffic; if (u.mode === 'leave') { u.r += dt * 30; u.h += dt * 6; } u.a += dt * (u.kind === 'gunship' || u.kind === 'blackhawk' ? 0.16 : u.kind === 'news' ? 0.1 : 0.2) * (u.slot % 2 ? -1 : 1);
     // a place to hang in the air: open sky between the houses, with him in view
     if (u.mode !== 'leave' && (u.gt = (u.gt || 0) - dt) <= 0) { u.gt = 2.5 + Math.random(); let best = null, bs = 1e9; const h = p.y + u.h * (0.7 + Math.random() * 0.6); for (let i = 0; i < 14; i++) { const g = i === 0 && u.g ? u.g : (() => { const a = Math.random() * 6.283, r = u.r * (0.5 + Math.random() * 0.8); return { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r, y: h }; })(), dg = Math.hypot(g.x - p.x, g.z - p.z); if (dg < 26 || dg > u.r * 1.5) continue; g.y = Math.max(h, this._floor(g.x, g.z) + 16); let s = Math.hypot(g.x - c.x, g.z - c.z) * 0.6 + Math.random() * 12; for (const [a, b] of [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]]) if (this._roof(g.x + a, g.z + b) > g.y - 7) s += 90; if (!app.solids.clear(g.x, g.y, g.z, p.x, p.y + 1.5, p.z)) s += 160; for (const o of this.units) if (o !== u && o.g && Math.hypot(o.g.x - g.x, o.g.z - g.z) < 24) s += 120; if (s < bs) { bs = s; best = g; } } if (best) u.g = best; }
     const tx = u.g && u.mode !== 'leave' ? u.g.x + Math.sin(u.a * 2.3) * 2.5 : p.x + Math.sin(u.a) * u.r, tz = u.g && u.mode !== 'leave' ? u.g.z + Math.cos(u.a * 1.9) * 2.5 : p.z + Math.cos(u.a) * u.r; if ((u.fl = (u.fl || 0) - dt) <= 0) { u.fl = 0.3; let top = this._floor(c.x, c.z); for (const [ax, az] of [[0, 0], [u.vx * 1.6, u.vz * 1.6], [u.vx * 3, u.vz * 3], [9, 0], [-9, 0], [0, 9], [0, -9]]) top = Math.max(top, this._roof(c.x + ax, c.z + az)); u.top = top; }
@@ -127,7 +131,7 @@ export class Forces {
     const ty = u.g && u.direct && u.mode !== 'leave' ? u.g.y + Math.sin(this.t * 0.7 + u.slot) * 0.8 : Math.max(p.y + u.h, (u.top || 0) + 17), ax = clamp((tx - c.x) * 0.35 - u.vx * 0.9, -9, 9), az = clamp((tz - c.z) * 0.35 - u.vz * 0.9, -9, 9); u.vx += ax * dt; u.vz += az * dt; const sp = Math.hypot(u.vx, u.vz), mx = 62; if (sp > mx) { u.vx *= mx / sp; u.vz *= mx / sp; } u.vy += clamp((ty - c.y) * 0.8 - u.vy * 1.4, -9, 14) * dt; if (u.vy < -13) u.vy = -13; c.x += u.vx * dt; c.y += u.vy * dt; c.z += u.vz * dt;
     const fast = sp > 30, face = fast ? Math.atan2(u.vx, u.vz) : Math.atan2(p.x - c.x, p.z - c.z) + (u.kind === 'news' ? 0.9 : 0); u.yr = (u.yr || 0) + (clamp(turn(c.yaw, face) * 1.6, -1.1, 1.1) - (u.yr || 0)) * Math.min(1, dt * 3); c.yaw += u.yr * dt; const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
     c.pitch += (clamp((ax * fx + az * fz) * 0.035 + (u.vx * fx + u.vz * fz) * 0.004, -0.4, 0.4) - c.pitch) * Math.min(1, dt * 2.5); c.roll += (clamp(-(ax * fz - az * fx) * 0.035, -0.4, 0.4) - c.roll) * Math.min(1, dt * 2.5); c.q.setFromEuler(E.set(c.pitch, c.yaw, c.roll, 'YXZ')); c.v = sp;
-    if (u.kind === 'gunship' && this.hostile && u.mode !== 'leave' && Math.abs(turn(c.yaw, Math.atan2(p.x - c.x, p.z - c.z))) < 0.35) this._gun(u, dt, 150, 12, 0.05);
+    if ((u.kind === 'gunship' || u.kind === 'blackhawk') && this.hostile && u.mode !== 'leave' && Math.abs(turn(c.yaw, Math.atan2(p.x - c.x, p.z - c.z))) < 0.35) this._gun(u, dt, 150, 12, 0.05);
   }
   _roof(x, z) { const h = this._ray || (this._ray = {}), r = this.app.solids.raycast(x, 420, z, 0, -1, 0, 430, h); return r ? r.y : 0; }
   _aimPass(u) { const p = this.app.player.pos, c = u.c, off = (u.slot % 2 ? 1 : -1) * (26 + Math.random() * 30), a = Math.atan2(p.x - c.x, p.z - c.z); u.tx = p.x + Math.cos(a) * off + Math.sin(a) * 1700; u.tz = p.z - Math.sin(a) * off + Math.cos(a) * 1700; u.fired = false; u.passed = false; }
@@ -189,11 +193,11 @@ export class Forces {
 
   step(dt) {
     const app = this.app, T = app.traffic, p = app.player.pos; this.t += dt; this.spawnT -= dt; if (!this._snd && app.audio?.around) { this._snd = true; app.audio.around.sources.push((W, cp) => this._sounds(W, cp)); }
-    if (this.spawnT <= 0) { this.spawnT = 0.7; for (const k of ['police', 'news', 'heli', 'apc', 'tank', 'gunship', 'jet']) if (this.n(k) < (this.want[k] || 0) && (this.lost[k] || 0) < this.t) { this._spawn(k); break; } }
+    if (this.spawnT <= 0) { this.spawnT = 0.7; for (const k of ['police', 'riotvan', 'news', 'heli', 'blackhawk', 'apc', 'blackcar', 'tank', 'gunship', 'jet']) if (this.n(k) < (this.want[k] || 0) && (this.lost[k] || 0) < this.t) { this._spawn(k); break; } }
     for (let i = this.units.length - 1; i >= 0; i--) {
       const u = this.units[i], c = u.c; u.t += dt; if (c.dead) { this.units.splice(i, 1); continue; }
       if (c.mode !== M.SCRIPT || !c.occ || c.burnT >= 0) {                                          // out of action
-        if (!u.out) { u.out = true; c.siren = false; this.lost[u.kind] = this.t + (u.kind === 'police' ? 7 : 16); if (c.by === 'hero' && u.K.side !== 'news' && u.K.side !== 'thug') app.rep.report({ type: u.K.side === 'police' ? EV.ATTACK_POLICE : EV.ATTACK_MILITARY, x: c.x, y: c.y + 1, z: c.z, method: 'wreck', detail: { what: u.kind } }); if (c.mode === M.SCRIPT) { T._leave(c); if (u.K.air) T.free(c, Math.sin(c.yaw) * Math.min(60, c.v), 0, Math.cos(c.yaw) * Math.min(60, c.v)); }
+        if (!u.out) { u.out = true; c.siren = false; this.lost[u.kind] = this.t + (u.kind === 'police' ? 7 : 16); if (c.by === 'hero' && u.K.side !== 'news' && u.K.side !== 'thug') app.rep.report({ type: u.K.side === 'police' || u.K.side === 'riot' ? EV.ATTACK_POLICE : EV.ATTACK_MILITARY, x: c.x, y: c.y + 1, z: c.z, method: 'wreck', detail: { what: u.kind } }); if (c.mode === M.SCRIPT) { T._leave(c); if (u.K.air) T.free(c, Math.sin(c.yaw) * Math.min(60, c.v), 0, Math.cos(c.yaw) * Math.min(60, c.v)); }
           if (u.K.air && c.body && c.mode === M.DYN) { c.body.setAngvel({ x: (Math.random() - 0.5) * 2, y: 5 * (Math.random() < 0.5 ? -1 : 1), z: (Math.random() - 0.5) * 2 }, true); if (c.burnT < 0) c.burnT = 9; } }
         if (u.K.air) { u.rot += dt * 14; T.V.rotor(c.id, u.rot); if (c.mode === M.DYN && c.burnt < 1 && c.y - this._floor(c.x, c.z) < 2.6 && u.t > 0.4) T.explode(c); } if (c.burnt >= 1 || u.t > 60) this.units.splice(i, 1); continue;
       }
@@ -202,7 +206,7 @@ export class Forces {
       if (u.kind === 'jet') this._jet(u, dt); else if (u.K.air) this._hover(u, dt); else if (u.mode === 'come' || u.mode === 'leave') { if (u.mode === 'leave' && !u.path) u.path = [{ x: c.x, z: c.z }]; this._drive(u, dt); if (u.mode === 'come' && !u.own && u.path.length === 1 && u.t > 3 && (u.re = (u.re || 0) - dt) <= 0) { u.re = 2; if (d > u.K.stand + 70) { const r = this._route(c.x, c.z); if (r) u.path = r; } } } else this._stand(u, dt);
       if (u.K.air && u.kind !== 'jet') { u.rot = (u.rot + dt * 34) % 6.28318; T.V.rotor(c.id, u.rot); }
       if (u.kind === 'tank' && this.hostile) { const on = this._train(u, dt, 0.65); u.shotT -= dt; if (on && u.shotT <= 0 && d < 260) { if (app.solids.clear(c.x, 2.2, c.z, p.x, p.y + 1, p.z)) { u.shotT = 4.2 + Math.random() * 2; this._cannon(u); } else u.shotT = 0.6; } }
-      if (u.kind === 'apc' && this.hostile) { if (this._train(u, dt, 1.8)) this._gun(u, dt, 210, 9, 0.02); }
+      if ((u.kind === 'apc' || u.kind === 'blackcar') && this.hostile) { if (this._train(u, dt, 1.8)) this._gun(u, dt, 210, 9, 0.02); }
     }
     this._shots(dt);
   }

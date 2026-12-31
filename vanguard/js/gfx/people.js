@@ -19,7 +19,7 @@ const JOINTS = 52;
 // only then does blending two poses keep hands and fingers on their arms.
 const BW = JOINTS * 2;
 const PW = 5;                   // texels per person in the people texture
-const DYN_ROWS = 64;            // spare rows per skeleton for poses written at run time (ragdolls, aiming)
+const DYN_ROWS = 88, RAG_ROWS = 64;            // spare rows per skeleton for poses written at run time (ragdolls, aiming)
 const LOD_NEAR = 16, LOD_MID = 48;
 
 export class People {
@@ -39,7 +39,7 @@ export class People {
     this.scale = new Float32Array(n); this.fade = new Float32Array(n); this.indoor = new Float32Array(n); this.fresh = new Uint8Array(n);
     this.hidden = new Uint8Array(n); this.look = new Uint8Array(n);          /* which clothes: 0 as made, 1 to 3 other colours (assets/people/cloth) */
     this.dyn = new Int16Array(n);                   // 0, or 1 + the run-time pose row this person is drawn from (ragdolls)
-    this.dynRows = DYN_ROWS; this.skel = [null, null];
+    this.dynRows = RAG_ROWS; this.armRows = DYN_ROWS - RAG_ROWS; this.arms = null; this.skel = [null, null];
     // animation: the current clip (1) and the one being faded out (0)
     this.c0 = new Array(n).fill(null); this.c1 = new Array(n).fill(null);
     this.t0 = new Float32Array(n); this.t1 = new Float32Array(n);
@@ -209,18 +209,20 @@ export class People {
   }
 
   // The people who work for him (assets/people/staff): loaded when there is somebody to employ. They have sheets of their own, so nobody else pays for them.
-  staff() { return this._staff || (this._staff = this._loadStaff().catch(e => { console.error(e); return false; })); }
-  async _loadStaff() {
-    const base = this.base + 'staff/', list = await (await fetch(base + 'staff.json')).json(), S = this.colorTex.image.width, NS = S / 2, n0 = this.chars.length, colors = new Uint8Array(list.length * S * S * 4), normals = new Uint8Array(list.length * NS * NS * 4), loader = new GLTFLoader(), cv = new OffscreenCanvas(S, S), cx = cv.getContext('2d', { willReadFrequently: true }), got = []; cx.imageSmoothingQuality = 'high';
+  staff() { return this._staff || (this._staff = this._loadSet('staff', 'staff.json').catch(e => { console.error(e); return false; })); }
+  // and those who are sent after him (assets/people/force), the first time anybody is
+  force() { return this._force || (this._force = this._loadSet('force', 'list.json').catch(e => { console.error(e); return false; })); }
+  async _loadSet(sub, file) {
+    const base = this.base + sub + '/', list = await (await fetch(base + file)).json(), S = this.colorTex.image.width, NS = S / 2, colors = new Uint8Array(list.length * S * S * 4), normals = new Uint8Array(list.length * NS * NS * 4), loader = new GLTFLoader(), cv = new OffscreenCanvas(S, S), cx = cv.getContext('2d', { willReadFrequently: true }), got = []; cx.imageSmoothingQuality = 'high';
     const px = (img, s) => { cx.clearRect(0, 0, s, s); cx.globalCompositeOperation = 'copy'; cx.drawImage(img, 0, 0, s, s); return cx.getImageData(0, 0, s, s).data; }, rest = () => new Promise(r => setTimeout(r, 30));
     for (const [k, c] of list.entries()) {          /* one after the other, with a breath in between: he is playing */
-      const g = await loader.loadAsync(base + c.id + '.glb'), ch = { id: c.id, sex: c.sex, skel: c.sex === 'female' ? 1 : 0, tags: c.tags, height: c.height, layer: n0 + k, tex: k, lods: [], src: [], tris: [] }; let mat = null; g.scene.traverse(o => { if (o.isSkinnedMesh) { const l = /LOD(\d)/.exec(o.name); if (l) { ch.src[+l[1]] = o.geometry; mat = o.material; } } }); await rest();
+      const g = await loader.loadAsync(base + c.id + '.glb'), ch = { id: c.id, sex: c.sex, skel: c.sex === 'female' ? 1 : 0, tags: c.tags, height: c.height, layer: -1, tex: k, lods: [], src: [], tris: [] }; let mat = null; g.scene.traverse(o => { if (o.isSkinnedMesh) { const l = /LOD(\d)/.exec(o.name); if (l) { ch.src[+l[1]] = o.geometry; mat = o.material; } } }); await rest();
       { const d = px(mat.map.image, S); if (mat.alphaTest > 0) bleed(d, S); colors.set(d, k * S * S * 4); } await rest(); normals.set(px(mat.normalMap.image, NS), k * NS * NS * 4); const b = await createImageBitmap(await (await fetch(base + 'cloth/' + c.id + '.webp')).blob(), { colorSpaceConversion: 'none' }), m = px(b, NS), o = k * NS * NS * 4; b.close(); for (let i = 0; i < NS * NS; i++) { normals[o + i * 4 + 2] = m[i * 4]; normals[o + i * 4 + 3] = m[i * 4 + 1]; }
       for (const t of [mat.map, mat.normalMap]) { t.image.close?.(); t.dispose(); } got.push(ch); await rest();
     }
-    const like = (data, size, t0) => { const t = new THREE.DataArrayTexture(data, size, size, list.length); for (const k of ['format', 'type', 'colorSpace', 'minFilter', 'magFilter', 'generateMipmaps', 'anisotropy']) t[k] = t0[k]; t.needsUpdate = true; return t; }, C = like(colors, S, this.colorTex), N = like(normals, NS, this.normalTex), lk = new Float32Array(5 * 4 * list.length * 4).fill(-1), L = this.staffTex = new THREE.DataTexture(lk, 5, 4 * list.length, THREE.RGBAFormat, THREE.FloatType); L.minFilter = L.magFilter = THREE.NearestFilter; L.generateMipmaps = false; L.needsUpdate = true; this.staffList = list; this.uniform();
-    const old = [this.material, this.colorTex, this.normalTex, this.lookTex]; [this.colorTex, this.normalTex, this.lookTex] = [C, N, L]; this._material(); const mt = this.material; [this.material, this.colorTex, this.normalTex, this.lookTex] = old; this.staffMat = mt;
-    for (const ch of got) { this._meshes(ch, mt); this.chars[ch.layer] = ch; this.byId[ch.id] = ch; } this.two = oneDraw(this.env, got.flatMap(ch => ch.lods), 'pid', 'staff'); return true;
+    const like = (data, size, t0) => { const t = new THREE.DataArrayTexture(data, size, size, list.length); for (const k of ['format', 'type', 'colorSpace', 'minFilter', 'magFilter', 'generateMipmaps', 'anisotropy']) t[k] = t0[k]; t.needsUpdate = true; return t; }, C = like(colors, S, this.colorTex), N = like(normals, NS, this.normalTex), lk = new Float32Array(5 * 4 * list.length * 4).fill(-1), L = new THREE.DataTexture(lk, 5, 4 * list.length, THREE.RGBAFormat, THREE.FloatType); L.minFilter = L.magFilter = THREE.NearestFilter; L.generateMipmaps = false; L.needsUpdate = true; if (sub === 'staff') { this.staffTex = L; this.staffList = list; this.uniform(); } else { list.forEach((s, i) => { for (let v = 0; v < 4; v++) [...s.c, s.c[0]].forEach((q, p) => lk.set([q[0], q[1], q[2], s.y[p]], ((i * 4 + v) * 5 + p) * 4)); }); L.needsUpdate = true; }
+    const old = [this.material, this.colorTex, this.normalTex, this.lookTex]; [this.colorTex, this.normalTex, this.lookTex] = [C, N, L]; this._material(); const mt = this.material; [this.material, this.colorTex, this.normalTex, this.lookTex] = old; 
+    for (const ch of got) { this._meshes(ch, mt); ch.layer = this.chars.length; this.chars.push(ch); this.byId[ch.id] = ch; } (this.more ||= []).push(oneDraw(this.env, got.flatMap(ch => ch.lods), 'pid', sub)); return true;
   }
   /* their uniforms follow the suit he wears: cloth, trousers, shoes, plates */
   uniform(c = this.uni) { this.uni = c; if (!c || !this.staffTex) return; const d = this.staffTex.image.data; this.staffList.forEach((s, i) => { for (let v = 0; v < 4; v++) [c[0], c[1], c[2], c[3], c[0]].forEach((q, p) => d.set([q[0], q[1], q[2], s.y[p]], ((i * 4 + v) * 5 + p) * 4)); }); this.staffTex.needsUpdate = true; }
@@ -285,7 +287,7 @@ export class People {
     /* 0 to 1: how far indoors. From 2 on: a shirt of that number (this.kits), a team's strip if the shirt is one of the first four */ const kv = P(4).w.toVarying('vKit'), kit = floor(kv.add(0.01)).sub(1).max(0), ind = kv.mul(step(kv, 1.5)), rp = positionGeometry, kr = this.kits.element(int(kit)), full = step(0.5, kit).mul(step(kit, 4.5)), on = step(0.5, kit), shade = dot(col.rgb, vec3(0.3, 0.6, 0.1)).mul(1.5).add(0.5).clamp(0.4, 1.25), ax = abs(rp.x);
     const shirt = step(0.98, rp.y).mul(step(rp.y, 1.49)).mul(step(ax, 0.46)), short = step(0.56, rp.y).mul(step(rp.y, 0.98)).mul(step(ax, 0.3)).mul(full), sock = step(0.09, rp.y).mul(step(rp.y, 0.5)).mul(full);
     const lookC = mix(mix(col.rgb, kr.rgb.mul(shade), shirt.mul(on)), mix(vec3(0.62), kr.rgb.mul(0.8), sock).mul(shade), max(short, sock).mul(on)); mat.colorNode = lookC;
-    mat.aoNode = float(1).sub(ind.mul(0.84)); mat.emissiveNode = lookC.mul(vec3(1, 0.9, 0.76)).mul(mix(0.3, 0.72, normalWorld.y.mul(0.5).add(0.5))).mul(ind);
+    mat.aoNode = float(1).sub(ind.mul(0.84)); mat.emissiveNode = lookC.mul(vec3(1, 0.9, 0.76)).mul(mix(0.3, 0.72, normalWorld.y.mul(0.5).add(0.5))).mul(ind).add(/* what glows on them: marked as both cloths at once */ raw.rgb.mul(step(0.6016, uv().x)).mul(step(0.8, bump.b.min(bump.a))).mul(3.2));
     const ign = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189));
     mat.opacityNode = col.a.mul(step(ign, fade));
     mat.alphaTest = 0.5;
@@ -360,7 +362,7 @@ export class People {
 
   // Joint transforms (model space) of skeleton s for two baked rows blended by w. out: { q: Float32Array(52*4), p: Float32Array(52*3) }
   rowPose(s, rowA, rowB, w, out) {
-    const B = this.boneData, sk = this.skel[s], W = BW * 2;
+    const dy = rowA >= this.dynBase, B = dy ? this.dynData : this.boneData, sk = this.skel[s], W = BW * 2; if (dy) { rowA -= this.dynBase; rowB -= this.dynBase; }
     for (let j = 0; j < JOINTS; j++) {
       const a = (rowA * W + s * BW + j * 2) * 4, b = (rowB * W + s * BW + j * 2) * 4;
       let sgn = B[a] * B[b] + B[a + 1] * B[b + 1] + B[a + 2] * B[b + 2] + B[a + 3] * B[b + 3] < 0 ? -1 : 1;
@@ -389,9 +391,9 @@ export class People {
 
   // one joint of person i in world space (cheaper than the whole pose): returns out {x,y,z}
   jointPos(i, name, out) {
-    const o = i * PW * 4, d = this.data, s = this.chars[this.char[i]].skel, sk = this.skel[s], j = sk.index[name], B = this.boneData, W = BW * 2;
+    const o = i * PW * 4, d = this.data, s = this.chars[this.char[i]].skel, sk = this.skel[s], j = sk.index[name], W = BW * 2; let B = this.boneData, row = d[o + 4]; if (row >= this.dynBase) { B = this.dynData; row -= this.dynBase; }
     if (this.dyn[i]) { out.x = this.px[i]; out.y = this.py[i]; out.z = this.pz[i]; return out; }
-    const a = (d[o + 4] * W + s * BW + j * 2) * 4;
+    const a = (row * W + s * BW + j * 2) * 4;
     _v.set(B[a + 4], B[a + 5], B[a + 6]).applyQuaternion(_q2.setFromAxisAngle(_up, this.yaw[i])).multiplyScalar(this.scale[i]);
     out.x = this.px[i] + _v.x; out.y = this.py[i] + _v.y; out.z = this.pz[i] + _v.z;
     return out;
@@ -412,6 +414,12 @@ export class People {
     this._dynDirty = true;
   }
 
+  // the same for a pose around the person's own feet (arms that hold something)
+  writeArms(i, row, pose) {
+    const s = this.chars[this.char[i]].skel, sk = this.skel[s], D = this.dynData, W = BW * 2; row += RAG_ROWS;
+    for (let j = 0; j < JOINTS; j++) { const o = (row * W + s * BW + j * 2) * 4; D[o + 4] = pose.p[j * 3]; D[o + 5] = pose.p[j * 3 + 1]; D[o + 6] = pose.p[j * 3 + 2]; D[o + 7] = 1; _q.set(pose.q[j * 4], pose.q[j * 4 + 1], pose.q[j * 4 + 2], pose.q[j * 4 + 3]).multiply(_q2.set(sk.ibmQ[j * 4], sk.ibmQ[j * 4 + 1], sk.ibmQ[j * 4 + 2], sk.ibmQ[j * 4 + 3])); D[o] = _q.x; D[o + 1] = _q.y; D[o + 2] = _q.z; D[o + 3] = _q.w; }
+    this._dynDirty = true; return this.dynBase + row;
+  }
   current(i) { return this.c1[i] ? this.c1[i].name : null; }
   finished(i) { return this.done[i] === 1; }
 
@@ -468,6 +476,7 @@ export class People {
           rowA = c1.row + fi; rowB = c1.row + Math.min(c1.frames - 1, fi + 1); w = f - fi;
         }
       }
+      if (this.arms && !this.dyn[i] && this.arms.has(i)) { const q = this.arms.pose(i, rowA, rowB, w); if (q >= 0) { rowA = rowB = q; w = 0; } }
       const ch = this.chars[this.char[i]];
       d[o] = this.px[i]; d[o + 1] = this.py[i]; d[o + 2] = this.pz[i]; d[o + 3] = this.yaw[i];
       d[o + 4] = rowA; d[o + 5] = rowB; d[o + 6] = w; d[o + 7] = ch.tex ?? ch.layer;
@@ -491,7 +500,7 @@ export class People {
       this.dynTex.needsUpdate = true;
       renderer.copyTextureToTexture(this.dynTex, this.boneTex, null, this._dynPos);
     }
-    this.two?.flush(); if (this.one) this.one.flush(); else for (const ch of this.chars) for (const l of ch.lods) {
+    if (this.more) for (const o of this.more) o.flush(); if (this.one) this.one.flush(); else for (const ch of this.chars) for (const l of ch.lods) {
       l.mesh.visible = l.n > 0; l.geo.instanceCount = l.n;
       if (l.n) l.pid.needsUpdate = true;
     }

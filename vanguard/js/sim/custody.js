@@ -46,7 +46,7 @@ export class Custody {
     const ag = th.ag, app = this.app, f = app.rep.dread, r = Math.random(), m = { c, th, ag, stage: 'hands', t: 0, cuffed: false, react: f > 55 ? (r < 0.55 ? 'scared' : r < 0.85 ? 'begging' : 'silent') : ag.brave > 0.7 ? (r < 0.75 ? 'angry' : 'silent') : r < 0.3 ? 'scared' : r < 0.6 ? 'begging' : r < 0.8 ? 'silent' : 'angry' };
     ag.custody = m; ag.victim = false; ag.despawnAt = 0; this.men.push(m); let k = this.calls.find(q => q.c === c); if (!k) this.calls.push(k = { c, state: 'call', t: 0, tries: 0, men: [], officers: [], unit: null, wait: 4 + Math.random() * 3 }); k.men.push(m); m.call = k; return m;
   }
-  _drop(ag) { const g = this.app.people.jointPos(ag.id, 'hand_r', A); this.dropped.push({ x: g.x + Math.sin(ag.yaw) * 0.1, y: g.y, z: g.z + Math.cos(ag.yaw) * 0.1, vy: 0.4, yaw: ag.yaw + 1.1, t: 0 }); }
+  _drop(ag) { const g = this.app.people.jointPos(ag.id, 'hand_r', A); this.dropped.push({ x: g.x + Math.sin(ag.yaw) * 0.1, y: g.y, z: g.z + Math.cos(ag.yaw) * 0.1, vy: 0.4, yaw: ag.yaw + 1.1, t: 0, gun: ag.holds?.id }); }
   _cuff(m) {
     const ag = m.ag, app = this.app; m.cuffed = true; m.stage = ag.state === S.DOWN ? 'floor' : 'cuffed'; m.t = 0; m.th.mode = 'arrested'; ag.kind = 'cuffed'; if (ag.state !== S.DOWN) this._pose(m, 0.35); app.audio?.play('hit_metal', ag.x, ag.y + 0.6, ag.z, { gain: 0.22, ref: 3, rate: 2.2 });
     const L = LINES[m.react]; if (L && ag.state !== S.DOWN) app.hud?.toast('Suspect', pick(L), 'radio'); if (m.hero) app.crimes.settle(m.c);

@@ -17,12 +17,6 @@ export class Crimes {
     this.app = app; this.list = []; this.extraArmed = []; this.timer = 14; this.count = 0; this.maxActive = 2;
     const P = app.people;
     this.thugChars = P.withTag('thug'); if (!this.thugChars.length) P.chars.forEach((c, i) => { if (c.id.startsWith('thug')) this.thugChars.push(i); });
-    // pistols: one small instanced mesh, placed in the gun hand each frame
-    const parts = [new THREE.BoxGeometry(0.028, 0.034, 0.19).translate(0, 0.03, 0.06), new THREE.BoxGeometry(0.026, 0.11, 0.04).rotateX(0.25).translate(0, -0.03, 0)];
-    const g = mergeBoxes(parts);
-    this.guns = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.42, metalness: 0.75 }), 24);
-    this.guns.count = 0; this.guns.frustumCulled = false; this.guns.castShadow = true;
-    app.env.gfx.scene.add(this.guns);
     this.flash = new THREE.PointLight(0xffc27a, 0, 9, 2); app.env.gfx.scene.add(this.flash);
   }
 
@@ -243,50 +237,18 @@ export class Crimes {
 
   _shot(ag, hero, kind = 'pistol') { this.app.hud?.threat(ag.x, ag.y + 1.3, ag.z);
     const app = this.app, P = app.people, part = app.particles;
-    const g = P.jointPos(ag.id, 'hand_r', v1);
+    const g = app.arsenal ? app.arsenal.fire(ag, v1) : P.jointPos(ag.id, 'hand_r', v1), W = ag.holds?.G; if (!g) return false;          /* the magazine is empty */
     const q0 = app.skills?.decoy(), off = q0?.off ? 9 : 0.3, at = q0 && !q0.off ? q0 : hero.pos, hx = at.x + (Math.random() - 0.5) * off, hy = at.y + 1.05 + Math.random() * 0.5 + (off > 1 ? 1 : 0), hz = at.z + (Math.random() - 0.5) * off;
     const dx = hx - g.x, dy = hy - g.y, dz = hz - g.z, d = Math.hypot(dx, dy, dz) || 1;
     part.sparks(g.x + dx / d * 0.2, g.y + 0.04, g.z + dz / d * 0.2, dx / d, dy / d, dz / d, 3, [1, 0.8, 0.45]);
     part.spawn(PART.SMOKE, g.x + dx / d * 0.25, g.y + 0.05, g.z + dz / d * 0.25, { size: 0.12, life: 0.5, alpha: 0.25, vx: dx / d, vy: 0.3, vz: dz / d, grow: 1.2 });
     // the round flattens on him, unless he has learned something better
-    this.flash.position.set(g.x + dx / d * 0.3, g.y + 0.05, g.z + dz / d * 0.3); this.flash.intensity = 60; app.audio?.shot(g.x, g.y, g.z, kind); this.shots = (this.shots || 0) + 1; if (q0 || app.skills?.shot(ag)) return;
+    this.flash.position.set(g.x + dx / d * 0.3, g.y + 0.05, g.z + dz / d * 0.3); this.flash.intensity = 60; if (W) app.audio?.gun?.(g.x, g.y, g.z, W); else app.audio?.shot(g.x, g.y, g.z, kind); this.shots = (this.shots || 0) + 1; if (q0 || app.skills?.shot(ag)) return;
     part.sparks(hx - dx / d * 0.18, hy, hz - dz / d * 0.18, -dx / d, -dy / d + 0.3, -dz / d, 5, [1, 0.72, 0.35]);
     app.hero.flinch?.(0.1);
     app.audio?.ricochet(hx, hy, hz);
   }
 
-  // place a pistol in each armed hand
-  frame() {
-    const P = this.app.people; let n = 0;
-    for (const c of this.list) for (const th of c.thugs) {
-      const ag = th.ag;
-      if (!th.armed || P.hidden[ag.id] || n >= 24) continue;
-      const g = P.jointPos(ag.id, 'hand_r', v1);
-      g.y -= 0.035; g.x += Math.sin(ag.yaw) * 0.05; g.z += Math.cos(ag.yaw) * 0.05;
-      q1.setFromAxisAngle(UP, ag.yaw);
-      this.guns.setMatrixAt(n++, m1.compose(g, q1, th.long ? s2 : s1));
-    }
-    for (const ag of this.extraArmed) {
-      if (P.hidden[ag.id] || n >= 24 || ag.state === S.DOWN) continue;
-      const g = P.jointPos(ag.id, 'hand_r', v1), long = ag.kind === 'military';
-      g.y -= 0.035; g.x += Math.sin(ag.yaw) * 0.05; g.z += Math.cos(ag.yaw) * 0.05;
-      q1.setFromAxisAngle(UP, ag.yaw);
-      this.guns.setMatrixAt(n++, m1.compose(g, q1, long ? s2 : s1));
-    }
-    for (const g of this.app.custody.dropped) if (n < 24) this.guns.setMatrixAt(n++, m1.compose(v1.set(g.x, g.y, g.z), q1.setFromAxisAngle(UP, g.yaw).multiply(FLAT), s1));          /* on the ground, where he let go of them */
-    this.guns.count = n; this.guns.instanceMatrix.needsUpdate = true;
-  }
-}
-
-function turnTo(a, b, k) { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * Math.min(1, k); }
-function mergeBoxes(list) {
-  const pos = [], nor = [], idx = []; let base = 0;
-  for (const g of list) {
-    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array);
-    for (const i of g.index.array) idx.push(i + base);
-    base += g.attributes.position.count;
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setIndex(idx);
-  return out;
+  // the guns themselves are drawn by gfx/arsenal.js
+  frame() {}
 }

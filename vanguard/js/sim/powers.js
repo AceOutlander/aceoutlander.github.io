@@ -296,6 +296,7 @@ export class Powers {
   }
 
   // Set them back on their feet, unharmed. Not from a height: that would be a different thing.
+  letGo() { return this.held ? this._putDown() : false; }
   _putDown() {
     const app = this.app, p = app.player, ag = this.held.ag, crowd = app.crowd, isCar = this.held.kind === 'car';
     if (this.held.kind === 'plane') { this.held = null; app.airliners.letGo(); return true; }

@@ -98,8 +98,8 @@ export class Troubles {
     }
   }
   _bullet(ag, to, hit) {
-    const app = this.app, P = app.people, g = P.jointPos(ag.id, 'hand_r', this._v || (this._v = app.gfx.camera.position.clone())), dx = to.x - g.x, dy = to.y + 1.1 - g.y, dz = to.z - g.z, d = Math.hypot(dx, dy, dz) || 1, part = app.particles;
-    part.sparks(g.x + dx / d * 0.2, g.y + 0.04, g.z + dz / d * 0.2, dx / d, dy / d, dz / d, 3, [1, 0.8, 0.45]); part.spawn(PART.SMOKE, g.x + dx / d * 0.25, g.y + 0.05, g.z + dz / d * 0.25, { size: 0.12, life: 0.5, alpha: 0.25, vx: dx / d, vy: 0.3, vz: dz / d, grow: 1.2 }); app.crimes.flash.position.set(g.x, g.y + 0.05, g.z); app.crimes.flash.intensity = 50; app.audio?.shot(g.x, g.y, g.z, 'pistol');
+    const app = this.app, P = app.people, V0 = this._v || (this._v = app.gfx.camera.position.clone()), g = app.arsenal?.fire(ag, V0) || P.jointPos(ag.id, 'hand_r', V0), dx = to.x - g.x, dy = to.y + 1.1 - g.y, dz = to.z - g.z, d = Math.hypot(dx, dy, dz) || 1, part = app.particles;
+    part.sparks(g.x + dx / d * 0.2, g.y + 0.04, g.z + dz / d * 0.2, dx / d, dy / d, dz / d, 3, [1, 0.8, 0.45]); part.spawn(PART.SMOKE, g.x + dx / d * 0.25, g.y + 0.05, g.z + dz / d * 0.25, { size: 0.12, life: 0.5, alpha: 0.25, vx: dx / d, vy: 0.3, vz: dz / d, grow: 1.2 }); app.crimes.flash.position.set(g.x, g.y + 0.05, g.z); app.crimes.flash.intensity = 50; if (ag.holds?.G) app.audio?.gun?.(g.x, g.y, g.z, ag.holds.G); else app.audio?.shot(g.x, g.y, g.z, 'pistol');
     if (hit) { part.blood(to.x, to.y + 1.2, to.z); return; } const s = () => (Math.random() - 0.5) * 0.12, r = app.solids.raycast(g.x, g.y, g.z, dx / d + s(), dy / d + s(), dz / d + s(), 60, this._hit); if (r) { part.sparks(r.x, r.y, r.z, r.nx, r.ny, r.nz, 3); if (Math.random() < 0.4) app.audio?.ricochet(r.x, r.y, r.z); app.shops.shatter?.(r.x, r.y, r.z, 0.3); }
   }
 

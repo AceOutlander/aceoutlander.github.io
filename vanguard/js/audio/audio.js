@@ -7,6 +7,7 @@ import { params } from '../core/config.js';
 import { Bank } from './bank.js';
 import { SoundWorld } from './world.js';
 import { Music } from './music.js';
+import { Pursuit } from './pursuit.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), R = Math.random;
 // corrections by ear and meter on top of the common loudness of the files
@@ -40,7 +41,7 @@ export class GameAudio {
     this.room = ctx.createConvolver(); this.room.buffer = this._impulse(0.5, 2.2, 5200); this.rg = G(0, this.sfx); this.echo.connect(this.room); this.room.connect(this.rg);
     this.slap = [-0.8, 0.8].map(pan => { const d = ctx.createDelay(1), f = ctx.createBiquadFilter(), g = G(0), p = ctx.createStereoPanner(); d.delayTime.value = 0.15; f.type = 'lowpass'; f.frequency.value = 2400; p.pan.value = pan; this.echo.connect(d); d.connect(f); f.connect(g); g.connect(p); p.connect(this.sfx); return { d, g }; });
     this.noise = { white: this._noise('white'), pink: this._noise('pink'), brown: this._noise('brown') };
-    this._beam(); this.bank = new Bank(ctx); this.around = new SoundWorld(this); this.music = new Music(this.app, ctx, this.musDuck, this.bank);
+    this._beam(); this.bank = new Bank(ctx); this.around = new SoundWorld(this); this.music = new Music(this.app, ctx, this.musDuck, this.bank); this.pursuit = new Pursuit(this);
     this.ready = true;
   }
 
@@ -82,7 +83,7 @@ export class GameAudio {
     const paused = app.paused; this.world.gain.setTargetAtTime(paused ? 0 : app.titleMode ? 0.5 : 1, t, 0.12);
     const pw = app.powers, f = pw.firing && !paused ? 1 : 0; this.beam.g.gain.setTargetAtTime(f * 0.2, t, f ? 0.05 : 0.09); this.hissG.gain.setTargetAtTime(f * 0.05, t, 0.05); this.charge.g.gain.setTargetAtTime(paused ? 0 : f ? 0.008 : pw.glow * 0.02, t, 0.08); this.charge.o.frequency.setTargetAtTime(320 + pw.glow * 520, t, 0.08);
     if (f && !this._was) this.play('whoosh', cp.x, cp.y, cp.z, { gain: 0.4, rate: 1.5, ref: 6, dry: true }); this._was = f;
-    this.around.update(Math.min(0.1, dt), cp, e, paused); this.music.update(Math.min(0.1, dt), paused);
+    this.around.update(Math.min(0.1, dt), cp, e, paused); this.music.update(Math.min(0.1, dt), paused); this.pursuit.update(Math.min(0.1, dt), paused);
   }
 
   setSpace(sp) {
@@ -162,6 +163,10 @@ export class GameAudio {
     if (kind === 'cannon') { this.duck(0.8); this._sub(x, y, z, 1.3, 26, 0.7); }
     if (this.play(name, x, y, z, { gain: 0.9 * heavy, ref: 13 * heavy, wet: 0.6 })) return;
     const pn = this._out(this._panner(x, y, z, 12 * heavy, 1), 0.6); this._burst(this.noise.white, pn, { type: 'bandpass', f0: 3200 / heavy, f1: 600 / heavy, q: 0.6, gain: 1.0, decay: 0.09 * heavy }); this._tone(pn, { f0: 190 / heavy, f1: 55 / heavy, gain: 0.8, decay: 0.12 * heavy });
+  }
+  // one particular gun (gfx/arsenal.js): the same recordings, at its own pitch and weight
+  gun(x, y, z, G) {
+    if (!this._can('shot', x, y, z, 1200)) return; const g = G.gain, r = G.rate * (0.96 + R() * 0.08); if (this.play(G.snd, x, y, z, { gain: 0.9 * g, rate: r, ref: 13 * g, wet: 0.6 })) { if (G.shot) this._sub(x, y, z, 0.5, 16, 0.22); return; } this.shot(x, y, z, G.snd);
   }
   ricochet(x, y, z) {
     if (!this._can('ricochet', x, y, z, 200)) return; const c = this.app.gfx.camera.position; if (Math.hypot(x - c.x, y - c.y, z - c.z) < 14 && R() < 0.5) this.play('bullet_by', x, y, z, { gain: 0.5, ref: 5, dry: true });
