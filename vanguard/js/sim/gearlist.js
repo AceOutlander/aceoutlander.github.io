@@ -1,4 +1,4 @@
-// What he can carry, in words and numbers. The game part is sim/gear.js, the shapes are gfx/gearmodels.js.
+// What he can carry, in words and numbers. The game part is sim/gear.js, the models are tools/vanguard/fortress/gear.py.
 export const GEAR = {
   bulwark: {
     label: 'Bulwark', icon: '⛨', price: [250000, 750000, 2000000], about: 'A tall shield of dark bronze, folded like a ship\'s bow, with the sunrise on its face.',

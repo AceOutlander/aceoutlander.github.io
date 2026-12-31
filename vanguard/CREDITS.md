@@ -20,6 +20,9 @@ Bodies, heads, clothes and movements of the people in the street, and the body a
 (`Sports_Male_01`, `Sports_Male_04`). Reduced, re-textured and repackaged. Only adult avatars are used.
 The Marchetti family, the police and the Conductor (`medic_f_01`, with a coat made for this game) are people from the same
 library. The murals and the bronze statue of the hero are drawn and cast by the game itself from its own model.
+His gear and gadgets (`assets/gear`: the sun blade and its scabbard, the shield, the spear, the war hammer, the gauntlets, the chain, the drone,
+the medical case, the smoke canister, the trap and the flare) are original work, modelled in Blender for this game; their sounds are made by the game itself.
+
 The five helmets of the hero (`assets/hero/helmet_*.glb`) and the gold statue at his home are original work, modelled for this game.
 
 > MIT License. Copyright (c) Microsoft Corporation.

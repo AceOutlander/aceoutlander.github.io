@@ -142,7 +142,7 @@ export class Phone {
     this.t += (want - this.t) * (1 - Math.exp(-(want ? 9 : 12) * dt));
     if (!this.isOpen && this.t < 0.02 && this.group.visible) { this.group.visible = false; this.t = 0; }
     this.bright.value = 2.7 * Math.min(1, this.t * 1.6);
-    this.light.intensity = this.group.visible ? 0.42 * this.t : 0;
+    if (this.group.visible && this.lent) { this.lent = false; this.light.color.setHex(0xbfd4ff); this.light.distance = 1.3; } if (!this.lent) this.light.intensity = this.group.visible ? 0.42 * this.t : 0;          /* lent: the sun blade burns with it while the phone is away */
     if (this.group.visible) this.lightAt.getWorldPosition(this.light.position);
     this.feed.update(dt); this.os.tick(dt);
     if (!this.group.visible) return;
