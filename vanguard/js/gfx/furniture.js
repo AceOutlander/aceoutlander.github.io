@@ -5,6 +5,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { THINGS, isThing, setupThings, buildThing, forgetThing, readyThing, detailThing } from './things.js';
 
 // colours a piece can be given: [name, hex, 1 = made of metal]
 const FABRIC = [['Cream', 0xe7dcc6], ['Charcoal', 0x33363c], ['Navy', 0x22324f], ['Forest', 0x2c5340], ['Wine', 0x6e2433], ['Mustard', 0xc79a2b]];
@@ -82,9 +83,11 @@ export const CATALOG = [
   { id: 'winerack', name: 'Wine wall', price: 3900, w: 1.04, d: 0.4, h: 1.9, cols: WOODS },
   { id: 'hottub', name: 'Hot tub', price: 11000, w: 2.04, d: 2.36, h: 0.92, cols: [['White', 0xf1efe9], ['Sand', 0xd9c7a4], ['Graphite', 0x3a3d42]] },
 ];
-export const item = id => CATALOG.find(q => q.id === id);
+const BYID = new Map(); export const item = id => BYID.get(id) || (BYID.size ? undefined : (CATALOG.forEach(q => BYID.set(q.id, q)), BYID.get(id)));
+// how many of one piece he can have: of some there is only one in the world
+export const MOST = 6, ONLY = new Set(['throne']); export const most = id => { const q = item(id); return !q ? 0 : q.one || ONLY.has(id) ? 1 : MOST; };
 
-const SECOND = new Set(CATALOG.slice(40).map(q => q.id));          /* which file a piece is in */
+const SECOND = new Set(CATALOG.slice(40).map(q => q.id)); CATALOG.push(...THINGS);          /* which file a piece is in */
 const HANG = { art: 0.63, neon: 0.45, wallshelf: 0.15, clock: 0.25, banner: 1.02, canvas2: 0.48, photo: 0.42, cinema: 1.0 };          // from the foot of the model to the nail
 const NEAR = 13;          // metres: closer than this the full model is drawn
 
@@ -126,7 +129,7 @@ function texture(cv) { const t = new THREE.CanvasTexture(cv); t.colorSpace = THR
 
 // ---- the model files
 const files = {}, mats = new Map(), waiting = new Set(), fires = []; let low = false, news = null;
-export function setup({ small, tv }) { low = !!small; news = tv || null; }
+export function setup({ small, tv, app }) { low = !!small; news = tv || null; if (app) setupThings(app); }
 const fileOf = id => SECOND.has(id) ? 'homeb' : 'home';
 function fetchFile(f) {
   if (files[f]) return files[f].p; const F = files[f] = { root: null };
@@ -166,15 +169,16 @@ function dress(G) {
 
 // Build one piece in colour number ci. The group is there at once; the model joins it as soon as its file is loaded.
 export function build(id, ci = 0) {
+  if (isThing(id)) return buildThing(id, ci);
   const it = item(id); if (!it) return null; const G = new THREE.Group(); G.name = 'decor_' + id;
   G.userData = { id, ci: Math.max(0, Math.min(it.cols.length - 1, ci | 0)), w: it.w, d: it.d, h: it.h, wall: !!it.wall, flat: !!it.flat };
   const F = files[fileOf(id)]; if (F?.root) dress(G); else { waiting.add(G); fetchFile(fileOf(id)); } return G;
 }
 // A piece that is taken away for good while its file is still on the way
-export function forget(G) { waiting.delete(G); }
-export function ready(id) { return fetchFile(fileOf(id)); }
+export function forget(G) { waiting.delete(G); if (G.userData.thing) forgetThing(G); }
+export function ready(id) { return isThing(id) ? readyThing(id) : fetchFile(fileOf(id)); }
 // The simpler model further off; dist in metres
-export function detail(G, dist) { const L = G.userData.lods; if (!L) return; const far = dist > (L[1].visible ? NEAR : NEAR + 1); L[0].visible = !far; L[1].visible = far; }
+export function detail(G, dist) { if (G.userData.thing) return detailThing(G, dist); const L = G.userData.lods; if (!L) return; const far = dist > (L[1].visible ? NEAR : NEAR + 1); L[0].visible = !far; L[1].visible = far; }
 // The television: the last two stories as the city's screens show them, with the station's own pictures and the weather in between.
 let TV = null;
 function telly() { if (!TV) { const c = document.createElement('canvas'); c.width = 768; c.height = 432; TV = { g: c.getContext('2d'), tex: texture(c), t: -1 }; TV.tex.generateMipmaps = false; TV.tex.minFilter = THREE.LinearFilter; watch(0, {}); } return TV.tex; }

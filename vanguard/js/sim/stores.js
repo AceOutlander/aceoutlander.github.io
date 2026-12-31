@@ -2,7 +2,7 @@
 // Also what a big store has besides its furniture: the cars in the showroom of the dealer.
 import * as THREE from 'three/webgpu';
 import { M } from './traffic.js';
-import { CATALOG } from '../gfx/furniture.js';
+import { CATALOG, most } from '../gfx/furniture.js';
 import { effectOf } from './furnuse.js';
 const UP = new THREE.Vector3(0, 1, 0), dollars = n => '$' + n.toLocaleString('en-US'), pick = l => l[Math.floor(Math.random() * l.length)];
 
@@ -41,7 +41,7 @@ export class Stores {
     this.cars.set(u.id, L);
   }
   // three pieces he does not own yet, cheaper than in the catalogue
-  _furniture(u) { const own = this.os.s.own, L = CATALOG.filter(q => !own['p_' + q.id]); const out = []; for (let i = 0; i < 3 && L.length; i++) out.push(L.splice((u.id * 7 + i * 5 + (this._turn || 0)) % L.length, 1)[0]); return out; }
+  _furniture(u) { const own = this.os.s.own, L = CATALOG.filter(q => (Number(own['p_' + q.id]) || 0) < most(q.id)); const out = []; for (let i = 0; i < 3 && L.length; i++) out.push(L.splice((u.id * 7 + i * 5 + (this._turn || 0)) % L.length, 1)[0]); return out; }
 
   // the counter he stands at: somebody works there and is not afraid
   _find() {
@@ -53,7 +53,7 @@ export class Stores {
   keys(input) { this.near = this._find(); if (this.near && input.pressed('grab')) { input.state.grab.pressed = false; this.open(this.near); } }
 
   open({ u, ag }) {
-    const app = this.app, kind = u.kind.replace(/_b$/, ''), own = this.os.s.own, t = app.time, list = kind === 'furni' ? this._furniture(u).map(q => ({ name: q.name, price: Math.round(q.price * 0.85 / 5) * 5, what: effectOf(q.id), go: () => { own['p_' + q.id] = 1; this._turn = (this._turn || 0) + 1; app.hud.toast(u.name, `${q.name} will be waiting at home. It is in storage until you place it.`); } })) :
+    const app = this.app, kind = u.kind.replace(/_b$/, ''), own = this.os.s.own, t = app.time, list = kind === 'furni' ? this._furniture(u).map(q => ({ name: q.name, price: Math.round(q.price * 0.85 / 5) * 5, what: effectOf(q.id), go: () => { if (!app.decor?.add(q.id)) own['p_' + q.id] = (Number(own['p_' + q.id]) || 0) + 1; this._turn = (this._turn || 0) + 1; app.hud.toast(u.name, `${q.name} will be waiting at home. It is in storage until you place it.`); } })) :
       SELL[kind].filter(id => { const o = GOODS[id][4]; return !(o?.own && own['g_' + id]) && !(o?.max && (own[o.max[0]] || 0) >= o.max[1]); }).slice(0, 3).map(id => { const [name, price, what, act, o] = GOODS[id], left = o?.wait ? Math.ceil(((this.wait[id] || 0) - t) / 60) : 0; return { id, name, price, what: left > 0 ? `Come back in ${left} min` : what, shut: left > 0, go: () => { if (o?.own) { own['g_' + id] = 1; app.mods.fix('g_' + id, o.own); app.hud.toast(u.name, `${name}: ${what}.`); } else act(this, app, id); if (o?.wait) this.wait[id] = app.time + o.wait * 60; } }; });
     if (!list.length) { app.hud.toast(u.name, 'You have everything they sell that is any use to you.'); return; } const feared = app.rep.fear > 55, opts = list.map(q => [`${q.name} · ${dollars(q.price)}`, q.what]); opts.push(feared ? ['Take what you want', 'You do not pay. They will talk'] : ['Nothing, thank you', 'Leave the counter']);
     ag.yaw = Math.atan2(app.player.pos.x - ag.x, app.player.pos.z - ag.z); app.people.play?.(ag.id, 'talk_a', 0.3);

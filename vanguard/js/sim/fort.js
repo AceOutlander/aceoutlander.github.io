@@ -1,5 +1,6 @@
 // Owning the fortress: which tier, on which site, what was paid; going there; the people who work in it and what each room does;
 // saved with the game.
+import { item } from '../gfx/furniture.js';
 import { Throne } from './throne.js';
 import { Fortress, TIERS, HALF } from '../world/fortress.js';
 import { HoloMap } from '../world/holomap.js';
@@ -29,7 +30,9 @@ export class Fort {
     let best = null; for (let x = b.x0 - 5000; x <= b.x1 + 5000; x += 250) for (let z = b.z0 - 5000; z <= b.z1 + 5000; z += 250) { if (x > b.x0 - 400 && x < b.x1 + 400 && z > b.z0 - 400 && z < b.z1 + 400) continue; const y = S.terrain ? S.terrain(x, z) : 0; if (!best || y > best.y) best = { x, y, z }; }
     let top = best.y; for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) top = Math.max(top, S.terrain ? S.terrain(best.x + i * HALF, best.z + k * HALF) : 0); return { x: best.x, y: top + 5, z: best.z, base: 'rock' };
   }
-  _build() { const s = this.s, key = s.tier + s.site; if (this.built === key) return; this.built = key; this._leave(); if (!s.tier) { this.F.clear(); return; } const p = this.place(s.site); if (this.old) { this.old = false; const b = this.app.city.bounds, D = this.app.decor, ox = this.app.city.shoreX - 900, oz = (b.z0 + b.z1) / 2 + 500; /* it used to stand on a rock in the bay: what he had put in it moves along */ if (D) D.load({ items: D.data().items.map(i => i.p === 'fort' ? { ...i, x: i.x - ox + p.x, z: i.z - oz + p.z } : i) }); } this.F.build(s.tier, p, p.base); this.app.decor?.addPlace('fort', 'Fortress', (x, y, z) => this.F.has(x, y, z)); }
+  _build() { const s = this.s, key = s.tier + s.site; if (this.built === key) return; this.built = key; this._leave(); if (!s.tier) { this.F.clear(); return; } const p = this.place(s.site); if (this.old) { this.old = false; const b = this.app.city.bounds, D = this.app.decor, ox = this.app.city.shoreX - 900, oz = (b.z0 + b.z1) / 2 + 500; /* it used to stand on a rock in the bay: what he had put in it moves along */ if (D) D.load({ items: D.data().items.map(i => i.p === 'fort' ? { ...i, x: i.x - ox + p.x, z: i.z - oz + p.z } : i) }); } this.F.build(s.tier, p, p.base); this.app.decor?.addPlace('fort', 'Fortress', (x, y, z) => this.F.has(x, y, z)); this._walls(); }
+  /* a room built where a yard was: what he had put exactly there would be stuck in its walls, so it goes into storage */
+  _walls() { const D = this.app.decor, a = this.F.at; if (!D || !a || this.s.tier < 3) return; const W = [[11.6, -11.9, 13.0, 14.5], [32.8, -11.9, 34.5, 14.5], [11.6, -11.9, 34.5, -10.2], [11.6, 12.8, 34.5, 14.5], [12.9, -10.3, 15.15, -5.4]], L = D.items.filter(i => i.place === 'fort' && !item(i.id)?.wall && i.y - a.y < 7 && W.some(w => i.x - a.x > w[0] && i.x - a.x < w[2] && i.z - a.z > w[1] && i.z - a.z < w[3])); for (const i of L) D._drop(i); if (L.length) this.app.hud?.toast('Fortress', `${L.length === 1 ? 'One piece' : L.length + ' pieces'} stood where the common room is now. You find ${L.length === 1 ? 'it' : 'them'} in storage.`); }
   get os() { return this.app.phone?.os; }
   /* an engineer of his own gets it built for less */
   cost(T) { return Math.round(T.cost * (1 - 0.1 * (this.app.staff?.k('engineer') || 0))); }
