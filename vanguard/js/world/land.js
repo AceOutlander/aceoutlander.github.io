@@ -7,7 +7,7 @@ import {
 } from 'three/tsl';
 import { untile, untileNormal } from '../gfx/textures.js';
 import { CURB_H } from './ground.js';
-import { northCoast, northBed, northHeight, northDist, streets, WALL_X, SITE } from './northland.js';
+import { northCoast, northBed, northHeight, northDist, streets, WALL_X, SITE, knoll, KNOLL } from './northland.js';
 
 export const WATER_Y = -1.6;
 const PROM = 16;                 // width of the waterfront promenade
@@ -67,7 +67,7 @@ export class Land {
       const rx = (x + 2560) / 620, rz = (z + 533) / 980, r = Math.hypot(rx, rz) + (fbm(x / 420, z / 420, 3) - 0.5) * 0.5, head = sstep(1.0, 0.86, r) * 30 + sstep(0.86, 0.1, r) * (60 + fbm(x / 300 + 9, z / 300, 4) * 190);        // Wren Head, where the bridge lands
       const sea = Math.max(bed + farShore * (22 + fbm(x / 1100, z / 1100, 5) * 620 * sstep(3600, 6500, d)), bed + head * 1.12); return z < -1290 ? Math.max(sea, northBed(x, z, d, bed + farShore * 0, fbm)) : sea;
     }
-    if (x <= f.x1 && z >= f.z0 && z <= f.z1) return 0;
+    if (x <= f.x1 && z >= f.z0 && z <= f.z1) return Math.max(0, knoll(x, z, fbm));
     const c = this._country(x, z, cx); if (z < f.z0) { const n = northHeight(x, z, cx, c, fbm); if (n !== null) return n; } return c;
   }
   _country(x, z, cx) {
@@ -88,7 +88,7 @@ export class Land {
     const warp = t => { const s = t * 2; return Math.sign(s) * (0.3 * Math.abs(s) + 0.7 * Math.pow(Math.abs(s), 3.6)) * half; };
     /* the lines of the old grid stay where they are; extra ones go in between for the beach, the islands and the hill of the north */
     const lines = more => { const L = Array.from({ length: N + 1 }, (_, i) => warp(i / N - 0.5)); for (const [a, e, s] of more) for (let i = 0; i < L.length - 1; i++) { const p = L[i], q = L[i + 1]; if (q <= a || p >= e || q - p < s * 1.5) continue; const n = Math.round((q - p) / s), add = []; for (let k = 1; k < n; k++) add.push(p + (q - p) * k / n); L.splice(i + 1, 0, ...add); i += add.length; } return Float64Array.from(L); };
-    const X = this._ax = lines([[-290, -56, 9], [-1420, -780, 15], [936, 1220, 12]]), Z = this._az = lines([[-2580, -2010, 14], [-3140, -2580, 26]]); this._hh = new Float32Array(X.length * Z.length);
+    const X = this._ax = lines([[-290, -56, 9], [-1420, -780, 15], [936, 1220, 12], [300, 630, 10]]), Z = this._az = lines([[-1270, -886, 10], [-2580, -2010, 14], [-3140, -2580, 26]]); this._hh = new Float32Array(X.length * Z.length);
     const g = new THREE.PlaneGeometry(1, 1, X.length - 1, Z.length - 1); g.rotateX(-Math.PI / 2); const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = X[i % X.length], z = Z[Math.floor(i / X.length)];
@@ -112,6 +112,8 @@ export class Land {
     let col = mix(near, far, smoothstep(40, 260, dist));
     col = mix(col, dry.mul(mix(0.7, 1.2, mid.r)), smoothstep(0.4, 0.75, macro.r).mul(0.5));
     col = mix(col, vec3(0.07, 0.11, 0.05).mul(mix(0.6, 1.3, mid.g)), smoothstep(0.5, 0.72, macro.b).mul(smoothstep(30, 200, positionWorld.y)).mul(0.8));   // woods on the hills
+    /* the hill between the cities is kept green */
+    { const k = smoothstep(1.35, 0.55, length(vec2(abs(wp.x.sub(KNOLL.x)).sub(KNOLL.flat).max(0).div(KNOLL.ax), abs(wp.y.sub(KNOLL.z)).sub(KNOLL.flat).max(0).div(KNOLL.az)))), lum = mix(dot(near, vec3(0.3, 0.55, 0.15)).mul(3.4), grain, smoothstep(40, 260, dist)), g = mix(vec3(0.095, 0.142, 0.038), vec3(0.16, 0.185, 0.062), mid.r); col = mix(col, g.mul(lum.clamp(0.35, 1.7)), k.mul(mix(0.72, 0.92, mid.g))); }
     col = mix(col, rock, smoothstep(0.16, 0.34, slope));
     /* the beach and the shores of the islands: dry sand down to the wet sand of the waterline */
     { const bk = smoothstep(-1300, -1430, wp.y).mul(smoothstep(-2620, -2450, wp.y)).mul(smoothstep(WALL_X + 3, WALL_X - 3, wp.x)).mul(step(-420, wp.x)), ik = smoothstep(-600, -700, wp.x).mul(smoothstep(-1480, -1540, wp.y)).mul(smoothstep(-2500, -2440, wp.y)).mul(smoothstep(-1560, -1500, wp.x)).mul(smoothstep(2.2, 0.9, positionWorld.y.add(mid.r.sub(0.5).mul(2))));

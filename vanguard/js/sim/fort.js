@@ -6,8 +6,9 @@ import { Fortress, TIERS, HALF } from '../world/fortress.js';
 import { HoloMap } from '../world/holomap.js';
 import { DISTRICTS } from '../world/city.js';
 import * as THREE from 'three/webgpu';
+import { KNOLL } from '../world/northland.js';
 
-export const SITES = { cliffs: ['Under the sea cliffs', 'South of the city, with a wall of rock behind it.'], mountain: ['On the mountain', 'The highest ground outside the city.'], sky: ['Above the clouds', 'A rock that hangs over the bay.'] };
+export const SITES = { between: ['Between the cities', 'Recommended. A green hill halfway to Port Calder, with a road up to the gate.'], cliffs: ['Under the sea cliffs', 'South of the city, with a wall of rock behind it.'], mountain: ['On the mountain', 'The highest ground outside the city.'], sky: ['Above the clouds', 'A rock that hangs over the bay.'] };
 export { TIERS };
 const WHO = { guard: ['soldier_m_01', 'soldier_m_02'], armorer: ['fire_m_01'], trainer: ['civ_m_track'], analyst: ['biz_f_black'], scientist: ['biz_f_red', 'biz_m_check'], prisoner: ['thug_m_beanie', 'thug_m_hood', 'thug_m_hoodie'], patient: ['civ_m_shirt', 'civ_f_tee'], medic: ['medic_f_01'], pilot: ['soldier_m_03'] };
 const GALLERY = { x: -34.2, y: 4.32, z: -36.82 };          // the head of the library stair
@@ -19,12 +20,13 @@ const CREW = { guard: ['st_guard_a', 'st_guard_c', 'st_guard_b', 'st_guard_d', '
 export class Fort {
   constructor(app) { this.app = app; this.s = { tier: 0, site: '', spent: 0, jailed: 0, healed: 0 }; this.F = new Fortress(app); this.t = 0; this.built = ''; this.staff = []; this.near = null; this.cd = {}; this.stands = []; this.throne = new Throne(this); }
   data() { return { ...this.s, v: 2 }; }
-  load(d) { this.old = d?.tier && d.site === 'cliffs' && d.v !== 2; const s = this.s, n = v => Math.max(0, Math.round(+v || 0)); s.tier = Math.min(TIERS.length - 1, n(d?.tier)); s.site = SITES[d?.site] ? d.site : s.tier ? 'sky' : ''; s.spent = n(d?.spent); s.jailed = n(d?.jailed); s.healed = n(d?.healed); this.built = ''; }
+  load(d) { this.old = d?.tier && d.site === 'cliffs' && d.v !== 2; const s = this.s, n = v => Math.max(0, Math.round(+v || 0)); s.tier = Math.min(TIERS.length - 1, n(d?.tier)); s.site = SITES[d?.site] ? d.site : s.tier ? 'sky' : ''; s.spent = n(d?.spent); s.jailed = n(d?.jailed); s.healed = n(d?.healed); s.moved = d?.moved ? 1 : 0; this.built = ''; }
   get owned() { return this.s.tier > 0; }
   get next() { return TIERS[this.s.tier + 1] || null; }
   // where a site is: the courtyard floor
   place(site) {
     const app = this.app, C = app.city, S = app.solids, b = C.bounds, cz = (b.z0 + b.z1) / 2;
+    if (site === 'between') return { x: KNOLL.x, y: KNOLL.top + 0.3, z: KNOLL.z, base: 'hill' };
     if (site === 'sky') return { x: C.shoreX - 520, y: 950, z: cz, base: 'float' };
     if (site === 'cliffs') return { x: -480, y: 26, z: 4620, base: 'rock' };          /* open water in front, 230 m of cliff behind */
     let best = null; for (let x = b.x0 - 5000; x <= b.x1 + 5000; x += 250) for (let z = b.z0 - 5000; z <= b.z1 + 5000; z += 250) { if (x > b.x0 - 400 && x < b.x1 + 400 && z > b.z0 - 400 && z < b.z1 + 400) continue; const y = S.terrain ? S.terrain(x, z) : 0; if (!best || y > best.y) best = { x, y, z }; }
@@ -36,11 +38,12 @@ export class Fort {
   get os() { return this.app.phone?.os; }
   /* an engineer of his own gets it built for less */
   cost(T) { return Math.round(T.cost * (1 - 0.1 * (this.app.staff?.k('engineer') || 0))); }
-  buy(site) { const os = this.os, T = TIERS[1], c = this.cost(T); if (this.owned || !SITES[site] || !os?.spend(c, 'The Vanguard Fortress: ' + T.name)) return false; this.s.tier = 1; this.s.site = site; this.s.spent = c; this._done(`The Fortress is yours: ${SITES[site][0].toLowerCase()}. Pause, then "Go to the fortress".`); return true; }
+  buy(site) { const os = this.os, T = TIERS[1], c = this.cost(T); if (this.owned || !SITES[site] || !os?.spend(c, 'The Vanguard Fortress: ' + T.name)) return false; this.s.tier = 1; this.s.site = site; this.s.spent = c; if (site === 'between') this.s.moved = 1; this._done(`The Fortress is yours: ${SITES[site][0].toLowerCase()}. Pause, then "Go to the fortress".`); return true; }
   upgrade() { const os = this.os, T = this.next, c = T && this.cost(T); if (!this.owned || !T || !os?.spend(c, 'Fortress: ' + T.name)) return false; this.s.tier++; this.s.spent += c; this._done(`Fortress upgraded: ${T.name}.`); return true; }
-  moveCost() { return Math.round(this.s.spent * 0.1); }
+  /* the hill came later than the other sites: whoever owned a fortress by then moves there once for nothing */
+  moveCost(site) { return site === 'between' && !this.s.moved ? 0 : Math.round(this.s.spent * 0.1); }
   /* what stood in it comes along: pieces keep their place in the building */
-  move(site) { const os = this.os; if (!this.owned || !SITES[site] || site === this.s.site || !os?.spend(this.moveCost(), 'Fortress moved: ' + SITES[site][0])) return false; this.s.site = site; const a = this.F.at; this._build(); const b = this.F.at, D = this.app.decor; if (D && a && b) { const L = D.data().items.map(i => i.p === 'fort' ? { ...i, x: i.x - a.x + b.x, y: i.y - a.y + b.y, z: i.z - a.z + b.z } : i); D.load({ items: L }); } this._done(`The Fortress now stands ${SITES[site][0].toLowerCase()}.`); return true; }
+  move(site) { const os = this.os; if (!this.owned || !SITES[site] || site === this.s.site) return false; const c = this.moveCost(site); if (c && !os?.spend(c, 'Fortress moved: ' + SITES[site][0])) return false; if (site === 'between') this.s.moved = 1; this.s.site = site; const a = this.F.at; this._build(); const b = this.F.at, D = this.app.decor; if (D && a && b) { const L = D.data().items.map(i => i.p === 'fort' ? { ...i, x: i.x - a.x + b.x, y: i.y - a.y + b.y, z: i.z - a.z + b.z } : i); D.load({ items: L }); } this._done(`The Fortress now stands ${SITES[site][0].toLowerCase()}.`); return true; }
   _done(msg) { this._build(); this.os?.say?.(msg); this.app.hud?.toast('Fortress', msg); this.os?.news?.('VANGUARD BUILDS A FORTRESS OVER HARROW BAY. CITY HALL: "WE WERE NOT ASKED"', 'neutral'); this.app.progress?.save?.(); }
   // from the pause menu
   goto() { const app = this.app; if (!this.owned) return; this._build(); const s = this.F.spawn; if (app.powers.held && app.powers.held.kind !== 'person') { app.hud.toast('Fortress', 'Put down what you are holding first.'); return; } app.home.dark(() => { app.player.teleport(s.x, s.y, s.z); app.player.mode = 'ground'; app.player.yaw = app.cam.yaw = s.yaw; app.cam.pitch = 0; }, 350); }

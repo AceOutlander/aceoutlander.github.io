@@ -214,7 +214,7 @@ export class Vehicles {
       const ao = vcol.w, base = vcol.xyz.mul(vcol.xyz);
       const n1 = texture(noise, vlocal.zy.mul(0.31).add(seed.xy)).r, n2 = texture(noise, vlocal.xz.mul(1.7).add(vlocal.yy).add(seed.yx)).g, n3 = texture(noise, vlocal.zy.mul(3.1).add(vlocal.xx.mul(1.3))).b;
       const paint = isM('paint'), burn = t5.y, whole = step(0.999, t4.w), dirtK = t4.w.sub(whole);      // dirt above 1: one colour all over (army machines)
-      let c = mix(base, t4.xyz, tmax(paint, isM('paint2').add(isM('fuselage')).min(1).mul(whole)));
+      let c = mix(base, t4.xyz, tmax(paint, isM('paint2').add(isM('fuselage')).add(isM('armor')).min(1).mul(whole)));
       const dec = texture(this.decalTex, vuv), pl = texture(this.plateTex, vuv.add(vec2(floor(seed.z.mul(4)).mul(0.25), 0)));
       c = mix(c, dec.rgb, isM('decal')); c = mix(c, pl.rgb, isM('plate'));
       // road film: heaviest along the sills and behind the wheels, streaked upwards

@@ -31,6 +31,9 @@ export function northBed(x, z, d, bed, noise) {
 // under it, with the floor at `floor`; way: the tunnel out to the farm road; tubes: the shafts that come up under the grain silos.
 export const SITE = { x: 1078, z: -2292, top: 22, floor: 0.3, flat: { x0: 1024, x1: 1132, z0: -2346, z1: -2244 }, dig: { x0: 1040, x1: 1116, z0: -2330, z1: -2254 }, way: { x0: 1071.5, x1: 1084.5, z0: -2254, z1: -2190 }, tubes: [[1076, -2318], [1090, -2318], [1104, -2318]], holes: [[1073, -2321, 1079, -2315], [1087, -2321, 1093, -2315], [1101, -2321, 1107, -2315], [1072, -2214, 1084, -2189]] };
 export const rise = (x, z) => { const F = SITE.flat, a = Math.max(F.x0 - x, 0, x - F.x1) / 70, b = z < F.z0 ? (F.z0 - z) / 80 : Math.max(0, z - F.z1) / 52, d = Math.hypot(a, b); return d >= 1 ? 0 : ss(0, 1, 1 - d); };
+// The hill between the two cities, clear of both roads north: a flat top for a fortress (sim/fort.js) and long slopes into the fields.
+export const KNOLL = { x: 464, z: -1078, top: 22, flat: 57, ax: 100, az: 128 };
+export const knoll = (x, z, noise) => { const K = KNOLL, a = Math.max(0, Math.abs(x - K.x) - K.flat) / K.ax, b = Math.max(0, Math.abs(z - K.z) - K.flat) / K.az, d = Math.hypot(a, b); if (d >= 1) return 0; const k = ss(0, 1, 1 - d); return K.top * k + (noise(x / 46 + 9, z / 46, 3) - 0.45) * 11 * k * (1 - k) * 2; };
 export const under = (x, z) => inRect(SITE.dig, x, z) || inRect(SITE.way, x, z);
 
 // Height of the ground on land, or null where the ordinary country is (h: that height).
