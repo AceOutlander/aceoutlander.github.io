@@ -151,9 +151,14 @@ export class Crowd {
   // keep right: walking clockwise (block on the right) uses the building side, the other way the curb side
   _lat(dir) { return dir > 0 ? 0.25 + this.rng() * 0.95 : -0.25 - this.rng() * 0.85; }
 
+  // whoever is seen least around here
+  _who(x, z) {
+    const P = this.people, C = this.civ, near = this._nw || (this._nw = new Uint8Array(P.chars.length)); near.fill(0); for (let i = 0; i < P.count; i++) if (P.alive[i] && Math.abs(P.px[i] - x) < 30 && Math.abs(P.pz[i] - z) < 30 && near[P.char[i]] < 250) near[P.char[i]]++;
+    let best = C[0], n = 1e9; for (let k = 0; k < 7; k++) { const c = C[Math.floor(this.rng() * C.length)]; if (near[c] < n) { n = near[c]; best = c; } } return best;
+  }
   _add(b, x, z, yaw, state, o) {
     const P = this.people, rng = this.rng; if (!b || b.x0 === undefined) { let bd = 1e9; for (const q of this.all) { const d = Math.hypot(Math.max(q.x0 - x, x - q.x1, 0), Math.max(q.z0 - z, z - q.z1, 0)); if (d < bd) { bd = d; b = q; } } }          /* everybody belongs to a block, or they have nowhere to run to */
-    const ci = o.char !== undefined ? o.char : this.civ[Math.floor(rng() * this.civ.length)];
+    const ci = o.char !== undefined ? o.char : this._who(x, z);
     const y = this.app.solids.groundAt(x, z);
     const id = P.spawn(ci, x, y, z, yaw, 0.95 + rng() * 0.09);
     if (id < 0) return null;

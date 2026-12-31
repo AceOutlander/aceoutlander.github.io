@@ -22,7 +22,7 @@ export class Match {
 
   // the players are only there while he is near enough to see them
   _enter() {
-    const app = this.app, P = app.people, men = ['civ_m_polo', 'civ_m_track', 'civ_m_shirt', 'civ_m_denim', 'biz_m_navy'].map(id => P.chars.findIndex(c => c.id === id)).filter(i => i >= 0), K = P.kits.array; K[1].set(...this.teams[0].kit); K[2].set(...this.teams[1].kit); K[3].set(0.5, 0.52, 0.04); K[4].set(0.03, 0.03, 0.035);
+    const app = this.app, P = app.people, men = ['sport_m_04', 'civ_m_track', 'civ_m_polo', 'civ_m_sixteen', 'civ_m_denim', 'biz_m_navy'].map(id => P.chars.findIndex(c => c.id === id)).filter(i => i >= 0), K = P.kits.array; K[1].set(...this.teams[0].kit); K[2].set(...this.teams[1].kit); K[3].set(0.5, 0.52, 0.04); K[4].set(0.03, 0.03, 0.035);
     for (let t = 0; t < 2; t++) for (let i = 0; i < 11; i++) { const q = this._home(t, i, {}), a = this._man(this.phase === 'walk' ? this.b.x + this.b.A * 0.7 - 20 - i * 1.5 : q.x, this.phase === 'walk' ? this.b.z + (t ? 1.2 : -1.2) : q.z, men[(i * 5 + t * 3) % men.length], i ? 1 + t : 3); if (!a) continue; a.team = t; a.i = i; this.men.push(a); } this.ref = this._man(this.b.x + 2, this.b.z + 6, men[0], 4); this.live = true; this.m.visible = true;
   }
   _man(x, z, char, kit) { const C = this.app.crowd, ag = C._add(null, x, z, 0, S.SCRIPT, { act: 'idle_a', char }); if (!ag) return null; ag.y = G + 0.09; ag.player = true; this.app.people.indoor[ag.id] = 1 + kit; ag.v = 0; ag.gone = false; ag.think = R() * 0.4; ag.skill = 0.7 + R() * 0.3; ag.anim = ''; return ag; }

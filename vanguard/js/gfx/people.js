@@ -8,7 +8,7 @@ import { oneDraw } from './onedraw.js';
 import { salute, cuffed, EXTRA_ROWS } from './poses.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
-  Fn, attribute, textureLoad, texture, ivec2, int, float, vec2, vec3, cross, dot, mix, normalize, select, sin, cos, step, fract,
+  Fn, attribute, textureLoad, texture, ivec2, int, float, vec2, vec3, vec4, cross, dot, mix, normalize, select, sin, cos, step, fract,
   positionPrevious, normalWorld, normalLocal, uv, screenCoordinate, normalMap, uniform, length, smoothstep, positionGeometry, floor, abs, max, uniformArray,
 } from 'three/tsl';
 
@@ -37,7 +37,7 @@ export class People {
     this.char = new Int16Array(n);
     this.px = new Float32Array(n); this.py = new Float32Array(n); this.pz = new Float32Array(n); this.yaw = new Float32Array(n);
     this.scale = new Float32Array(n); this.fade = new Float32Array(n); this.indoor = new Float32Array(n); this.fresh = new Uint8Array(n);
-    this.hidden = new Uint8Array(n);
+    this.hidden = new Uint8Array(n); this.look = new Uint8Array(n);          /* which clothes: 0 as made, 1 to 3 other colours (assets/people/cloth) */
     this.dyn = new Int16Array(n);                   // 0, or 1 + the run-time pose row this person is drawn from (ragdolls)
     this.dynRows = DYN_ROWS; this.skel = [null, null];
     // animation: the current clip (1) and the one being faded out (0)
@@ -68,7 +68,7 @@ export class People {
     const total = list.length + 2;
     const tick = () => onProgress?.(++loaded / total * 0.8);
     const skelFiles = ['male', 'female'].map(s => loader.loadAsync(base + manifest.skeletons[s].animationFile).then(g => { tick(); return g; }));
-    const refs = [null, null];
+    const refs = [null, null], looks = this.looks = await fetch(base + 'cloth/looks.json').then(r => r.json()).catch(() => ({}));
     // a few at a time: the files are small but each brings two textures
     const queue = list.map((c, i) => [c, i]);
     const work = async () => {
@@ -91,6 +91,9 @@ export class People {
         };
         grab(mat.map.image, S, colors, true);
         grab(mat.normalMap.image, NS, normals, false);
+        { /* two of its channels say what is cloth, shoe, hair or hat (tools: people/variants.mjs); the third part of the bumps follows from the other two */
+          const o = layer * NS * NS * 4, n = NS * NS; let m = null; if (looks[c.id]) try { const b = await createImageBitmap(await (await fetch(base + 'cloth/' + c.id + '.webp')).blob(), { colorSpaceConversion: 'none' }); cx.globalCompositeOperation = 'copy'; cx.drawImage(b, 0, 0, NS, NS); b.close(); m = cx.getImageData(0, 0, NS, NS).data; } catch { m = null; }
+          for (let i = 0; i < n; i++) { normals[o + i * 4 + 2] = m ? m[i * 4] : 0; normals[o + i * 4 + 3] = m ? m[i * 4 + 1] : 0; } }
         for (const t of [mat.map, mat.normalMap]) { t.image.close?.(); t.dispose(); }
         this.chars[layer] = ch; this.byId[c.id] = ch;
         tick();
@@ -110,6 +113,8 @@ export class People {
     };
     this.colorTex = mkArray(colors, S, true);
     this.normalTex = mkArray(normals, NS, false);
+    const lk = new Float32Array(5 * 4 * list.length * 4).fill(-1); for (const [i, c] of list.entries()) { const L = looks[c.id]; if (L) for (let v = 1; v < 4; v++) for (let p = 0; p < 5; p++) { const t = L.v[v - 1][p]; if (t) lk.set([t[0], t[1], t[2], L.y[p]], ((i * 4 + v) * 5 + p) * 4); } }
+    this.lookTex = new THREE.DataTexture(lk, 5, 4 * list.length, THREE.RGBAFormat, THREE.FloatType); this.lookTex.minFilter = this.lookTex.magFilter = THREE.NearestFilter; this.lookTex.generateMipmaps = false; this.lookTex.needsUpdate = true;
 
     // ---- bake every clip of both skeletons into the bone texture ----
     const frames = [0, 1].map(s => manifest.clips.reduce((a, c) => a + c[s ? 'female' : 'male'].frames, 0));
@@ -249,7 +254,13 @@ export class People {
     })();
     const layer = P(1).w.toVarying('vLayer'), fade = P(4).x.toVarying('vFade');
     const li = int(layer.add(0.5));
-    const col = texture(this.colorTex, uv()).depth(li);
+    const raw = texture(this.colorTex, uv()).depth(li), bump = texture(this.normalTex, uv()).depth(li), lr = P(3).w.toVarying('vLook');
+    // the same person in other colours: the folds and the pattern of the cloth stay, its colour goes from what it was to what it shall be
+    const col = Fn(() => {
+      const a = bump.b, b = bump.a, body = step(uv().x, 0.6016), shoe = step(0.5, a.min(b)), two = step(a, b.sub(0.001)), part = mix(two.add(3), mix(two, float(2), shoe), body), T = textureLoad(this.lookTex, ivec2(int(part.add(0.5)), int(lr.add(0.5)))), W = vec3(0.2126, 0.7152, 0.0722);
+      const y = dot(raw.rgb, W), ys = T.a.max(0.004), yd = dot(T.rgb.max(0), W), up = yd.add(0.01).div(ys.add(0.01)).log2().div(4).clamp(0, 1), r0 = y.add(0.002).div(ys.add(0.002)).pow(float(1).sub(up.mul(0.55))), r = select(r0.greaterThan(1), r0.sub(1).div(r0.sub(1).mul(yd.max(0.15)).mul(1.35).add(1)).add(1), r0);
+      return vec4(mix(raw.rgb, T.rgb.mul(r).add(r.sub(1.6).clamp(0, 2).mul(0.12).mul(yd)).clamp(0, 1), a.max(b).mul(step(0, T.a))), raw.a);
+    })();
     /* 0 to 1: how far indoors. From 2 on: a shirt of that number (this.kits), a team's strip if the shirt is one of the first four */ const kv = P(4).w.toVarying('vKit'), kit = floor(kv.add(0.01)).sub(1).max(0), ind = kv.mul(step(kv, 1.5)), rp = positionGeometry, kr = this.kits.element(int(kit)), full = step(0.5, kit).mul(step(kit, 4.5)), on = step(0.5, kit), shade = dot(col.rgb, vec3(0.3, 0.6, 0.1)).mul(1.5).add(0.5).clamp(0.4, 1.25), ax = abs(rp.x);
     const shirt = step(0.98, rp.y).mul(step(rp.y, 1.49)).mul(step(ax, 0.46)), short = step(0.56, rp.y).mul(step(rp.y, 0.98)).mul(step(ax, 0.3)).mul(full), sock = step(0.09, rp.y).mul(step(rp.y, 0.5)).mul(full);
     const lookC = mix(mix(col.rgb, kr.rgb.mul(shade), shirt.mul(on)), mix(vec3(0.62), kr.rgb.mul(0.8), sock).mul(shade), max(short, sock).mul(on)); mat.colorNode = lookC;
@@ -257,7 +268,7 @@ export class People {
     const ign = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189));
     mat.opacityNode = col.a.mul(step(ign, fade));
     mat.alphaTest = 0.5;
-    mat.normalNode = normalMap(texture(this.normalTex, uv()).depth(li));
+    { const q = bump.rg.mul(2).sub(1); mat.normalNode = normalMap(vec3(bump.rg, float(1).sub(dot(q, q)).max(0.0001).sqrt().mul(0.5).add(0.5))); }
     mat.roughnessNode = float(0.75);
     mat.metalnessNode = float(0);
     mat.side = THREE.DoubleSide;
@@ -291,9 +302,15 @@ export class People {
     let i = this.free.length ? this.free.pop() : (this.count < this.max ? this.count++ : -1);
     if (i < 0) return -1;
     this.alive[i] = 1; this.char[i] = charIndex; this.px[i] = x; this.py[i] = y; this.pz[i] = z; this.yaw[i] = yaw;
-    this.scale[i] = scale; this.indoor[i] = 0; this.fade[i] = 1; this.fresh[i] = 1; this.hidden[i] = 0;
+    this.scale[i] = scale; this.indoor[i] = 0; this.fade[i] = 1; this.fresh[i] = 1; this.hidden[i] = 0; this.dress(i);
     this.dyn[i] = 0; this.c0[i] = null; this.c1[i] = null; this.mix[i] = 1; this.done[i] = 0; this.t1[i] = 0; this.rate1[i] = 1;
     return i;
+  }
+
+  // Other clothes than everybody of the same build near them: the four looks of a person take turns
+  dress(i) {
+    const c = this.char[i], ch = this.chars[c]; this.look[i] = 0; if (!ch || !this.looks?.[ch.id] || (ch.tags.includes('uniform') || ch.tags.includes('emergency'))) return; const n = [0, 0, 0, 0], x = this.px[i], z = this.pz[i];
+    for (let j = 0; j < this.count; j++) if (j !== i && this.alive[j] && this.char[j] === c) { const d = Math.hypot(this.px[j] - x, this.pz[j] - z); if (d < 90) n[this.look[j]] += 1 / (1 + d * d * 0.05); } let b = 0, s = (Math.random() * 4) | 0; for (let k = 0; k < 4; k++) { const q = (s + k) % 4; if (k === 0 || n[q] < n[b]) b = q; } this.look[i] = b;
   }
 
   despawn(i) { if (this.alive[i]) { this.alive[i] = 0; this.free.push(i); } }
@@ -378,7 +395,16 @@ export class People {
   finished(i) { return this.done[i] === 1; }
 
   // Advance animation, pick each person's level of detail and write the textures. Once per rendered frame.
+  // two people in the same clothes have come near each other: whoever is out of the picture puts on something else
+  _mingle(camera) {
+    const e = camera.matrixWorld.elements, cx = e[12], cz = e[14], fx = -e[8], fz = -e[10], n = this.count; if (!n) return;
+    for (let k = 0; k < 4; k++) {
+      const i = this._mg = ((this._mg || 0) + 1) % n; if (!this.alive[i]) continue; const c = this.char[i], ch = this.chars[c]; if (!this.looks?.[ch?.id]) continue; const x = this.px[i], z = this.pz[i], dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz); if (!this.hidden[i] && d < 170 && (dx * fx + dz * fz > -0.1 * d || d < 6)) continue;
+      for (let j = 0; j < n; j++) if (j !== i && this.alive[j] && this.char[j] === c && this.look[j] === this.look[i] && Math.abs(this.px[j] - x) < 22 && Math.abs(this.pz[j] - z) < 22) { this.dress(i); break; }
+    }
+  }
   update(dt, camera, renderer) {
+    this._mingle(camera);
     const d = this.data, n = this.count;
     this._m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this._frustum.setFromProjectionMatrix(this._m, camera.coordinateSystem, camera.reversedDepth);
@@ -394,7 +420,7 @@ export class People {
       const o = i * PW * 4;
       // last frame's values become the previous ones
       d[o + 8] = d[o]; d[o + 9] = d[o + 1]; d[o + 10] = d[o + 2]; d[o + 11] = d[o + 3];
-      d[o + 12] = d[o + 4]; d[o + 13] = d[o + 5]; d[o + 14] = d[o + 6];
+      d[o + 12] = d[o + 4]; d[o + 13] = d[o + 5]; d[o + 14] = d[o + 6]; d[o + 15] = this.char[i] * 4 + this.look[i];
       // animation
       const c1 = this.c1[i];
       let rowA = 0, rowB = 0, w = 0;

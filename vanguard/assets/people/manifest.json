@@ -1093,69 +1093,68 @@
    "doubleSided": false
   },
   {
-   "id": "nurse_f_01",
-   "sex": "female",
-   "skeleton": "female",
-   "tags": [
-    "nurse",
-    "hospital"
-   ],
-   "description": "nurse, long brown hair, teal scrubs with a name badge",
-   "source": "Rocketbox Adults/Female_Adult_08",
-   "file": "nurse_f_01.glb",
-   "bytes": 340960,
-   "height": 1.735,
-   "triangles": {
-    "LOD0": 8276,
-    "LOD1": 3499,
-    "LOD2": 1008
-   },
-   "vertices": {
-    "LOD0": 5387,
-    "LOD1": 2521,
-    "LOD2": 840
-   },
-   "textures": {
-    "color": "nurse_f_01_color.webp",
-    "normal": "civ_f_tee_normal.webp"
-   },
-   "textureBytes": {
-    "color": 136132,
-    "normal": 114704
-   },
-   "alphaMode": "MASK",
-   "doubleSided": true
-  },
-  {
-   "id": "doctor_m_01",
+   "id": "civ_m_sixteen",
    "sex": "male",
    "skeleton": "male",
    "tags": [
-    "doctor",
-    "hospital"
+    "civilian",
+    "casual"
    ],
-   "description": "doctor, older balding man, white coat over scrubs, stethoscope",
-   "source": "Rocketbox Adults/Male_Adult_14",
-   "file": "doctor_m_01.glb",
-   "bytes": 282964,
-   "height": 1.795,
+   "description": "man",
+   "source": "Rocketbox Adults/Male_Adult_16",
+   "file": "civ_m_sixteen.glb",
+   "bytes": 291496,
+   "height": 1.809,
    "triangles": {
-    "LOD0": 6842,
-    "LOD1": 3499,
-    "LOD2": 1000
+    "LOD0": 7064,
+    "LOD1": 3500,
+    "LOD2": 1005
    },
    "vertices": {
-    "LOD0": 4090,
-    "LOD1": 2186,
-    "LOD2": 711
+    "LOD0": 4237,
+    "LOD1": 2236,
+    "LOD2": 769
    },
    "textures": {
-    "color": "doctor_m_01_color.webp",
-    "normal": "civ_m_shirt_normal.webp"
+    "color": "civ_m_sixteen_color.webp",
+    "normal": "civ_m_sixteen_normal.webp"
    },
    "textureBytes": {
-    "color": 86596,
-    "normal": 123992
+    "color": 96556,
+    "normal": 74820
+   },
+   "alphaMode": "OPAQUE",
+   "doubleSided": false
+  },
+  {
+   "id": "sport_m_04",
+   "sex": "male",
+   "skeleton": "male",
+   "tags": [
+    "sports"
+   ],
+   "description": "man in sports clothes",
+   "source": "Rocketbox Professions/Sports_Male_04",
+   "file": "sport_m_04.glb",
+   "bytes": 299812,
+   "height": 1.807,
+   "triangles": {
+    "LOD0": 7520,
+    "LOD1": 3499,
+    "LOD2": 999
+   },
+   "vertices": {
+    "LOD0": 4477,
+    "LOD1": 2219,
+    "LOD2": 748
+   },
+   "textures": {
+    "color": "sport_m_04_color.webp",
+    "normal": "sport_m_04_normal.webp"
+   },
+   "textureBytes": {
+    "color": 80362,
+    "normal": 109850
    },
    "alphaMode": "OPAQUE",
    "doubleSided": false
@@ -2997,5 +2996,5 @@
    }
   }
  ],
- "totalBytes": 21791631
+ "totalBytes": 24213904
 }
