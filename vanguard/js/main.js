@@ -355,7 +355,8 @@ class App {
       this.cameraHeld = true;
     }
     if (!this.titleMode) this.saga.camera(this.gfx.camera); this.menu.camera(this.gfx.camera, dtMs / 1000); this.photo.frame(dtMs / 1000);
-    if (!this.cameraHeld) this.cam.update(dtMs / 1000, this.input, this.player, this.gfx.camera);
+    const seat = !this.cameraHeld && this.fort?.throne?.camera(dtMs / 1000, this.input, this.gfx.camera);
+    if (!this.cameraHeld && !seat) this.cam.update(dtMs / 1000, this.input, this.player, this.gfx.camera);
     this.water.frame(this.gfx.camera);
     let onPhone = !this.cameraHeld && this.phone.camera(this.gfx.camera);
     if (!this.cameraHeld && this.snaps.selfieOn) { this.snaps.selfieCamera(this.gfx.camera); onPhone = true; }

@@ -60,6 +60,7 @@ export class Player {
     this.aim.set(lookX, lookY, lookZ);
     const G = this.app.guard, gd = !!G?.on, boost = input.down('boost') && !gd;
     if (this.stagger > 0) this.stagger -= dt / (this.app.progress?.k.tough || 1);
+    const TH = this.app.fort?.throne; if (TH?.on) return TH.steer(dt, input, this);          /* he sits */
     if (this.app.powers?.held?.kind === 'plane') return this.app.airliners.steer(dt, input, cam, this);      // he goes where the airliner goes
     const big = this.app.powers?.held?.kind === 'big' ? this.app.powers.held.big : null; if (big?.steer) return big.steer(dt, input, cam, this);
 

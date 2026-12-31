@@ -259,6 +259,11 @@ export class Cape {
     this._draw(); if (S.ready) this._plume(dt);
   }
 
+  // what he sits on: boxes in the world, the cloth lies on them and falls over their edges
+  _seat(p, a, b, touch) {
+    const B = this.boxes, e = 0.012; for (let o = a; o < b; o += 3) { const x = p[o], y = p[o + 1], z = p[o + 2]; for (let i = 0; i < B.length; i++) { const q = B[i]; if (x <= q[0] - e || x >= q[3] + e || y <= q[1] - e || y >= q[4] + e || z <= q[2] - e || z >= q[5] + e) continue;
+      let d = q[4] + e - y, k = 1, v = q[4] + e; const s = [[x - q[0] + e, 0, q[0] - e], [q[3] + e - x, 0, q[3] + e], [q[5] + e - z, 2, q[5] + e]]; for (const c of s) if (c[0] < d) { d = c[0]; k = c[1]; v = c[2]; } p[o + k] = v; touch[o / 3] = 1; } }
+  }
   _step(h, f, t, sp, gy) {
     const NC = this.NC, NR = this.NR, n = this.n, p = this.p, q = this.q, nr = this.nr, pin = this.pin, pin0 = this.pin0, W = this.wind, touch = this.touch;
     const rate = Math.min(2, h / this.hPrev), damp = Math.exp(-1.3 * h) * rate, hh = h * h, ih = 1 / h, wx = W.x, wy = W.y, wz = W.z, flut = 0.15 + Math.min(4, sp * 0.07), om = 4.5 + Math.min(9, sp * 0.11), wl = Math.hypot(wx, wy, wz), wn = wl > 14 ? 14 / wl : 1, wt = wl > 100 ? 100 / wl : 1;          /* the push on the face of the cloth stops growing at a gale: past that it only streams */ this.hPrev = h;
@@ -277,6 +282,7 @@ export class Cape {
         if (rd && b < 0.04) { const g = rd * Math.min(1, (0.04 - b) * 8) * 30; gb = g; gs = Math.abs(s) < 0.36 ? (s < 0 ? -g : g) : 0; }          /* out of his front, round his side */
         if (u > 0.05 && b < 0.22) gb += Math.min(1, (u - 0.05) * 6) * (0.22 - b) * 260;          /* thrown up over his head in a dive: it stays behind it */
         const sd = side ? side[i] * (1 - this.lift[side[i] > 0 ? 0 : 1]) : 0; if (ease && sd && u < 0.02) { const w = sd < 0 ? -s : s; if (w < 0.42) gs += sd * ease * Math.min(1, (0.42 - w) * 5); }          /* what is sewn over a shoulder hangs outside the arm */
+        if (this.boxes && this.sweep) gs -= this.sweep * 16 * down;          /* he sweeps it aside as he sits down: over one arm of the throne */
         const sx = F[0] * gb + F[6] * gs, sy = F[1] * gb + F[7] * gs, sz = F[2] * gb + F[8] * gs;
         p[o] = x + vx * damp + (ax + sx) * hh; p[o + 1] = y + vy * damp + (ay + sy) * hh; p[o + 2] = z + vz * damp + (az + sz) * hh; q[o] = x; q[o + 1] = y; q[o + 2] = z;
       }
@@ -301,7 +307,7 @@ export class Cape {
       if (this.sol.ready) {
         const S = this.sol, last = it === 3, on = last ? null : was; S.car = this.car; if (!last) S.scan(p, this.car, NC, n, 0.02);
         for (let j = 1; j < NR; j++) S.clear(p, j * NC, j * NC + NC, S.m0, S.m1, j < 4 ? 0.003 + j * 0.0015 : 0.009, this.old, touch, last, on, last ? this.cdist : null, j < 4);
-        for (let o = NC * 3; o < n * 3; o += 3) if (p[o + 1] < gy) { p[o + 1] = gy; touch[o / 3] = 1; }
+        if (this.boxes) this._seat(p, NC * 3, n * 3, touch); for (let o = NC * 3; o < n * 3; o += 3) if (p[o + 1] < gy) { p[o + 1] = gy; touch[o / 3] = 1; }
         continue;
       }
       for (let j = 1; j < NR; j++) {

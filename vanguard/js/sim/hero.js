@@ -266,6 +266,19 @@ export class Hero {
     }
   }
 
+  // On the great throne: upright, knees apart, both forearms along its arms, a hand over each knob, chin a little down.
+  _enthrone(w) {
+    if (w < 0.01) return; const B = this.bones, yaw = this.root.rotation.y, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), t = this.app.time; this.root.updateMatrixWorld(true); const hip = HA.setFromMatrixPosition(B.thigh_l.matrixWorld).y - this.root.position.y; this.root.position.y += (0.567 - hip) * w; this.pivot.rotation.x += 0.10 * w; this.root.updateMatrixWorld(true);
+    const aim = (a, b, f, r, d, k = 1) => { if (B[a] && B[b]) this._aimBone(B[a], B[b], HD.set(fx * f + rx * r, d, fz * f + rz * r).normalize(), k * w); }, br = Math.sin(t * 1.15) * 0.012;
+    aim('thigh_l', 'calf_l', 1, -0.36, -0.22); aim('calf_l', 'foot_l', 0.16, -0.02, -1); aim('foot_l', 'toe_l', 1, -0.22, -0.40); aim('thigh_r', 'calf_r', 1, 0.40, -0.22); aim('calf_r', 'foot_r', -0.10, 0.03, -1); aim('foot_r', 'toe_r', 1, 0.26, -0.42);
+    aim('spine', 'spine1', -0.10, 0, 1, 0.8); aim('spine1', 'spine2', -0.02 + br, 0, 1, 0.8); aim('neck', 'head', 0.16, 0, 1, 0.8);
+    for (const [s, q] of [['l', -1], ['r', 1]]) {          /* each palm on the knob of its arm: shoulder and wrist are given, the elbow goes out and down */
+      const U = B['upperarm_' + s], F = B['forearm_' + s], H = B['hand_' + s]; if (!U || !F || !H) continue; this.root.updateMatrixWorld(true); const at = (b) => { HA.setFromMatrixPosition(b.matrixWorld); const x = HA.x - this.root.position.x, z = HA.z - this.root.position.z; return [x * fx + z * fz, x * rx + z * rz, HA.y - this.root.position.y]; };
+      const S = at(U), E = at(F), W = at(H), len = (m, n) => Math.hypot(m[0] - n[0], m[1] - n[1], m[2] - n[2]), a = len(S, E), b = len(E, W), T = [0.155 - S[0], q * 0.645 - S[1], 0.96 - (this.root.position.y - this.app.player.view.y) - S[2]], d0 = Math.hypot(T[0], T[1], T[2]), d = Math.min(d0, (a + b) * 0.995), n = T.map(v => v / d0), c = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - c * c)), P = [-0.35, q * 0.55, -1], k = P[0] * n[0] + P[1] * n[1] + P[2] * n[2], O = P.map((v, i) => v - n[i] * k), l = Math.hypot(O[0], O[1], O[2]) || 1, el = n.map((v, i) => v * c + O[i] / l * h);
+      aim('upperarm_' + s, 'forearm_' + s, el[0], el[1], el[2]); this.root.updateMatrixWorld(true); aim('forearm_' + s, 'hand_' + s, n[0] * d - el[0], n[1] * d - el[1], n[2] * d - el[2]);
+    }
+    for (const s of ['l', 'r']) { const h = B['hand_' + s], m = B['middle1_' + s]; if (h && m) this._aimBone(h, m, HD.set(fx, -0.22, fz).normalize(), w); }
+  }
   // Down on his haunches to get under something heavy, then up with it from the legs.
   _squat(u) {
     if (!this._squatPose) {
@@ -340,7 +353,7 @@ export class Hero {
     this._face(dt); this._mix(dt);
     this._hover(dt, p); this._stroke(dt, p); this._gaze(dt);
     this._grip(dt);
-    this._hold(dt); this._guard(); this._strike(dt); this.app.gear?.pose(this, dt); this._gaze(dt, true);
+    this._enthrone(this.app.fort?.throne?.k || 0); this._hold(dt); this._guard(); this._strike(dt); this.app.gear?.pose(this, dt); this._gaze(dt, true);
     this.root.updateMatrixWorld(true);
   }
   _mix(dt) {

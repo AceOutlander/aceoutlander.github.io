@@ -14,7 +14,6 @@ const DRY = {
   trainer: ['"The dummies are over there. That was the building."', '"Good form. Wrong target."'], analyst: ['"I am marking us on the crime map."', '"One incident. Suspect: tall, has a cape, owns the place."'], scientist: ['"I had just got that balanced."', '"Fascinating. Please stop."'], medic: ['"As long as it is only the wall."', '"The wall is stable. It will live."'],
   pilot: ['"If you scratch the jet, I am walking home."', '"And people say I land hard."'], home: ['"I liked that one. The wall, I mean."', '"I will ring the plasterer. Again. We are on first-name terms."', '"You know you own that, yes?"', '"Bad day, or redecorating?"'],
 };
-const GASP = ['"He just... that was solid stone."', '"Is he allowed to do that?" "It is his house."', '"Did you get that? Tell me you got that."', '"I am going to stand over there. A long way over there."'];
 const V = new THREE.Vector3(), ray = {};
 
 export class Mine {
@@ -92,8 +91,6 @@ export class Mine {
   // ---------------------------------------------------------------- who saw it
   react(x, y, z) {
     const app = this.app, F = app.fort, t = app.time, P = app.people; if (app.siege?.on) return; const near = L => (L || []).filter(a => a && !a.dead && a.state === S.SCRIPT && Math.abs(a.y - y) < 6 && Math.hypot(a.x - x, a.z - z) < 20), all = near(F?.staff);
-    for (const a of all) if (['petitioner', 'patient'].includes(a.fort?.who) && a.fort.who === 'petitioner' && !this.move.some(m => m.a === a) && !a.out) { const d = Math.hypot(a.x - x, a.z - z) || 1; this.move.push({ a, t: 0, dx: (a.x - x) / d, dz: (a.z - z) / d, film: Math.random() < 0.4, x, z }); P.play(a.id, P.hasClip(a.id, 'walk') ? 'walk' : 'idle_nervous', 0.15); }
-    if (all.some(a => a.fort?.who === 'petitioner') && t > this.gaspT) { this.gaspT = t + 9; const a = all.find(q => q.fort?.who === 'petitioner'); app.audio?.gasp?.(a.x, a.y + 1.5, a.z); if (Math.random() < 0.6) { app.hud.say(pick(GASP), 'public', 3, 'VISITOR'); this.sayT = Math.max(this.sayT, t + 5); } }
     if (t > this.sayT) { const s = all.find(a => DRY[a.fort?.who]), h = !s && this.at(x, y, z) === 'home' && app.staff?.s?.on?.some(q => !q.at) ? 'home' : ''; if (s || h) { this.sayT = t + 26; app.hud.say(pick(DRY[s ? s.fort.who : h]), 'public', 3.2, (s ? s.fort.who : 'your staff').toUpperCase()); } }
   }
   _back(dt) {
