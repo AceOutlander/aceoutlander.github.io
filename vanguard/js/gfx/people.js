@@ -208,11 +208,32 @@ export class People {
     return this;
   }
 
+  // The people who work for him (assets/people/staff): loaded when there is somebody to employ. They have sheets of their own, so nobody else pays for them.
+  staff() { return this._staff || (this._staff = this._loadStaff().catch(e => { console.error(e); return false; })); }
+  async _loadStaff() {
+    const base = this.base + 'staff/', list = await (await fetch(base + 'staff.json')).json(), S = this.colorTex.image.width, NS = S / 2, n0 = this.chars.length, colors = new Uint8Array(list.length * S * S * 4), normals = new Uint8Array(list.length * NS * NS * 4), loader = new GLTFLoader(), cv = new OffscreenCanvas(S, S), cx = cv.getContext('2d', { willReadFrequently: true }), got = []; cx.imageSmoothingQuality = 'high';
+    const px = (img, s) => { cx.clearRect(0, 0, s, s); cx.globalCompositeOperation = 'copy'; cx.drawImage(img, 0, 0, s, s); return cx.getImageData(0, 0, s, s).data; }, rest = () => new Promise(r => setTimeout(r, 30));
+    for (const [k, c] of list.entries()) {          /* one after the other, with a breath in between: he is playing */
+      const g = await loader.loadAsync(base + c.id + '.glb'), ch = { id: c.id, sex: c.sex, skel: c.sex === 'female' ? 1 : 0, tags: c.tags, height: c.height, layer: n0 + k, tex: k, lods: [], src: [], tris: [] }; let mat = null; g.scene.traverse(o => { if (o.isSkinnedMesh) { const l = /LOD(\d)/.exec(o.name); if (l) { ch.src[+l[1]] = o.geometry; mat = o.material; } } }); await rest();
+      { const d = px(mat.map.image, S); if (mat.alphaTest > 0) bleed(d, S); colors.set(d, k * S * S * 4); } await rest(); normals.set(px(mat.normalMap.image, NS), k * NS * NS * 4); const b = await createImageBitmap(await (await fetch(base + 'cloth/' + c.id + '.webp')).blob(), { colorSpaceConversion: 'none' }), m = px(b, NS), o = k * NS * NS * 4; b.close(); for (let i = 0; i < NS * NS; i++) { normals[o + i * 4 + 2] = m[i * 4]; normals[o + i * 4 + 3] = m[i * 4 + 1]; }
+      for (const t of [mat.map, mat.normalMap]) { t.image.close?.(); t.dispose(); } got.push(ch); await rest();
+    }
+    const like = (data, size, t0) => { const t = new THREE.DataArrayTexture(data, size, size, list.length); for (const k of ['format', 'type', 'colorSpace', 'minFilter', 'magFilter', 'generateMipmaps', 'anisotropy']) t[k] = t0[k]; t.needsUpdate = true; return t; }, C = like(colors, S, this.colorTex), N = like(normals, NS, this.normalTex), lk = new Float32Array(5 * 4 * list.length * 4).fill(-1), L = this.staffTex = new THREE.DataTexture(lk, 5, 4 * list.length, THREE.RGBAFormat, THREE.FloatType); L.minFilter = L.magFilter = THREE.NearestFilter; L.generateMipmaps = false; L.needsUpdate = true; this.staffList = list; this.uniform();
+    const old = [this.material, this.colorTex, this.normalTex, this.lookTex]; [this.colorTex, this.normalTex, this.lookTex] = [C, N, L]; this._material(); const mt = this.material; [this.material, this.colorTex, this.normalTex, this.lookTex] = old; this.staffMat = mt;
+    for (const ch of got) { this._meshes(ch, mt); this.chars[ch.layer] = ch; this.byId[ch.id] = ch; } this.two = oneDraw(this.env, got.flatMap(ch => ch.lods), 'pid', 'staff'); return true;
+  }
+  /* their uniforms follow the suit he wears: cloth, trousers, shoes, plates */
+  uniform(c = this.uni) { this.uni = c; if (!c || !this.staffTex) return; const d = this.staffTex.image.data; this.staffList.forEach((s, i) => { for (let v = 0; v < 4; v++) [c[0], c[1], c[2], c[3], c[0]].forEach((q, p) => d.set([q[0], q[1], q[2], s.y[p]], ((i * 4 + v) * 5 + p) * 4)); }); this.staffTex.needsUpdate = true; }
+  _meshes(ch, mt) {
+    for (let l = 0; l < 3; l++) { const src = ch.src[l].isBufferGeometry ? ch.src[l] : ch.src[l].geometry, g = new THREE.InstancedBufferGeometry(); g.setIndex(src.index); for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) g.setAttribute(k, src.attributes[k]); const pid = new THREE.InstancedBufferAttribute(new Float32Array(64), 1); pid.setUsage(THREE.DynamicDrawUsage); g.setAttribute('pid', pid); g.instanceCount = 0; const mesh = new THREE.Mesh(g, mt); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.visible = false; mesh.name = ch.id + '_' + l; mesh.layers.set(l === 0 ? 1 : l === 2 ? 2 : 0); this.env.gfx.scene.add(mesh); ch.lods[l] = { mesh, geo: g, pid, n: 0 }; ch.tris[l] = src.index.count / 3; }
+    ch.src = null;
+  }
+
   // the same people from another table of places (the stands of the stadium)
   materialFor(table) { const m = this.material, t = this.tex; this.tex = table; this._material(); const r = this.material; this.material = m; this.tex = t; return r; }
 
   _material() {
-    const people = this.tex, bones = this.boneTex, binds = this.bindTex;
+    const people = this.tex, bones = this.boneTex, binds = this.bindTex, looks = this.lookTex;
     const pid = attribute('pid', 'float');
     const P = i => textureLoad(people, ivec2(int(i), int(pid)));
     const rot = (qn, v) => v.add(cross(qn.xyz, cross(qn.xyz, v).add(v.mul(qn.w))).mul(2));
@@ -257,7 +278,7 @@ export class People {
     const raw = texture(this.colorTex, uv()).depth(li), bump = texture(this.normalTex, uv()).depth(li), lr = P(3).w.toVarying('vLook');
     // the same person in other colours: the folds and the pattern of the cloth stay, its colour goes from what it was to what it shall be
     const col = Fn(() => {
-      const a = bump.b, b = bump.a, body = step(uv().x, 0.6016), shoe = step(0.5, a.min(b)), two = step(a, b.sub(0.001)), part = mix(two.add(3), mix(two, float(2), shoe), body), T = textureLoad(this.lookTex, ivec2(int(part.add(0.5)), int(lr.add(0.5)))), W = vec3(0.2126, 0.7152, 0.0722);
+      const a = bump.b, b = bump.a, body = step(uv().x, 0.6016), shoe = step(0.5, a.min(b)), two = step(a, b.sub(0.001)), part = mix(two.add(3), mix(two, float(2), shoe), body), T = textureLoad(looks, ivec2(int(part.add(0.5)), int(lr.add(0.5)))), W = vec3(0.2126, 0.7152, 0.0722);
       const y = dot(raw.rgb, W), ys = T.a.max(0.004), yd = dot(T.rgb.max(0), W), up = yd.add(0.01).div(ys.add(0.01)).log2().div(4).clamp(0, 1), r0 = y.add(0.002).div(ys.add(0.002)).pow(float(1).sub(up.mul(0.55))), r = select(r0.greaterThan(1), r0.sub(1).div(r0.sub(1).mul(yd.max(0.15)).mul(1.35).add(1)).add(1), r0);
       return vec4(mix(raw.rgb, T.rgb.mul(r).add(r.sub(1.6).clamp(0, 2).mul(0.12).mul(yd)).clamp(0, 1), a.max(b).mul(step(0, T.a))), raw.a);
     })();
@@ -420,7 +441,7 @@ export class People {
       const o = i * PW * 4;
       // last frame's values become the previous ones
       d[o + 8] = d[o]; d[o + 9] = d[o + 1]; d[o + 10] = d[o + 2]; d[o + 11] = d[o + 3];
-      d[o + 12] = d[o + 4]; d[o + 13] = d[o + 5]; d[o + 14] = d[o + 6]; d[o + 15] = this.char[i] * 4 + this.look[i];
+      d[o + 12] = d[o + 4]; d[o + 13] = d[o + 5]; d[o + 14] = d[o + 6]; d[o + 15] = (this.chars[this.char[i]]?.tex ?? this.char[i]) * 4 + this.look[i];
       // animation
       const c1 = this.c1[i];
       let rowA = 0, rowB = 0, w = 0;
@@ -449,7 +470,7 @@ export class People {
       }
       const ch = this.chars[this.char[i]];
       d[o] = this.px[i]; d[o + 1] = this.py[i]; d[o + 2] = this.pz[i]; d[o + 3] = this.yaw[i];
-      d[o + 4] = rowA; d[o + 5] = rowB; d[o + 6] = w; d[o + 7] = ch.layer;
+      d[o + 4] = rowA; d[o + 5] = rowB; d[o + 6] = w; d[o + 7] = ch.tex ?? ch.layer;
       d[o + 16] = this.fade[i]; d[o + 17] = ch.skel * BW; d[o + 18] = this.scale[i]; d[o + 19] = this.indoor[i];
       if (this.fresh[i]) { this.fresh[i] = 0; for (let k = 0; k < 7; k++) d[o + 8 + k] = d[o + k]; }
       if (this.hidden[i] || this.fade[i] <= 0) continue;
@@ -470,7 +491,7 @@ export class People {
       this.dynTex.needsUpdate = true;
       renderer.copyTextureToTexture(this.dynTex, this.boneTex, null, this._dynPos);
     }
-    if (this.one) this.one.flush(); else for (const ch of this.chars) for (const l of ch.lods) {
+    this.two?.flush(); if (this.one) this.one.flush(); else for (const ch of this.chars) for (const l of ch.lods) {
       l.mesh.visible = l.n > 0; l.geo.instanceCount = l.n;
       if (l.n) l.pid.needsUpdate = true;
     }

@@ -14,6 +14,7 @@ const DOES = { gate: 'Back to the city', record: 'Read the record', armory: 'Cha
 const pickOne = L => L[Math.floor(Math.random() * L.length)];
 const dollars = n => '$' + Math.round(n).toLocaleString('en-US');
 
+const CREW = { guard: ['st_guard_a', 'st_guard_c', 'st_guard_b', 'st_guard_d', 'st_guard_e'], armorer: ['st_armorer'], trainer: ['st_trainer'], analyst: ['st_analyst'], scientist: ['st_sci_a', 'st_sci_b'], medic: ['st_medic'], pilot: ['st_pilot'] };
 export class Fort {
   constructor(app) { this.app = app; this.s = { tier: 0, site: '', spent: 0, jailed: 0, healed: 0 }; this.F = new Fortress(app); this.t = 0; this.built = ''; this.staff = []; this.near = null; this.cd = {}; this.stands = []; this.throne = new Throne(this); }
   data() { return { ...this.s, v: 2 }; }
@@ -42,7 +43,7 @@ export class Fort {
   goto() { const app = this.app; if (!this.owned) return; this._build(); const s = this.F.spawn; if (app.powers.held && app.powers.held.kind !== 'person') { app.hud.toast('Fortress', 'Put down what you are holding first.'); return; } app.home.dark(() => { app.player.teleport(s.x, s.y, s.z); app.player.mode = 'ground'; app.player.yaw = app.cam.yaw = s.yaw; app.cam.pitch = 0; }, 350); }
 
   // ---------------------------------------------------------------- the people in it: there while he is
-  _char(who, i) { const L = WHO[who], id = L[i % L.length], P = this.app.people, k = P.byId[id]?.layer ?? P.chars.findIndex(c => c.id === id); return k < 0 ? undefined : k; }
+  _char(who, i) { const P = this.app.people, L = CREW[who] && P.byId[CREW[who][0]] ? CREW[who] : WHO[who], id = L[i % L.length], k = P.byId[id]?.layer ?? P.chars.findIndex(c => c.id === id); return k < 0 ? undefined : k; }
   _put(q, i, char) { const C = this.app.crowd, P = this.app.people, ag = C._add(null, q.x, q.z, q.yaw, C.S.SCRIPT, { act: q.act, char: char ?? this._char(q.who, i) }); if (!ag) return null; ag.y = q.y + (q.up || 0); ag.kind = q.who === 'prisoner' ? 'cuffed' : 'staff'; ag.fort = q; this._pose(ag, 0); P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw); this.staff.push(ag); return ag; }
   _pose(ag, fade = 0.3) { const P = this.app.people, act = ag.fort.act; if (act === 'lie') P.play(ag.id, 'fall_back', fade, { time: 99 }); else P.play(ag.id, P.hasClip(ag.id, act) ? act : 'idle_a', fade, { time: 'random' }); }
   // the fortress is attacked: everybody who does not carry a rifle gets down. calm: back to what they were doing
