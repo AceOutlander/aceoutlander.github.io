@@ -119,3 +119,5 @@ source page and licence: [CREDITS_SOUND.md](CREDITS_SOUND.md).
 - The light sharpening follows the RCAS method of AMD FidelityFX (MIT)
 
 The furniture he can buy for his home (60 pieces, `assets/props/props_home*`, `js/gfx/furniture.js`) is original work, modelled in Blender for this game (the marble bust is cast from the hero model above); the pictures on the canvases are drawn by the game.
+
+The pier and its rides, the front steps, doors, fire escapes, balconies, porches and fences, the elevated railway, and the landmarks (containers, quay cranes, filling stations, tanks, silos, chimneys, goods wagons, fountains, the clock tower, churches, lighthouses, the observatory and masts; `assets/made`) are original work, modelled in Blender for this game.

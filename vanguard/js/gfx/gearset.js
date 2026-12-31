@@ -23,6 +23,11 @@ export class GearSet {
       for (const o of parts) { const put = (i, on) => { const m = new THREE.Mesh(g[Math.min(i, g.length - 1)], mat); m.name = id; m.position.fromArray(I.c); m.scale.setScalar(I.s); m.castShadow = !on; m.receiveShadow = on; if (!on) m.layers.set(3); o.add(m); }; put(this.far || stowed ? 1 : 0, true); put(this.far || stowed ? 2 : 1, false); }
     } catch (e) { console.warn('gear model', id, e); }
   }
+  // Two of them are drawn once, far below the ground, while the game is loading: without this the first thing he took out held everything up for a second.
+  async warm() {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), list = ['bulwark', 'sunblade'].map(k => { const G = this.make(k); G.position.set(this.app.player.pos.x, -300, this.app.player.pos.z); this.app.gfx.scene.add(G); return G; }), has = G => { let n = 0; G.traverse(o => { if (o.isMesh) n++; }); return n > 1; };
+    for (let i = 0; i < 80 && !list.every(has); i++) await wait(50); for (const G of list) G.traverse(o => { o.visible = true; o.frustumCulled = false; }); await wait(250); for (const G of list) G.removeFromParent();
+  }
   /* the lamps nearest to him, for their glints in the metal; now and then is often enough */
   frame(dt) {
     const app = this.app; U.night.value = app.daytime?.night ?? app.env.nightU.value; if ((this.t = (this.t || 0) - dt) > 0) return; this.t = 0.4; const p = app.player.pos, L = app.nightlights?.lamps || app.nights?.lamps || []; let b = this.best || (this.best = [0, 1, 2, 3].map(() => ({ d: 0, q: null }))); for (const o of b) { o.d = 2500; o.q = null; }

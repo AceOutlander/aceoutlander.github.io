@@ -47,7 +47,7 @@ export class Outland {
     const bowl = city.spots.find(s => s.kind === 'stadium'), hole = (q, y) => { if (!bowl || y.kind !== 'plaza' || !(q[0] < bowl.x && q[2] > bowl.x && q[1] < bowl.z && q[3] > bowl.z)) return [q]; const X = bowl.w * 0.4, Z = bowl.d * 0.4; return [[q[0], q[1], q[2], bowl.z - Z], [q[0], bowl.z + Z, q[2], q[3]], [q[0], bowl.z - Z, bowl.x - X, bowl.z + Z], [bowl.x + X, bowl.z - Z, q[2], bowl.z + Z]]; };
     for (const y of city.yards) for (const [x0, z0, x1, z1] of clearOf(y).flatMap(q => hole(q, y))) yards.quad(y.kind, x0, z0, x1, z1, 0.15 + 0.03 + y.lift);
     this._hills(city, land, buildings, rng);
-    this.places = buildLandmarks(city, rng, scene, mat); if (this.places.bowl) { const s = this.places.bowl; this.bowl = app.bowl = new Bowl(app, s, scene, mat); yards.quad('turf', s.x - PITCH.x - 2, s.z - PITCH.z - 1.5, s.x + PITCH.x + 2, s.z + PITCH.z + 1.5, 0.25); }
+    this.places = buildLandmarks(city, rng, scene, mat, { made: app.made }); if (this.places.bowl) { const s = this.places.bowl; this.bowl = app.bowl = new Bowl(app, s, scene, mat); yards.quad('turf', s.x - PITCH.x - 2, s.z - PITCH.z - 1.5, s.x + PITCH.x + 2, s.z + PITCH.z + 1.5, 0.25); }
     buildHouses(city, rng, mat, scene, yards, add, this.app.made);
     this.north.build(scene, mat, env, land, add, yards); dressBuildings(city, rng, scene, mat, this.places.solids, this.app.made);
     this.mall = buildMall(app, scene, mat, add, (...a) => this.north.box(...a), yards); if (this.mall) for (const [x, , z] of this.mall.lamps) this.north.glow.push([x, z, 15, 7, 6, 4.4]);

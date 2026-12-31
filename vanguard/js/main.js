@@ -406,7 +406,7 @@ class App {
     await frames2(); bar(0.62);
     // the warm-up only prevents later hitches, so it may not keep him out of the game: seconds count while the page is visible
     let tick; const limit = new Promise(r => { let n = 0; tick = setInterval(() => { if (!document.hidden && ++n >= WARM_LIMIT) { console.warn('warm-up cut short'); r(); } }, 1000); });
-    await Promise.race([app.snaps.warm(k => bar(0.62 + 0.38 * k)).catch(e => console.warn('snapshot warm-up failed', e)), limit]);
+    await Promise.race([Promise.all([app.gear.set.warm().catch(e => console.warn('gear warm-up failed', e)), app.snaps.warm(k => bar(0.62 + 0.38 * k)).catch(e => console.warn('snapshot warm-up failed', e))]), limit]);
     clearInterval(tick); app.snaps.stopWarm(); unwarm(); bar(1, 'Ready');
     app.playing = true; el('loading').classList.add('done');
     vg.ready = true;

@@ -37,25 +37,25 @@ export class Made {
     if (this.app.gfx.preset?.label === 'Low') return; const by = new Map(), cells = this.cells ||= []; const grid = new Map();
     for (const g of groups) {
       if (!g.items.length || !g.k.geo) continue; g.x = g.y = g.z = g.r = 0; for (const [, p] of g.items) { g.x += p[0] / g.items.length; g.y += p[1] / g.items.length; g.z += p[2] / g.items.length; } for (const [, p] of g.items) g.r = Math.max(g.r, Math.hypot(p[0] - g.x, p[1] - g.y, p[2] - g.z));
-      const I = g.k.geo.index; g.R = o.reach?.(g.items[0][0]) ?? 70; if (I.array.constructor !== Uint32Array) g.k.geo.setIndex(new THREE.BufferAttribute(new Uint32Array(I.array), 1)); g.it = []; for (const [id, p] of g.items) { let a = by.get(id); if (!a) by.set(id, a = { list: [], at: [] }); a.at.push([g, a.list.length]); a.list.push(p); } g.items = null;
-      const k = Math.floor(g.x / 120) + ',' + Math.floor(g.z / 120); let c = grid.get(k); if (!c) { grid.set(k, c = { x: g.x, z: g.z, r: 0, list: [], on: 0 }); cells.push(c); } c.list.push(g); c.r = Math.max(c.r, Math.hypot(g.x - c.x, g.z - c.z) + g.r);
+      const I = g.k.geo.index; g.R = o.reach?.(g.items[0][0]) ?? 70; const z = o.size?.(g.items[0][0]); g.wide = z ? z[0] : 0; g.tall = z ? z[1] : 0; if (I.array.constructor !== Uint32Array) g.k.geo.setIndex(new THREE.BufferAttribute(new Uint32Array(I.array), 1)); g.it = []; for (const [id, p] of g.items) { let a = by.get(id); if (!a) by.set(id, a = { list: [], at: [] }); a.at.push([g, a.list.length]); a.list.push(p); } g.items = null;
+      const k = Math.floor(g.x / 120) + ',' + Math.floor(g.z / 120); let c = grid.get(k); if (!c) { grid.set(k, c = { x: g.x, z: g.z, r: 0, list: [], on: 0 }); cells.push(c); } c.list.push(g); c.r = Math.max(c.r, Math.hypot(g.x - c.x, g.z - c.z) + g.r + g.wide); c.R = Math.max(c.R || 0, g.R);
     }
-    for (const [id, a] of by) { const s = this.put(id, a.list, 1e9, { grp: true, near: o.near?.(id), shade: o.shade?.(id) ?? 0 }); s.act = []; s.was = []; (this.gsets ||= []).push(s); for (const [g, i] of a.at) g.it.push(s, i); }
+    for (const [id, a] of by) { const s = this.put(id, a.list, 1e9, { grp: true, near: o.near?.(id), shade: o.shade?.(id) ?? 0 }); s.act = []; s.was = []; const z = o.size?.(id); s.wide = z ? z[0] : 0; s.tall = z ? z[1] : 0; (this.gsets ||= []).push(s); for (const [g, i] of a.at) g.it.push(s, i); }
   }
   _swap(g, on) { const I = g.k.geo.index; if (!g.keep) g.keep = I.array.slice(g.a, g.a + g.n); if (on) I.array.fill(g.keep[0], g.a, g.a + g.n); else I.array.set(g.keep, g.a); I.addUpdateRange(g.a, g.n); I.needsUpdate = true; g.on = on; }
   _reach(c) {
     for (const s of this.gsets) s.act.length = 0;
     for (const q of this.cells) {
-      const far = Math.hypot(c.x - q.x, c.z - q.z) - q.r; if (far > 125 && !q.on) continue; q.on = 0;
+      const far = Math.hypot(c.x - q.x, c.z - q.z) - q.r; if (far > Math.max(80, q.R) + 45 && !q.on) continue; q.on = 0;
       for (const g of q.list) {
-        const d = Math.hypot(c.x - g.x, (c.y - g.y) * 0.8, c.z - g.z) - g.r, it = g.it, R = g.R; let on = d < R + (g.on ? 8 : 0); if (d < R + 40) for (let i = 0; i < it.length; i += 2) { const s = it[i]; if (s.state !== 2) { on = false; if (!s.state) { if (s.wait > 0) s.wait -= 0.01; else if (this.busy < 3) this._load(s); } } }
+        const d = Math.hypot(Math.max(0, Math.hypot(c.x - g.x, c.z - g.z) - g.wide - g.r), Math.max(0, c.y - g.y - g.tall, g.y - c.y) * 0.8), it = g.it, R = g.R; let on = d < R + (g.on ? 8 : 0); if (d < R + 40) for (let i = 0; i < it.length; i += 2) { const s = it[i]; if (s.state !== 2) { on = false; if (!s.state) { if (s.wait > 0) s.wait -= 0.01; else if (this.busy < 3) this._load(s); } } }
         if (on !== g.on && g.n) this._swap(g, on); else g.on = on; if (on) { q.on++; if (!g.own?.down) for (let i = 0; i < it.length; i += 2) it[i].act.push(it[i + 1]); }
       }
     }
     for (const s of this.gsets) if (s.state === 2 && (s.act.length || s.was.length)) this._level(s, c);
   }
   _level(s, c) {
-    const L = s.L, n = L.length - 1, w = [], N = s.near, sh = s.H ? s.shade : 0; for (const i of s.act) { const p = s.P[i], d = Math.hypot(c.x - p[0], (c.y - p[1]) * 0.8, c.z - p[2]), had = s.slot[i]; let l = d > N[2] ? 3 : d > N[1] ? 2 : d > N[0] ? 1 : 0; if (had >= 0 && had < l && d < N[had] * 1.08) l = had; s.slot[i] = l = Math.min(l, n); w.push(i * 8 + l * 2 + (d < sh ? 1 : 0)); }
+    const L = s.L, n = L.length - 1, w = [], N = s.near, sh = s.H ? s.shade : 0; for (const i of s.act) { const p = s.P[i], d = Math.hypot(Math.max(0, Math.hypot(c.x - p[0], c.z - p[2]) - s.wide), Math.max(0, c.y - p[1] - s.tall, p[1] - c.y) * 0.8), had = s.slot[i]; let l = d > N[2] ? 3 : d > N[1] ? 2 : d > N[0] ? 1 : 0; if (had >= 0 && had < l && d < N[had] * 1.08) l = had; s.slot[i] = l = Math.min(l, n); w.push(i * 8 + l * 2 + (d < sh ? 1 : 0)); }
     const o = s.was; if (o.length === w.length && w.every((v, i) => v === o[i])) return; s.was = w; const k = L.map(() => 0); let h = 0;
     for (const v of w) { const l = (v >> 1) & 3; if (k[l] >= s.cap) continue; M4.multiplyMatrices(s.M[v >> 3], s.N); L[l].setMatrixAt(k[l]++, M4); if (v & 1 && h < s.cap) s.H.setMatrixAt(h++, M4); }
     L.forEach((m, i) => { m.count = Math.max(1, k[i]); m.visible = k[i] > 0; if (k[i]) this._send(m, k[i]); }); if (s.H) { s.H.count = Math.max(1, h); s.H.visible = h > 0; if (h) this._send(s.H, h); }
