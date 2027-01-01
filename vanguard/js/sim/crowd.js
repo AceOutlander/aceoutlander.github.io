@@ -187,6 +187,7 @@ export class Crowd {
 
   // Hit hard enough to leave the ground: the person becomes a ragdoll moving at (vx, vy, vz).
   knock(ag, vx, vy, vz, o = {}) {
+    if (ag.kind === 'staff' && this.app.loyal) return this.app.loyal.knock(ag, vx, vy, vz, o);          /* whoever works for him is dazed, never more (sim/loyal.js) */
     const R = this.app.ragdolls;
     if (!this.mine && ag.state !== S.DOWN && this.app.rewards?.shield(ag)) return false;          /* he stands over them with his guard up */
     if (!this.mine && ag.state !== S.DOWN && this.app.gear?.safe(ag)) return false;          /* behind his shield */ if (o.dead !== false && this.app.paths?.safe(ag)) o = { ...o, dead: false, alive: false, lie: 5 };          /* nobody innocent dies beside him just now */
@@ -208,11 +209,11 @@ export class Crowd {
     else if (H.tree) { sev *= 0.5; soft = 'tree'; }
     else if (app.traffic.reach(H.x ?? x, (H.y ?? y) - 0.2, H.z ?? z, 1.5)) { sev *= 0.6; soft = 'car'; }
     else for (const p of app.props.near(H.x ?? x, H.z ?? z, 3.2, this._pn || (this._pn = []))) if (p.sp && p.sp.tree && (H.y ?? y) > p.y + 1.5) { sev *= 0.5; soft = 'tree'; break; }
-    if (fl.mild) sev = Math.min(sev, 16);          /* thrown up by somebody who does not kill */ const out = sev >= 17 ? 'dead' : sev >= 9 ? 'bad' : 'light'; ag.landed = { out, sev, soft, air: H.air || 0, peak: H.peak || 0, dv: H.dv || 0, h: H.h || 0 };
+    if (fl.mild) sev = Math.min(sev, 16);          /* thrown up by somebody who does not kill */ if (ag.kind === 'staff') sev = Math.min(sev, 8);          /* his own people get up from anything */ const out = sev >= 17 ? 'dead' : sev >= 9 ? 'bad' : 'light'; ag.landed = { out, sev, soft, air: H.air || 0, peak: H.peak || 0, dv: H.dv || 0, h: H.h || 0 };
     app.audio?.punch(x, y, z, Math.min(1.2, 0.35 + sev / 20)); if (!sea) app.particles.dustBurst(x, Math.max(gy, y - 0.6) + 0.05, z, 0, 1, 0, 0.2 + Math.min(0.5, sev / 40), [0.55, 0.53, 0.5], 5);
     if (out === 'dead') { ag.dead = true; app.particles.blood(x, y, z); }
     else { ag.lie = sea ? 1e9 : out === 'bad' ? 9 + this.rng() * 6 : (fl.lie || 1.2 + this.rng() * 1.4); ag.bad = out === 'bad'; ag.afloat = sea; }
-    if (fl.by === 'hero') app.rep.report({ type: 'civilian_hurt', x, y, z, killed: out === 'dead' ? 1 : 0, hurt: out === 'dead' ? 0 : 1, minor: out === 'light', method: fl.method, target: ag.kind || 'civilian', victim: ag, cause: fl.cause });          /* who saw him throw them, not who finds them */
+    if (fl.by === 'hero' && ag.kind !== 'staff') app.rep.report({ type: 'civilian_hurt', x, y, z, killed: out === 'dead' ? 1 : 0, hurt: out === 'dead' ? 0 : 1, minor: out === 'light', method: fl.method, target: ag.kind || 'civilian', victim: ag, cause: fl.cause });          /* who saw him throw them, not who finds them */
   }
   // somebody flying through people takes them down with him, and it costs him half his speed
   _through(ag) {
@@ -233,6 +234,7 @@ export class Crowd {
     const y = P.py[ag.id], h = this.app.solids.raycast(ag.x, y + 0.5, ag.z, 0, -1, 0, 3, this._lay || (this._lay = {})), gy = h ? h.y : this.app.solids.groundAt(ag.x, ag.z);
     ag.rising = R.rise(ag.id, gy, (yaw, x, yy, z) => {
       ag.rising = false; ag.x = x; ag.y = yy; ag.z = z; ag.yaw = yaw; ag.dodge = null; if (ag.custody) return this.app.custody.back(ag); ag.hurt = !ag.kind && !ag.cured; ag.cured = false; P.play(ag.id, 'crouch_out', 0, { restart: true });          /* hurt people limp away; they do not sprint, film or clap */
+      if (ag.kind === 'staff' && this.app.loyal) { this.app.loyal.rose(ag); return; }
       if (ag.kind === 'thug') { ag.state = S.SCRIPT; ag.woke = true; return; }
       ag.state = S.STAND; ag.t = 1.2; const h = this.app.player.pos; ag.fx = h.x; ag.fz = h.z; if (ag.shop) { ag.state = S.INDOOR; this._bolt(ag, 1, false); } else if (ag.b) { ag.state = S.WALK; this._flee(ag, 1, 0.9); }
     }); if (!ag.rising) ag.lie = 5;

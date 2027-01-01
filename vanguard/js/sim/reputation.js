@@ -123,6 +123,7 @@ export class Reputation {
     else if (e.type === EV.CIVILIAN_HURT && e.target === 'military') e.type = EV.ATTACK_MILITARY;
     if ([EV.CIVILIAN_HURT, EV.BUILDING_DOWN, EV.PROPERTY, EV.ATTACK_POLICE, EV.ATTACK_MILITARY].includes(e.type) && (e.method === 'rival' || this.pushed && ['ram', 'smash', 'shockwave'].includes(e.method))) return this._theirs(e);
     if (this.app.mine?.own(e)) return this.app.mine.report(e);          /* his own walls, his own furniture: nobody else's business (sim/mine.js) */
+    if (e.type === EV.CIVILIAN_HURT && e.target === 'staff') return null;          /* his own people: they get up again, and it is nobody's business (sim/loyal.js) */
     if (e.type === EV.CIVILIAN_HURT && e.target === 'thug' && !e.killed) return null;          /* knocked down, not killed: the crime itself says how it ended */
     if (e.type === EV.CIVILIAN_HURT && e.target === 'thug') { e.type = EV.CRIME_STOPPED; e.lethal = true; e.method = e.method || 'lethal'; }
     if (e.type === EV.CRIME_STOPPED && !e.detail?.by) this.word({ scare: 6, arrest: 2, knockout: 3, lethal: 7, sun: 12, released: -3 }[e.method] ?? 2, { scare: 'One of them gave up to a look', arrest: 'Another one in cuffs', knockout: 'One punch', lethal: 'One of them is dead', sun: 'One of them went into the sun' }[e.method] || 'They talk');

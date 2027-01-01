@@ -136,8 +136,9 @@ export class Staff {
 
   // ---------------------------------------------------------------- their bodies: there while he is
   _clear() { const C = this.app.crowd; for (const b of this.bodies) if (C?.list.includes(b.ag)) C.remove(b.ag); this.bodies = []; this.near = null; this.here = ''; }
+  grumble(q, t) { this._say(person(q.id), t); }
   _place(q) {
-    const app = this.app, p = person(q.id), P = app.people; let x, y, z, yaw, act = 'idle_a';
+    const app = this.app, p = person(q.id), P = app.people; if (app.loyal?.gone(q)) return null;          /* thrown far off: back in a minute */ let x, y, z, yaw, act = 'idle_a';
     if (q.at) { const F = app.fort.F, s = F.stations.find(o => o.id === role(p.role).spot) || F.spawn, c = F.at; if (!s) return null; const a = Math.atan2((c.x || 0) - s.x, (c.z || 0) - s.z), sx = Math.cos(a), sz = -Math.sin(a); x = s.x + sx * 1.9 + Math.sin(a) * 0.8; z = s.z + sz * 1.9 + Math.cos(a) * 0.8; y = s.y; yaw = a; }
     else { const h = HOME[p.role], w = app.penthouse.world(h[0], h[4] ? DOWN : 0, h[1]); x = w[0]; y = w[1]; z = w[2]; yaw = h[2] + app.penthouse.yaw; act = h[3] || act; for (let i = 0; i < 24; i++) { const a = i * 2.4, r = i * 0.09, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (!(app.decor?.items || []).some(o => Math.hypot(o.x - X, o.z - Z) < 0.95 && Math.abs(o.y - y) < 1.5)) { x = X; z = Z; break; } } }
     const down = !q.at && HOME[p.role][4], l = down ? app.penthouse.local(x, y, z) : null; const k = P.byId[p.char]?.layer ?? P.byId[p.alt]?.layer, ag = app.crowd._add(null, x, z, yaw, S.SCRIPT, { act, char: k }); if (!ag) return null; ag.y = y; ag.kind = 'staff'; ag.crew = q; P.play(ag.id, P.hasClip(ag.id, act) ? act : 'idle_a', 0, { time: 'random' }); P.place(ag.id, x, y, z, yaw); if (!q.at) P.indoor[ag.id] = down ? 0.8 : 0.55; const b = { q, ag, p, x, y, z, yaw, down, lx: l?.[0], lz: l?.[2], act: P.hasClip(ag.id, act) ? act : 'idle_a' }; this.bodies.push(b); return b;
@@ -178,7 +179,7 @@ export class Staff {
       if (this.k('medic')) this._medic(0.5); if (this.k('assistant')) this._tips(0.5);
       if ((app.escalation?.level || 0) >= 3 && !app.escalation.cover) for (const q of s.on.slice()) if (person(q.id).trait === 'nervous') { q.mood = cl(q.mood - 0.12, 0, 100); if (q.mood < 12) this.quit(q, 'the army was at the door'); }
     }
-    for (const b of this.bodies) { const p = app.player.pos, d = Math.hypot(p.x - b.x, p.z - b.z), want = d < 4.5 ? Math.atan2(p.x - b.x, p.z - b.z) : b.yaw, a = Math.atan2(Math.sin(want - b.ag.yaw), Math.cos(want - b.ag.yaw)); if (Math.abs(a) > 0.02) { b.ag.yaw += a * Math.min(1, dt * 3); app.people.place(b.ag.id, b.x, b.y, b.z, b.ag.yaw); } if (b.look && (b.look -= dt) <= 0) { b.look = 0; app.people.play(b.ag.id, b.act, 0.4); } }
+    for (const b of this.bodies) { if (b.ag.loy || b.ag.state !== S.SCRIPT) continue;          /* dazed, or on the way back (sim/loyal.js) */ const p = app.player.pos, d = Math.hypot(p.x - b.x, p.z - b.z), want = d < 4.5 ? Math.atan2(p.x - b.x, p.z - b.z) : b.yaw, a = Math.atan2(Math.sin(want - b.ag.yaw), Math.cos(want - b.ag.yaw)); if (Math.abs(a) > 0.02) { b.ag.yaw += a * Math.min(1, dt * 3); app.people.place(b.ag.id, b.x, b.y, b.z, b.ag.yaw); } if (b.look && (b.look -= dt) <= 0) { b.look = 0; app.people.play(b.ag.id, b.act, 0.4); } }
   }
   // the medic's team: whoever lies or limps nearby is seen to, one at a time
   _medic(dt) {
