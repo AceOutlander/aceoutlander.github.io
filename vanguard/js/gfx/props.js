@@ -288,12 +288,12 @@ export class Props {
 
   spawn(type, x, y, z, yaw = 0, { scale = 1, seed = Math.random(), a = 0, b = 0, lens = 0, indoor = 0, wood = false } = {}) {
     const t = this.types[type]; if (!t) throw new Error('no such prop: ' + type);
-    const i = this.free.length ? this.free.pop() : this.count < this.max ? this.count++ : -1; if (i < 0) return -1;
+    const i = this.free.length ? this.free.pop() : this.count < this.max ? this.count++ : -1; if (i < 0) return -1; this._anew = true;
     this.type[i] = t; this.alive[i] = 1; const d = this.data, o = i * TX * 4; d.fill(0, o, o + TX * 4);
     d[o + 3] = scale; d[o + 16] = seed; d[o + 17] = lens; d[o + 18] = a; d[o + 20] = -FAR; d[o + 21] = FAR; d[o + 27] = b; d[o + 31] = -100; d[o + 11] = indoor;
     this.place(i, x, y, z, 0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)); this.still(i); if (wood) { const c = this.cellOf[i]; if (c.wood === undefined) c.wood = true; } else this.cellOf[i].wood = false; return i;
   }
-  despawn(i) { if (!this.alive[i]) return; this.alive[i] = 0; this._leave(i); this.free.push(i); this.moved.delete(i); }
+  despawn(i) { if (!this.alive[i]) return; this._anew = true; this.alive[i] = 0; this._leave(i); this.free.push(i); this.moved.delete(i); }
   _leave(i) { const c = this.cellOf[i]; if (c) { const k = c.indexOf(i); if (k >= 0) { c[k] = c[c.length - 1]; c.pop(); } this.cellOf[i] = null; } }
   place(i, x, y, z, qx, qy, qz, qw) {
     const d = this.data, o = i * TX * 4; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 4] = qx; d[o + 5] = qy; d[o + 6] = qz; d[o + 7] = qw; this.moved.add(i); this.rows[i >> 3] = 1;
@@ -314,6 +314,10 @@ export class Props {
   update(dt, camera) {
     this.clockPrev.value = this.clock.value; this.clock.value += dt; if (this.env.gfx.traaPass) turnU.value = (turnU.value + 1) % 32;
     this._m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this._frustum.setFromProjectionMatrix(this._m, camera.coordinateSystem, camera.reversedDepth);
+    /* what is in the picture is chosen anew only every second frame while the camera hardly moves: the lists of the frame before still fit */
+    { const e = camera.matrixWorld.elements, p = camera.position, K = this._kept || (this._kept = { x: 1e9, y: 0, z: 0, fx: 0, fy: 0, fz: 0, fov: 0, n: 9, hide: false });
+      if (!this._anew && K.n < 1 && K.hide === !!this.hide && K.fov === camera.fov && Math.abs(p.x - K.x) + Math.abs(p.y - K.y) + Math.abs(p.z - K.z) < 0.5 && e[8] * K.fx + e[9] * K.fy + e[10] * K.fz > 0.9998) { K.n++; uploadRows(this.renderer, this.tex, this.rows); return; }
+      K.x = p.x; K.y = p.y; K.z = p.z; K.fx = e[8]; K.fy = e[9]; K.fz = e[10]; K.fov = camera.fov; K.n = 0; K.hide = !!this.hide; this._anew = false; }
     const c = camera.position, d = this.data, zoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(31 * Math.PI / 180), all = this._all || (this._all = Object.values(this.types).flatMap(t => [...t.lods.flatMap(l => l.glass ? [l, l.glass] : [l]), ...(t.imp ? [t.imp] : [])]));
     for (const l of all) l.n = 0; let drawn = 0, tris = 0;
     const push = (l, i) => { if (l.n >= l.cap) { l.cap *= 2; const a = new THREE.InstancedBufferAttribute(new Float32Array(l.cap), 1); a.array.set(l.pid.array); if (!l.batch) l.geo.setAttribute('pid', a); l.pid = a; } if (l.pid.array[l.n] !== i) { l.pid.array[l.n] = i; l.ch = true; } l.n++; drawn++; tris += l.tris; };

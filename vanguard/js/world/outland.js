@@ -50,6 +50,7 @@ export class Outland {
     this.places = buildLandmarks(city, rng, scene, mat, { made: app.made }); if (this.places.bowl) { const s = this.places.bowl; this.bowl = app.bowl = new Bowl(app, s, scene, mat); yards.quad('turf', s.x - PITCH.x - 2, s.z - PITCH.z - 1.5, s.x + PITCH.x + 2, s.z + PITCH.z + 1.5, 0.25); }
     buildHouses(city, rng, mat, scene, yards, add, this.app.made);
     this.north.build(scene, mat, env, land, add, yards); dressBuildings(city, rng, scene, mat, this.places.solids, this.app.made);
+    /* stoops, balconies and fire escapes a kilometre away are smaller than a dot on the screen, and their shadows end at 450 m anyway */ for (const q of city.dressed || []) this.north.parts.push({ mesh: q.mesh, x: q.x, z: q.z, r: q.r, d: q.far ? 1000 : 1700, s: 520 });
     this.mall = buildMall(app, scene, mat, add, (...a) => this.north.box(...a), yards); if (this.mall) for (const [x, , z] of this.mall.lamps) this.north.glow.push([x, z, 15, 7, 6, 4.4]);
     this.bridge = buildBridge(city, scene, mat); this.airport = buildAirport(city, land, scene, mat, env, add);
     for (const [x, y, z, yaw] of this.bridge.lamps) add('street_light', x, y, z, yaw);

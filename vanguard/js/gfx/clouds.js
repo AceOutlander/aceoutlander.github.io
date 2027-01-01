@@ -27,7 +27,7 @@ export class Clouds {
     this.data = Clouds.data || (Clouds.data = noise3()); const T = this.tex3 = new THREE.Data3DTexture(this.data, N, N, N); T.format = THREE.RGBAFormat; T.type = THREE.UnsignedByteType; T.minFilter = T.magFilter = THREE.LinearFilter; T.wrapS = T.wrapT = T.wrapR = THREE.RepeatWrapping; T.unpackAlignment = 1; T.needsUpdate = true;
     const make = () => { const t = new THREE.RenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter; t.texture.generateMipmaps = false; return t; }; this.rt = [make(), make()]; this.i = 0;
     const c3 = (...v) => uniform(new THREE.Color(...v)), v3 = () => uniform(new THREE.Vector3());
-    this.U = { cam: v3(), old: v3(), inv: uniform(new THREE.Matrix4()), prev: uniform(new THREE.Matrix4()), sunDir: v3(), sunE: c3(1, 1, 1), amb: c3(1, 1, 1), hazeA: c3(1, 1, 1), hazeS: c3(1, 1, 1), glow: c3(0, 0, 0), cover: uniform(0.4), dark: uniform(0), frame: uniform(0), keep: uniform(0.9), move: v3(), haze: uniform(0.00009), shade: uniform(0), fwd: v3(), flash: uniform(0), thin: uniform(0), lens: uniform(new THREE.Vector2(0.1, 12000)) };          /* lens: the near and far end of the camera (the last step is drawn with another one) */
+    this.U = { cam: v3(), old: v3(), inv: uniform(new THREE.Matrix4()), prev: uniform(new THREE.Matrix4()), sunDir: v3(), sunE: c3(1, 1, 1), amb: c3(1, 1, 1), hazeA: c3(1, 1, 1), hazeS: c3(1, 1, 1), glow: c3(0, 0, 0), cover: uniform(0.4), dark: uniform(0), frame: uniform(0), keep: uniform(0.9), move: v3(), haze: uniform(0.00009), shade: uniform(0), fwd: v3(), flash: uniform(0), thin: uniform(0), lens: uniform(new THREE.Vector2(0.1, 12000)), px: uniform(new THREE.Vector2(0.001, 0.003)), skip: uniform(0) };          /* lens: the near and far end of the camera (the last step is drawn with another one) */
     this.H = Array.from({ length: HOLES }, () => new THREE.Vector4(0, -9999, 0, 1)); this.holesU = uniformArray(this.H, 'vec4'); this.holeN = uniform(0); this.hist = texture(this.rt[1].texture); this.now = texture(this.rt[0].texture); this.wind = new THREE.Vector3(); this.inside = 0; this.VP = new THREE.Matrix4(); this.hole = 0; this.holeT = new Float32Array(HOLES);
     const m = new THREE.NodeMaterial(); m.depthTest = m.depthWrite = false; m.fragmentNode = this._march(); m.name = 'clouds'; this.quad = new THREE.QuadMesh(m);
   }
@@ -46,11 +46,16 @@ export class Clouds {
     return Fn(() => {
       const ndc = vec4(uv().x.mul(2).sub(1), float(1).sub(uv().y.mul(2)), 1, 1), w = U.inv.mul(ndc), dir = normalize(w.xyz.div(w.w)).toVar(), out = vec4(0, 0, 0, FAR).toVar();
       const iy = float(1).div(select(abs(dir.y).lessThan(0.0004), float(0.0004), dir.y)), a = float(LOW).sub(U.cam.y).mul(iy), b = float(TOP).sub(U.cam.y).mul(iy), t0 = max(min(a, b), 0).toVar(), t1 = min(max(a, b), FAR).toVar();
-      If(t1.greaterThan(t0), () => {
+      /* A building stood here in the last picture, all around this point and nearer than the clouds: nothing to work out. (Marked by a distance no cloud has, so that nothing is taken over from it later.) */
+      const hid = float(0).toVar(); if (this.gfx.prePassDepth?.value?.isDepthTexture) { const Z = texture(this.gfx.prePassDepth.value) /* the depth picture itself, as it was left: asked for through its pass, that pass would be drawn once more here */, q0 = U.prev.mul(vec4(U.cam.add(dir.mul(8000)), 1)), c0 = vec2(q0.x.div(q0.w).mul(0.5).add(0.5), float(0.5).sub(q0.y.div(q0.w).mul(0.5))), zm = float(0).toVar();
+        for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) zm.assign(max(zm, Z.sample(c0.add(U.px.mul(vec2(i, j)))).r));
+        const lin = U.lens.x.mul(U.lens.y).div(U.lens.y.sub(U.lens.y.sub(U.lens.x).mul(zm))).div(dot(dir, U.fwd).max(0.05)), inside = step(U.px.x, c0.x).mul(step(c0.x, U.px.x.oneMinus())).mul(step(U.px.y, c0.y)).mul(step(c0.y, U.px.y.oneMinus())).mul(step(0, q0.w));
+        hid.assign(inside.mul(step(zm, 0.9999)).mul(step(lin.mul(1.2).add(25), t0)).mul(step(U.skip, 0.5))); }
+      If(hid.greaterThan(0.5), () => { out.assign(vec4(0, 0, 0, 60000)); }).ElseIf(t1.greaterThan(t0), () => {
         const g = interleavedGradientNoise(screenCoordinate.xy.add(U.frame.mul(5.588238))), t = t0.toVar(), T = float(1).toVar(), sun = float(0).toVar(), sky = float(0).toVar(), dist = float(0).toVar(), wsum = float(0).toVar(), c = dot(dir, U.sunDir);
         /* light goes mostly straight on (the shining rim), a little comes back */
         const hg = (k, x) => float((1 - k * k) * 0.0796).div(pow(float(1 + k * k).sub(x.mul(2 * k)), 1.5)), phase = hg(0.72, c).mul(0.42).add(hg(-0.12, c).mul(0.72)).add(0.018);
-        const ds = max(t1.sub(t0).div(STEPS), float(9)).min(t0.mul(0.02).add(20)).toVar(); t.addAssign(ds.mul(g));
+        const ds = max(t1.sub(t0).div(STEPS), float(9)).min(t0.mul(0.02).add(20)).toVar(); ds.assign(max(ds, t0.mul(0.026)));          /* the stride it would have after the first step anyway: the start is spread over all of it */ t.addAssign(ds.mul(g).mul(mix(float(1.7), float(1), smoothstep(2500, 5000, t0))));          /* in empty air a stride is 1.7 steps long: the start is spread over as much, or whole bands of distance are never looked at (far clouds in stripes) */
         Loop(STEPS, () => {
           If(t.greaterThan(t1), () => { Break(); });
           const p = U.cam.add(dir.mul(t)).toVar(), d = this.density(p).toVar();
@@ -61,14 +66,14 @@ export class Clouds {
             const dent = this.crease(p);          /* dark in the folds, bright on the lumps */ sun.addAssign(part.mul(lit).mul(phase).mul(dent.mul(0.75).add(0.5)).mul(1.5)); sky.addAssign(part.mul(mix(float(0.22), float(0.8), h)).mul(dent.mul(0.9).add(0.3)).mul(exp(tau.mul(-0.35)).mul(0.6).add(0.4))); dist.addAssign(part.mul(t)); wsum.addAssign(part); T.mulAssign(step1);
           });
           If(T.lessThan(0.015), () => { T.assign(0); Break(); });
-          ds.assign(max(ds, t.mul(0.026))); t.addAssign(select(d.greaterThan(0.004), ds, ds.mul(1.7)));
+          ds.assign(max(ds, t.mul(0.026))); t.addAssign(select(d.greaterThan(0.004), ds, ds.mul(mix(float(1.7), float(1), smoothstep(2500, 5000, t)))));          /* far off a stride is long as it is: no longer ones there, they step over whole clouds */
         });
         out.assign(vec4(sun, sky, T.oneMinus(), select(wsum.greaterThan(0.002), dist.div(max(wsum, 0.002)), min(t0.add(400), FAR))));
       });
       /* where this puff stood in the last picture */
       const P = U.cam.add(dir.mul(out.w)), q = U.prev.mul(vec4(P, 1)), at = vec2(q.x.div(q.w).mul(0.5).add(0.5), float(0.5).sub(q.y.div(q.w).mul(0.5))), ok = step(0, at.x).mul(step(at.x, 1)).mul(step(0, at.y)).mul(step(at.y, 1)).mul(step(0, q.w));
-      const h = this.hist.sample(at).toVar(), k = U.keep.mul(ok).mul(mix(float(1), float(0.95), smoothstep(0.3, 0.9, abs(h.z.sub(out.z)))));
-      return mix(out, h, k);
+      const h = this.hist.sample(at).toVar(), k = U.keep.mul(ok).mul(mix(float(1), float(0.95), smoothstep(0.3, 0.9, abs(h.z.sub(out.z))))).mul(step(h.w, FAR + 500));
+      return select(hid.greaterThan(0.5), out, mix(out, h, k));
     })();
   }
 
@@ -99,7 +104,7 @@ export class Clouds {
   frame(renderer, env, dt, o) {
     if (!this.on || !env?.sky) return; const { gfx, U } = this, cam = gfx.camera, sky = env.sky, w = Math.max(8, Math.round(gfx.renderer.domElement.width / 4)), h = Math.max(8, Math.round(gfx.renderer.domElement.height / 4)); let fresh = false; if (this.rt[0].width !== w || this.rt[0].height !== h) { for (const t of this.rt) t.setSize(w, h); fresh = true; }
     dt = Math.min(dt, 0.1); const rain = o.rain || 0; this.wind.set(5.5 + rain * 7, 0, 2.4 + rain * 3).multiplyScalar(dt); U.move.value.sub(this.wind); U.move.value.y -= dt * 1.1; if (!o.keep) U.cover.value += ((o.cover ?? 0.43 + rain * 0.34) - U.cover.value) * (fresh ? 1 : Math.min(1, dt * 0.25));
-    cam.updateMatrixWorld(); const V = this._v || (this._v = new THREE.Matrix4()), R = this._r || (this._r = new THREE.Matrix4()); R.extractRotation(cam.matrixWorld); V.copy(R).multiply(cam.projectionMatrixInverse); U.inv.value.copy(V); U.prev.value.copy(this.VP); this.VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); U.old.value.copy(U.cam.value); U.cam.value.setFromMatrixPosition(cam.matrixWorld); cam.getWorldDirection(U.fwd.value); U.lens.value.set(cam.near, cam.far);
+    cam.updateMatrixWorld(); const V = this._v || (this._v = new THREE.Matrix4()), R = this._r || (this._r = new THREE.Matrix4()); R.extractRotation(cam.matrixWorld); V.copy(R).multiply(cam.projectionMatrixInverse); U.inv.value.copy(V); U.prev.value.copy(this.VP); this.VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); U.old.value.copy(U.cam.value); U.cam.value.setFromMatrixPosition(cam.matrixWorld); cam.getWorldDirection(U.fwd.value); U.lens.value.set(cam.near, cam.far); U.px.value.set(1.3 / w, 1.3 / h); U.skip.value = fresh || this.noHide ? 1 : 0;
     U.keep.value = fresh || U.old.value.distanceTo(U.cam.value) > 120 ? 0 : 0.93; U.frame.value = (U.frame.value + 1) % 32; U.sunDir.value.copy(gfx.sunDir); U.sunE.value.copy(env.sunIrradiance.value).multiplyScalar(1 - rain * 0.82); U.amb.value.copy(env.skyAmbient.value).multiplyScalar(1.75 - rain * 0.35); const B = sky.brightness.value; U.hazeA.value.copy(sky.hazeAway.value).multiplyScalar(B); U.hazeS.value.copy(sky.hazeSun.value).multiplyScalar(B);
     const day = Math.min(1, env.sunIrradiance.value.g / 6); U.shade.value = 0.42 * day * (1 - rain); const nk = env.nightU?.value || 0; U.glow.value.setRGB(0.020 * nk, 0.0135 * nk, 0.0085 * nk); U.flash.value = o.flash || 0; U.haze.value = 0.00015 + rain * 0.0001;
     if (this.holeN.value) { let n = 0; for (let i = 0; i < HOLES; i++) { const q = this.H[i]; if (q.y < 0) continue; this.holeT[i] += dt; if (this.holeT[i] > 5) q.w *= Math.exp(-dt * 0.35); if (q.w < 7 || this.holeT[i] > 24) q.set(0, -9999, 0, 1); else n++; } this.holeN.value = n ? 1 : 0; }

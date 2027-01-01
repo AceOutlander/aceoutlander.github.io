@@ -15,7 +15,8 @@ export function dressBuildings(city, rng, scene, mat, solids, made) {
     const f = DRESS[b.style]; if (!f || b.district === 'downtown' || !b.district) continue; const q = kit(b), k = q.al, far = q.far, n0 = k.n, n1 = far.n; own = b; plain = far; f(b, k, rng, r, (face, d = 0) => { F.x = b.x + Math.round(Math.sin(YAW[face])) * (b.w / 2 + d); F.y = b.base + CURB_H; F.z = b.z + Math.round(Math.cos(YAW[face])) * (b.d / 2 + d); F.yaw = YAW[face]; k.at(F.x, F.y, F.z, F.yaw); far.at(F.x, F.y, F.z, F.yaw); }, solids, far, put, dice, grp); G.close();
     if (k.n > n0) (b.parts || (b.parts = [])).push([k, n0, k.n - n0]); if (far.n > n1) (b.parts || (b.parts = [])).push([far, n1, far.n - n1]); if (b.parts) out.push(b);
   }
-  for (const q of kits.values()) for (const k of [q.al, q.far]) { const m = k.mesh(mat, k === q.al ? 'dress' : 'dress far'); if (m) { scene.add(m); k.geo = m.geometry; } }
+  /* each square of the city has its own two meshes: city.dressed says where they are, so that the far ones can be left out (world/outland.js) */ city.dressed = [];
+  for (const [key, q] of kits) for (const k of [q.al, q.far]) { const m = k.mesh(mat, k === q.al ? 'dress' : 'dress far'); if (m) { scene.add(m); k.geo = m.geometry; const [i, j] = key.split(',').map(Number); city.dressed.push({ mesh: m, x: (i + 0.5) * 464, z: (j + 0.5) * 410, r: 310, far: k === q.far }); } }
   made?.take(G.all, { near: id => NEAR[id.slice(2, 5)] || [12, 26, 999], reach: id => REACH[id.slice(2, 5)] || 48, shade: id => /stoop|bal|esc|canopy|dock|corn/.test(id) ? 55 : 0 });
   for (const b of out) for (const p of b.parts) if (p[0].geo) p[0] = p[0].geo;
 }
