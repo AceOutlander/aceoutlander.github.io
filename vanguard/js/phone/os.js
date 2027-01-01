@@ -227,5 +227,5 @@ export class PhoneOS {
   }
 }
 const t = app => app.time;
-export const TINTS = [['Standard', 0xffffff, 0], ['Midnight', 0x8f9cc4, 1200], ['Ember wash', 0xffb09a, 1200], ['Gold wash', 0xffe2a0, 2000], ['Frost', 0xb8ecff, 1200], ['Ash', 0x9a9a9a, 800]];
+export const TINTS = [['Standard', 0xffffff, 0], ['Midnight', 0x8f9cc4, 1200], ['Ember wash', 0xffb09a, 1200], ['Gold wash', 0xffe2a0, 2000], ['Frost', 0xb8ecff, 1200], ['Ash', 0x9a9a9a, 800], ['Royal violet', 0xc9a8ff, 0, 1], ['Verdigris', 0xa8e6c8, 0, 1], ['Rose gold', 0xffc4b0, 0, 1]];          /* the last three: only his own suit designer makes them (sim/staff.js) */
 export { PAD, W };

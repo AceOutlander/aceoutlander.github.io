@@ -25,7 +25,7 @@ export class Gear {
   get l() { return this.lv[this.out] || 0; }
   data() { return { lv: { ...this.lv }, sel: this.sel }; }
   load(d) { this.put = null; this.rig.cur = this.rig.move = null; this.wave = null; this.later = null; for (const k of ORDER) { const n = d?.lv?.[k]; this.lv[k] = Number.isFinite(n) ? cl(Math.round(n), 0, 3) : 0; } this.sel = this.lv[d?.sel] ? d.sel : this.owned[0] || ''; this.out = ''; this.fly = null; this.back = BACK.includes(this.sel) ? this.sel : BACK.find(k => this.lv[k] > 0) || ''; this.gad.reset(); this.gad.at = {}; }
-  price(k) { return GEAR[k].price[this.lv[k]] || 0; }
+  price(k) { return Math.round((GEAR[k].price[this.lv[k]] || 0) * (1 - 0.15 * (this.app.staff?.k('smith') || 0)) / 1000) * 1000; }          /* a blacksmith of his own */
   buy(k) { const c = this.price(k), os = this.app.phone?.os; if (!c || !os || !os.spend(c, GEAR[k].label + (this.lv[k] ? `, level ${this.lv[k] + 1}` : ''))) return false; this.lv[k]++; this.sel = k; this.app.progress.save(); return true; }
 
   // ---- what others ask: is this person covered, does a shot stop here, how much of a blow gets through

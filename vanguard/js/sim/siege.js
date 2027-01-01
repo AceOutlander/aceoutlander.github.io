@@ -16,7 +16,7 @@ export class Siege {
   data() { const s = this.s; return { next: Math.round(this.on ? 900 : s.next), n: s.n, wins: s.wins, losses: s.losses }; }
   load(d) { if (this.on) this._clear(); const n = (v, q) => cl(num(v, q), 0, 1e6); this.s = { next: n(d?.next, 700), n: n(d?.n, 0), wins: n(d?.wins, 0), losses: n(d?.losses, 0) }; }
   get F() { return this.app.fort.F; }
-  get k() { return this.app.staff?.k('security') || 0; }
+  get k() { const S = this.app.staff; return S ? Math.min(1.4, S.k('security') + 0.5 * S.k('eguard')) : 0; }
   toast(a, b, c = 'radio') { this.app.hud?.toast(a, b, c); }
   at(x, y, z) { const a = this.F.at; return { x: a.x + x, y: a.y + y, z: a.z + z }; }
 

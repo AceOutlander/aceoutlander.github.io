@@ -58,7 +58,7 @@ export class Escalation {
   get who() { return this.cover ? 'Police are covering for you' : ['Nobody is', 'Police want to talk to you', 'Riot police are after you', 'The army is after you', 'The strike force is hunting you', 'Something they made is hunting you'][this.level]; }
   // out of sight: at home, or a long way from where it happened and from anybody they sent
   get hidden() { const a = this.app, p = a.player.pos, h = a.home?.pos, L = this.last; if (h && Math.hypot(p.x - h.x, p.z - h.z) < 30 && Math.abs(p.y - h.y) < 12) return 'home'; if (L && Math.hypot(p.x - L.x, p.z - L.z) > 500 && !this.units.some(u => Math.hypot(u.ag.x - p.x, u.ag.z - p.z) < 150)) return 'far'; return ''; }
-  get rate() { return [1.6, 1.2, 1.1, 1.1, 1.3, 1.6][this.level] * (this.hidden ? 3.5 : 1) * (1 + 0.5 * (this.app.staff?.k('lawyer') || 0)); }
+  get rate() { return [1.6, 1.2, 1.1, 1.1, 1.3, 1.6][this.level] * (this.hidden ? 3.5 : 1) * (1 + 0.5 * (this.app.staff?.k('lawyer') || 0)) * (1 + 0.25 * (this.app.staff?.k('hacker') || 0)); }
   // seconds until nobody is looking any more, if nothing else happens
   get eta() { if (!this.level) return 0; const wait = Math.max(0, (this.hidden ? 8 : 25) - this.quiet); return Math.ceil(wait + Math.max(0, this.threat - LEVELS[1] * 0.6) / this.rate); }
   get falling() { return this.level > 0 && this.quiet > (this.hidden ? 8 : 25); }
