@@ -123,7 +123,7 @@ const mark = n => vg.t.push([n, Math.round(performance.now())]);          /* how
 const el = id => document.getElementById(id);
 // Loading files is the first part of the bar, building the shaders on the graphics card the rest: that part is the longer one.
 const FILES = 0.58, WARM_LIMIT = 75;
-const TIPS = ['Hold Shift while flying to go much faster.', 'Press J to take out your gear. Hold it for the gear wheel.', 'The city remembers what you do: people cheer a hero and run from a tyrant.', 'Buildings can be brought down, and the city does not forget it.', 'Your game is saved by itself every few minutes.', 'Look at your phone to see what the city says about you.'];
+const TIPS = ['Hold Shift while flying to go much faster.', 'Press O to call your guards to fly with you. Hold it for their orders.', 'Press J to take out your gear. Hold it for the gear wheel.', 'The city remembers what you do: people cheer a hero and run from a tyrant.', 'Buildings can be brought down, and the city does not forget it.', 'Your game is saved by itself every few minutes.', 'Look at your phone to see what the city says about you.'];
 { const tip = document.getElementById('load-tip'); if (tip) { let i = Math.floor(Math.random() * TIPS.length); const next = () => { tip.textContent = 'Tip: ' + TIPS[i++ % TIPS.length]; }; next(); const iv = setInterval(() => { if (window.__vg?.ready) clearInterval(iv); else next(); }, 4500); } }
 function progress(p, what) { bar(p * FILES, what); }
 function bar(p, what) {
@@ -313,7 +313,7 @@ class App {
     this.time += dt;
     this.frame++; this.airliners.keep();
     this.railway.step(dt); this.guard.step(dt, this.input); this.skills.run(dt); this.skills.step(dt, this.input);
-    this.stores.keys(this.input); this.stadium?.keys(this.input); this.staff.keys(this.input); this.fort.keys(this.input); this.silo?.keys(this.input); this.amends?.keys(this.input); this.penthouse.down.step(dt); this.home.step(dt, this.input); this.intro.step(dt); this.gear.step(dt, this.input); this.crowd.mine = true; this.powers.step(dt, this.input); this.crowd.mine = false;
+    this.stores.keys(this.input); this.stadium?.keys(this.input); this.staff.keys(this.input); this.fort.keys(this.input); this.silo?.keys(this.input); this.amends?.keys(this.input); this.penthouse.down.step(dt); this.home.step(dt, this.input); this.intro.step(dt); this.gear.step(dt, this.input); this.guardroll.keys(dt, this.input); this.crowd.mine = true; this.powers.step(dt, this.input); this.crowd.mine = false;
     this.rep.update(dt);
     this.talk.keys(this.input); if (this.input.pressed('speak')) { this.lines.speak(); this.skills.spoke(); }
     if (this.input.pressed('later')) this.daytime.later();
@@ -325,7 +325,7 @@ class App {
     if (!this._ts && this.audio?.around) { this._ts = true; this.audio.around.sources.push((W, cp) => this.troubles.sounds(W, cp)); }
     if (this.input.pressed('photo')) this.photo.open();
     this.ahead.step(dt); this.beat.step(dt); this.mods.step(dt); this.perks.step(dt); this.staff.step(dt); this.guardroll.step(dt); this.loyal.step(dt); this.slots.step(dt); this.cameras.step(dt); this.silo?.step(dt); this.siege?.step(dt); this.amends?.step(dt); this.stores.step(dt); this.stadium?.step(dt); this.locals.step(dt); this.made.step(dt); this.outland.north.update(dt, this.gfx.camera.position); this.helmets.step(dt); this.slamRing.step(dt); this.decor.step(dt); this.fort.step(dt); this.mine.step(dt); this.sponsorWorld.step(dt); if (!this._stOff) try { this.statue.step(dt); } catch (e) { this._stOff = true; console.error(e); } this.progress.step(dt); this.streets.step(dt); this.crimes.step(dt); this.bigs.step(dt); this.snipers.step(); this.family.step(dt); this.conductor.step(dt); this.rewards.step(dt); this.sun.step(dt); this.custody.step(dt);
-    this.talk.step(dt); this.missions.step(); this.rival.step(dt, this.input); if (this.guards) this.guards.step(dt); else if (this.fort?.here && !this._gl) this._gl = import('./sim/guards.js').then(m => { this.guards = new m.Guards(this); }); this.saga.step(dt, this.input); this.appearances.step(dt, this.input);
+    this.talk.step(dt); this.missions.step(); this.rival.step(dt, this.input); if (this.guards) this.guards.step(dt); else if ((this.fort?.here || this.guardroll.outside.length) && !this._gl) this._gl = import('./sim/guards.js').then(m => { this.guards = new m.Guards(this); }); this.saga.step(dt, this.input); this.appearances.step(dt, this.input);
     this.escalation.step(dt);
     this.news.update(dt); this.broadcast.update(dt);
     this.traffic.step(dt); this.bigs.late(); this.forces.step(dt);

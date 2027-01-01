@@ -13,11 +13,18 @@ export const RANKS = [
   { id: 'elite', name: 'Elite', wage: 5500, tough: 1.5, xp: 16, cost: 90000, text: 'Three plates on each shoulder, a ridged helm and a longer cape still.' },
   { id: 'captain', name: 'Captain', wage: 8000, tough: 2, xp: 32, cost: 180000, text: 'The gold crest, the long cape and a shield. One captain for every eight guards.' },
 ];
+/* what he can tell those who are out with him (the small wheel: hold the key) */
+export const ORDERS = [
+  { id: 'follow', icon: '\u25B2', name: 'Follow me', text: 'Up to eight, in a V' },
+  { id: 'hold', icon: '\u25C6', name: 'Guard here', text: 'They hold this place' },
+  { id: 'home', icon: '\u2302', name: 'Go home', text: 'Back to the Fortress' },
+];
+const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 const LAST = ['Adair', 'Brandt', 'Calloway', 'Dray', 'Eskola', 'Farrow', 'Galt', 'Harrow', 'Ibarra', 'Joss', 'Keane', 'Lund', 'Marek', 'Nakoa', 'Oduya', 'Pell', 'Quill', 'Rask', 'Soren', 'Tamsin', 'Ulloa', 'Varga', 'Wren', 'Yarrow', 'Zell', 'Acker', 'Bohm', 'Corvin', 'Devan', 'Emery', 'Fenn', 'Garrick', 'Holt', 'Ives', 'Jarn', 'Kessel', 'Lorne', 'Maddox', 'Nyland', 'Orrin'];
 const num = (x, a, b, or) => Number.isFinite(+x) ? Math.max(a, Math.min(b, +x)) : or, usd = n => '$' + Math.round(n).toLocaleString('en-US');
 
 export class GuardRoll {
-  constructor(app) { this.app = app; this.s = { on: [], next: 0, seq: 1, pay: PAYDAY, gift: 0 }; this.v = 0; }
+  constructor(app) { this.app = app; this.s = { on: [], next: 0, seq: 1, pay: PAYDAY, gift: 0, order: '', at: null }; this.v = 0; }
   get os() { return this.app.phone?.os; }
   get max() { return COUNT[Math.min(6, this.app.fort?.s.tier | 0)] || 0; }
   get wages() { return this.s.on.reduce((n, g) => n + RANKS[g.rank].wage, 0); }
@@ -33,7 +40,34 @@ export class GuardRoll {
   load(d) {
     const s = this.s = { on: [], next: num(d?.next, 0, EVERY, 0), seq: num(d?.seq, 1, 1e9, 1) | 0, pay: num(d?.pay, 0, PAYDAY, PAYDAY), gift: d?.gift ? 1 : 0 }, seen = new Set(); let out = 0;
     for (const q of Array.isArray(d?.on) ? d.on : []) { if (s.on.length >= 24) break; const n = num(q?.n, 1, 1e9, 0) | 0; if (!n || seen.has(n)) continue; seen.add(n); const o = q.out && out < OUT ? 1 : 0; out += o; s.on.push({ n, name: String(q.name || 'Guard').replace(/[^\p{L}\p{N} .'-]/gu, '').slice(0, 24) || 'Guard', rank: num(q.rank, 0, 3, 0) | 0, xp: num(q.xp, 0, 1e6, 0), out: o, got: num(q.got, 0, 1e12, 0), late: num(q.late, 0, 9, 0) | 0 }); s.seq = Math.max(s.seq, n + 1); }
-    this.v++;
+    s.order = out ? 'follow' : ''; s.at = null; this.v++;
+  }
+  // ---------------------------------------------------------------- orders
+  get order() { return this.outside.length ? (this.s.order || 'follow') : ''; }
+  command(id) {
+    const s = this.s, app = this.app, p = app.player.pos, T = (a, b) => app.hud?.toast?.(a, b);
+    if (!s.on.length) { T('The Guard', app.fort?.owned ? 'Nobody is on the roll yet. Open Crew on your phone.' : 'Guards serve at the Fortress. Build it first.'); return false; }
+    if (id === 'follow') { let n = this.outside.length; if (!n || s.order === 'home') for (const g of s.on.filter(g => !g.out).sort((a, b) => b.rank - a.rank || a.n - b.n)) { if (n >= OUT) break; g.out = 1; n++; } s.order = 'follow'; s.at = null; T('The Guard', n === 1 ? 'One guard flies with you.' : `${n} guards fly with you.`); }
+    else if (!this.outside.length) { T('The Guard', 'None of them is with you. Call them first.'); return false; }
+    else if (id === 'hold') { s.order = 'hold'; s.at = [p.x, p.y, p.z, app.player.mode === 'ground' ? 0 : 1]; T('The Guard', 'They hold this place until you call them.'); }
+    else if (id === 'home') { s.order = 'home'; s.at = null; T('The Guard', 'They fly home to the Fortress.'); }
+    else return false;
+    this.v++; app.audio?.ui?.('tap'); return true;
+  }
+  /* one of them has reached home (sim/guards.js says so) */
+  home(g) { g.out = 0; this.v++; if (!this.outside.length) { this.s.order = ''; this.os?.save(); } }
+  /* the key: a tap calls them or sends them home, holding it opens the wheel */
+  keys(dt, input) {
+    const app = this.app; if (!this.s.on.length || app.phone?.isOpen || app.saga?.scene || app.menu?.screen || app.trial?.on) { this.wheel = null; this.held = 0; this._hud(); return; }
+    const d = input.down('guards') || input.pressed('guards'); if (d) { this.held = (this.held || 0) + dt; if (this.held > 0.28 && !this.wheel) this.wheel = { x: 0, y: 0, i: Math.max(0, ORDERS.findIndex(o => o.id === this.order)) }; }
+    if (this.wheel) { const W = this.wheel, n = ORDERS.length; W.x = cl(W.x + input.look.x * -9, -1, 1); W.y = cl(W.y + input.look.y * -9, -1, 1); input.look.x = input.look.y = 0; if (Math.hypot(W.x, W.y) > 0.35) { const a = (Math.atan2(W.x, W.y) + 6.2832) % 6.2832, i = Math.round(a / 6.2832 * n) % n; if (i !== W.i) { W.i = i; app.audio?.ui?.('tap'); } } }
+    if (!d && this.held > 0) { if (this.wheel) { const o = ORDERS[this.wheel.i]; this.wheel = null; this.command(o.id); } else this.command(this.order === 'follow' ? 'home' : 'follow'); this.held = 0; }
+    this._hud();
+  }
+  _hud() {
+    const app = this.app, W = this.wheel; if (!this.we) { if (!W || !app.hud?.root) return; this.we = document.createElement('div'); this.we.className = 'hud-wheel'; app.hud.root.append(this.we); }
+    const w = W ? 'w' + W.i : ''; if (w === this._w) return; this._w = w; this.we.style.display = W ? 'block' : 'none'; const n = ORDERS.length;
+    if (W) this.we.innerHTML = ORDERS.map((o, i) => { const a = i / n * 6.2832; return `<i class="${i === W.i ? 'on' : ''}" style="left:${50 + 34 * Math.sin(a)}%;top:${50 - 34 * Math.cos(a)}%"><b>${o.icon}</b></i>`; }).join('') + `<span>${ORDERS[W.i].name}<small>${ORDERS[W.i].text}</small></span>`;
   }
   // ---------------------------------------------------------------- hiring
   why() { const f = this.app.fort; if (!f?.owned) return 'Guards serve at the Fortress. Build it first.'; if (this.s.on.length >= this.max) return this.max >= 24 ? 'Twenty-four guards: the Fortress is full.' : `The Fortress holds ${this.max} guards at this tier. A bigger one holds more.`; if (this.s.next > 0) return `No recruit at the gate. The next one comes in ${Math.max(1, Math.ceil(this.s.next / 60))} min.`; return ''; }

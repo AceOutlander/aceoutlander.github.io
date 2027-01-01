@@ -4,7 +4,7 @@ import { params } from './config.js';
 import { maps, label } from './keys.js';
 
 // Which key does what lives in keys.js: he can change every one of them in the settings.
-const BUTTONS = ['ascend', 'descend', 'boost', 'walk', 'punch', 'heat', 'grab', 'slam', 'stare', 'arrest', 'speak', 'block', 'phone', 'map', 'later', 'weather', 'mute', 'power', 'nextpower', 'gear', 'helmet', 'photo', 'pause', 'scan',
+const BUTTONS = ['ascend', 'descend', 'boost', 'walk', 'punch', 'heat', 'grab', 'slam', 'stare', 'arrest', 'speak', 'block', 'phone', 'map', 'later', 'weather', 'mute', 'power', 'nextpower', 'gear', 'guards', 'helmet', 'photo', 'pause', 'scan',
   'opt1', 'opt2', 'opt3', 'opt4', 'confirm', 'cancel', 'up', 'down', 'leftTap', 'rightTap'];
 export class Input {
   constructor(canvas) {
