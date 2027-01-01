@@ -85,19 +85,20 @@ export class Snapshots {
   /* While he plays: what is hidden or out of sight gets its programs a few things at a time. They are drawn into a picture nobody sees (the real one is drawn
      right after it), the game's own view (photos ask for theirs when they are taken, and wait). gfx/background.js makes sure that no such picture takes long: one new program text in a frame. */
   trickle(dtMs) {
-    const app = this.app, B = app.background, T = this._tr || (this._tr = { list: null, i: 0, batch: null, tries: 0, at: 0, done: new WeakSet(), phase: 0, size: 24, wait: 0, n: 0, frames: 0, t0: performance.now() });
+    const app = this.app, B = app.background, T = this._tr || (this._tr = { list: null, i: 0, batch: null, tries: 0, at: 0, done: new WeakSet(), phase: 0, size: 8, wait: 0, n: 0, frames: 0, t0: performance.now() });
     if (!B || !app.playing || app.paused || dtMs > 45 || performance.now() - T.t0 < 2500) return null; if (T.wait > 0) { T.wait--; return null; }
     if (!T.batch) {
       if (!T.list || T.i >= T.list.length) { if (performance.now() < T.at) return null; const L = T.list = []; app.gfx.scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !T.done.has(o)) L.push(o); }); T.i = 0; T.at = performance.now() + 4000; if (!L.length) { if (!T.idle) { T.idle = true; T.ms = Math.round(performance.now() - T.t0); } return null; } T.idle = false; }
-      T.batch = T.list.slice(T.i, T.i + T.size); T.i += T.size; T.tries = 0; T.phase = 0;
+      /* as many as are light together: big models go a few at a time */ { const b = T.batch = []; let w = 0; while (T.i < T.list.length && b.length < T.size && w < 30000) { const o = T.list[T.i++]; b.push(o); w += 400 + (o.geometry?.attributes?.position?.count || 0); } } T.tries = 0; T.phase = 0;
     }
     const touched = [], keep = (o, k) => touched.push([o, k, o[k]]);
     for (const o of T.batch) { if (!o.parent) continue; if (!o.visible) { keep(o, 'visible'); o.visible = true; } if (o.frustumCulled) { keep(o, 'frustumCulled'); o.frustumCulled = false; } if (o.isInstancedMesh && o.count === 0) { keep(o, 'count'); o.count = 1; } const g = o.geometry; if (g && g.isInstancedBufferGeometry && g.instanceCount === 0) { touched.push([g, 'instanceCount', 0]); g.instanceCount = 1; } for (let p = o.parent; p; p = p.parent) if (!p.visible) { keep(p, 'visible'); p.visible = true; } }
     const m0 = B.missed, k0 = B.made; T.frames++;
     return () => {
-      try { app.gfx.pipeline.render(); } finally { for (let i = touched.length - 1; i >= 0; i--) touched[i][0][touched[i][1]] = touched[i][2]; }
+      const t0 = performance.now(), names = T.batch; let ms = 0; try { app.gfx.pipeline.render(); } finally { ms = performance.now() - t0 - (T.usual || 0); T.usual = T.usual === undefined ? performance.now() - t0 : Math.min(T.usual, performance.now() - t0); if (ms > 40) (T.slow ||= []).push([Math.round(ms), names.length, names.slice(0, 40).map(o => o.name || o.parent?.name || o.type).filter((v, i, a) => a.indexOf(v) === i).slice(0, 8).join(',')]); for (let i = touched.length - 1; i >= 0; i--) touched[i][0][touched[i][1]] = touched[i][2]; }
       const clean = B.missed === m0 && B.made === k0 && !B.later.length;
-      if (clean || ++T.tries > 300) { if (clean && T.tries === 0 && T.size < 192) T.size *= 2; else if (T.tries > 6 && T.size > 6) T.size = Math.max(6, T.size >> 1); for (const o of T.batch) T.done.add(o); T.n += T.batch.length; T.batch = null; }
+      if (ms > 16) T.size = Math.max(3, T.size >> 2);          /* that one was heavy: fewer next time */
+      if (clean || ++T.tries > 300) { if (clean && T.tries === 0 && ms < 7 && T.size < 96) T.size *= 2; else if (T.tries > 6 && T.size > 6) T.size = Math.max(6, T.size >> 1); for (const o of T.batch) T.done.add(o); T.n += T.batch.length; T.batch = null; }
       else T.wait = B.waiting && B.made === k0 ? 3 : 1;          /* only waiting for the graphics card: no need to draw again at once */
     };
   }
