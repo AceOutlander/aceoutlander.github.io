@@ -143,6 +143,7 @@ export class Gfx {
       scenePass.name = 'Scene';
       if (p.ao) {
         const aoPass = ao(prePassDepth, prePassNormal, camera);
+        /* every new surface asks for the shading once more, and the engine would then throw its program away and make the same one again */ { const setup = aoPass.setup; let done = null; aoPass.setup = function (b) { return done || (done = setup.call(this, b)); }; }
         aoPass.resolutionScale = p.aoScale;
         aoPass.radius.value = 0.9;
         aoPass.thickness.value = 1.2;

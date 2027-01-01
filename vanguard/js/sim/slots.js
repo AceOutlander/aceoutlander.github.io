@@ -2,6 +2,7 @@
 // save (localStorage, sim/progress.js), which stays as it always was. A save holds everything the running save holds,
 // and also where he stood, the hour, who was after him, and what was broken in the city. Loading one puts it in the place
 // of the running save and starts the page again, so nothing of the old hour is left behind.
+import { Shrink } from '../gfx/shrink.js';
 import { KEY } from './progress.js';
 import { short } from '../phone/osui.js';
 
@@ -18,6 +19,8 @@ export class Slots {
     /* every hole he makes in a wall is written down, so that a save can make it again */
     const D = app.destruction, hit = D.wallHit.bind(D); D.wallHit = (box, x, y, z, nx, ny, nz, o = {}) => { const f = hit(box, x, y, z, nx, ny, nz, o); if (f && !this.replaying && (o.radius || 1.5) > 0.9) { this.hits.push([r2(x), r2(y), r2(z), r2(nx), r2(nz), r2(o.radius || 1.5), r2(o.depth || 0.8), r2(o.shatter || 0)]); if (this.hits.length > 260) this.hits.shift(); } return f; };
     this.first = app.props ? app.props.list.map(p => [p, p.type, p.x, p.z]) : [];
+    /* which of the fifty thousand things in the city are not where they were: noted as it happens, so that a save need not go and look at each */
+    this.moved = new Set(); this.look = 0; const P = app.props; if (P) { this.first.forEach((q, i) => { q[0].si = i; }); for (const k of ['remove', 'free', '_settle', 'restore']) { const f = P[k]; if (typeof f === 'function') P[k] = (p, ...a) => { const r = f.call(P, p, ...a); if (p?.si !== undefined) this.moved.add(p.si); return r; }; } }
   }
   get on() { return this.app.progress.on; }
 
@@ -29,6 +32,8 @@ export class Slots {
   async remove(id) { this.mem.delete(id); await this._do('readwrite', o => o.delete(id)); await this.refresh(); }
   // what the menu shows: everything but the bulk of it
   async refresh() { const L = (await this.db) ? await this._do('readonly', o => o.getAll()) || [] : [...this.mem.values()]; this.list = L.map(({ data, world, ...h }) => { void data; void world; return h; }); return this.list; }
+  // one was added or written over: the others need not be read again for that
+  _listed({ data, world, ...h }) { void data; void world; const i = this.list.findIndex(q => q.id === h.id); if (i >= 0) this.list[i] = h; else { this.list.push(h); this.list.sort((a, b) => a.id < b.id ? -1 : 1); } }
   slot(id) { return this.list.find(s => s.id === id) || null; }
   get autos() { return this.list.filter(s => s.kind === 'auto').sort((a, b) => b.at - a.at); }
   get steps() { return this.list.filter(s => s.kind === 'step').sort((a, b) => b.pt - a.pt); }
@@ -36,7 +41,7 @@ export class Slots {
   // ---------------------------------------------------------------- making one
   _world() {
     const a = this.app, p = a.player, D = a.daytime, B = a.buildings, falls = a.collapse.falls.filter(F => F.b).map(F => [F.b.index, r2(F.x), r2(F.cut), r2(F.z), r2(F.lx), r2(F.lz)]), props = [];
-    for (let i = 0; i < this.first.length && props.length < 320; i++) { const [q, t, x, z] = this.first[i]; if (q.dead) props.push([i, t, r2(x), r2(z), 0]); else if (q.st === 1 || q.st === 2) props.push([i, t, r2(x), r2(z), 1, r2(q.x), r2(q.y), r2(q.z), ...[q.q.x, q.q.y, q.q.z, q.q.w].map(v => +v.toFixed(3)), q.lo > 0 ? r2(q.lo) : 0]); } void B;
+    for (const i of [...this.moved].sort((m, n) => m - n)) { if (props.length >= 320) break; const [q, t, x, z] = this.first[i]; if (q.dead) props.push([i, t, r2(x), r2(z), 0]); else if (q.st === 1 || q.st === 2) props.push([i, t, r2(x), r2(z), 1, r2(q.x), r2(q.y), r2(q.z), ...[q.q.x, q.q.y, q.q.z, q.q.w].map(v => +v.toFixed(3)), q.lo > 0 ? r2(q.lo) : 0]); } void B;
     return { x: r2(p.pos.x), y: r2(p.pos.y), z: r2(p.pos.z), mode: p.mode, yaw: r2(p.yaw), cy: r2(a.cam.yaw), cp: r2(a.cam.pitch), hour: +D.hour.toFixed(3), day: D.day, threat: Math.round(a.escalation?.threat || 0), falls, hits: this.hits.slice(), props };
   }
   _make(id, kind, why, shot = '') {
@@ -45,12 +50,15 @@ export class Slots {
   }
   // the picture is taken straight after a frame was drawn, while the canvas still holds it
   shot() { return new Promise(ok => { this.wait.push(ok); setTimeout(() => ok(this.pic || ''), 1500); }); }
+  // It is made small on the graphics card and packed on another thread: the game does not stand still for it.
   after() {
-    if (!this.wait.length) return; const src = this.app.gfx.renderer.domElement, c = this.cv || (this.cv = Object.assign(document.createElement('canvas'), { width: 480, height: 270 })), k = Math.min(src.width / 16, src.height / 9), w = k * 16, h = k * 9;
-    try { c.getContext('2d').drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, 480, 270); this.pic = c.toDataURL('image/jpeg', 0.74); } catch { /* no picture then */ } for (const f of this.wait.splice(0)) f(this.pic || '');
+    if (!this.wait.length) return; const who = this.wait.splice(0), G = this.app.gfx, tell = () => { for (const f of who) f(this.pic || ''); }, small = this.shrink || (this.shrink = new Shrink(G.renderer));
+    const big = async () => { const src = G.renderer.domElement, k = Math.min(src.width / 16, src.height / 9), w = Math.round(k * 16), h = Math.round(k * 9), b = await createImageBitmap(src, Math.round((src.width - w) / 2), Math.round((src.height - h) / 2), w, h, { resizeWidth: 480, resizeHeight: 270, resizeQuality: 'medium' }), c = new OffscreenCanvas(480, 270); c.getContext('bitmaprenderer').transferFromImageBitmap(b); return c; };          /* without WebGPU */
+    const pack = async c => { const B = await c.convertToBlob({ type: 'image/jpeg', quality: 0.74 }); this.pic = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(B); }); };
+    (G.isWebGPU ? small.take(480, 270).then(d => { const c = new OffscreenCanvas(480, 270); c.getContext('2d').putImageData(d, 0, 0); return c; }) : big()).then(pack).catch(e => { console.warn('save picture', e); this.pic = null; }).then(tell);
   }
   async save(id, why = '', kind = 'own') {
-    if (!this.on) return 'Saving is off.'; try { const s = this._make(id, kind, why, kind === 'step' ? '' : await this.shot()); await this._put(s); if (kind === 'own') this.app.progress.save(); await this.refresh(); return ''; } catch (e) { console.warn('save', e); return 'There is no room left in this browser for another save.'; }
+    if (!this.on) return 'Saving is off.'; try { const s = this._make(id, kind, why, kind === 'step' ? '' : await this.shot()); await this._put(s); if (kind === 'own') this.app.progress.save(); this._listed(s); return ''; } catch (e) { console.warn('save', e); return 'There is no room left in this browser for another save.'; }
   }
   async auto(why) {
     if (!this.on || this.busy) return; this.busy = true; this.autoT = EVERY; const L = this.autos, used = new Set(L.map(s => s.id)); let id = null; for (let i = 0; i < AUTOS; i++) if (!used.has('a' + i)) { id = 'a' + i; break; } id = id || L[L.length - 1].id; const e = await this.save(id, why, 'auto'); this.busy = false; if (!e) this._sign(); return e;
@@ -66,6 +74,8 @@ export class Slots {
     try { localStorage.setItem(KEY, s.data); } catch { return 'There is no room left in this browser.'; } try { sessionStorage.setItem(RESUME, JSON.stringify(s.world)); } catch { /* he starts at home then */ }
     this.app.progress.gone = true; this.loads++; if (!o.stay) { const u = new URL(location.href); u.searchParams.delete('intro'); setTimeout(() => location.replace(u.toString()), 60); } return '';
   }
+  // the page has to start again by itself (core/keeper.js): everything is kept, and he comes back where he is now
+  keepPlace() { if (!this.on) return; this.app.progress.save(); try { sessionStorage.setItem(RESUME, JSON.stringify(this._world())); } catch { /* he starts at home then */ } }
   // how far back it would go, in minutes; 0 when there is nothing to go back to
   get undo() { const now = this.app.progress.time, L = this.steps.filter(s => s.pt < now - 20); if (!L.length) return null; const s = L.find(q => q.pt <= now - 290) || L[L.length - 1]; return { id: s.id, min: Math.max(1, Math.round((now - s.pt) / 60)) }; }
 
@@ -94,7 +104,7 @@ export class Slots {
     const a = this.app, arr = v => Array.isArray(v) ? v : [], hush = new Proxy({}, { get: (_, k) => k === 'ready' ? false : noop }), keep = [a.audio, a.particles, a.rep.report, a.crowd?.alarm, a.debris?.spawn, a.destruction.startFire, a.cam.addShake]; this.replaying = true; a.collapse._crush = noop; if (a.props) a.props.unhang = noop;          /* nobody is hurt twice, and what hung on the wall is in the list below */ a.audio = hush; a.particles = hush; a.rep.report = noop; if (a.crowd) a.crowd.alarm = noop; if (a.debris) a.debris.spawn = noop; a.destruction.startFire = noop; a.cam.addShake = noop;
     try {
       for (const h of arr(w.hits).slice(-260)) { if (!arr(h).every(Number.isFinite) || h.length < 8) continue; const [x, y, z, nx, nz, r, d, s] = h, box = a.solids.boxAt(x - nx * 0.4, y, z - nz * 0.4) || a.solids.boxAt(x - nx * 1.2, y, z - nz * 1.2); if (box?.ref?.type !== 'building' || box.ref.b?.down) continue; a.destruction.wallHit(box, x, y, z, nx, 0, nz, { radius: Math.min(9, r), depth: Math.min(6, d), shatter: Math.min(40, s), debris: 0, light: true }); this.hits.push(h); }
-      for (const f of arr(w.falls).slice(-12)) { const b = a.buildings.list.find(q => q.index === f[0]); if (!b || b.down || b.immune || !f.every(Number.isFinite)) continue; const st = a.collapse._state(b); st.x = f[1]; st.y = f[2]; st.z = f[3]; st.nx = f[4]; st.nz = f[5]; st.heat = 0; a.collapse.start(b, st); const F = a.collapse.falls.at(-1); if (F?.b !== b) continue; F.people = 0; F.street = 0; for (let i = 0; i < 1500 && !F.done; i++) { a.collapse._fall(F, 1 / 30); F.street = 0; } if (!F.done) { F.street = 0; a.collapse._end(F); } F.smoke = 0; F.heat = 0; }
+      for (const f of arr(w.falls).slice(-12)) { const b = a.buildings.list.find(q => q.index === f[0]); if (!b || b.down || b.immune || !f.every(Number.isFinite)) continue; const st = a.collapse._state(b); st.x = f[1]; st.y = f[2]; st.z = f[3]; st.nx = f[4]; st.nz = f[5]; st.heat = 0; a.collapse.start(b, st); const F = a.collapse.falls.at(-1); if (F?.b !== b) continue; F.people = 0; F.street = 0; for (let i = 0; i < 1500 && !F.done; i++) { a.collapse._fall(F, 1 / 30); F.street = 0; } if (!F.done) { F.street = 0; a.collapse._end(F, true); } a.collapse._work(1e9); F.smoke = 0; F.heat = 0; }
       a.collapse.dirty = true; const P = a.props, set = new Set();
       if (P) for (const q of arr(w.props).slice(0, 320)) { const o = this.first[q[0]]; if (o) set.add(o[0]); if (!o || o[1] !== q[1] || Math.hypot(o[2] - q[2], o[3] - q[3]) > 1 || o[0].dead) continue; const p = o[0]; if (!q[4]) { P.remove(p); continue; } if (!q.slice(5, 12).every(Number.isFinite)) continue; if (p.st === 0 && p.pole && q[12] > 0) { P.strike(p, p.x, p.y + 0.5, p.z, 60, 2, 0, { quiet: true, snap: true }); if (p.dead) continue; } if (p.body || p.st === 1) P._settle(p); P._ungrid(p); p.x = q[5]; p.y = q[6]; p.z = q[7]; for (const F of a.collapse.falls) if (Math.abs(p.x - F.hx) < F.X && Math.abs(p.z - F.hz) < F.Z) p.y = Math.min(p.y, Math.max(p.y > F.stump + 0.5 ? F.stump : 0, F.h(p.x, p.z)) + 1.2);          /* saved while it was still coming down: it lies on the hill now */ P.restore(p, { q: q.slice(8, 12) }); P._grid(p); }
       /* what stood on a roof that is gone is gone too, unless the save says where it lies */
@@ -104,7 +114,7 @@ export class Slots {
 
   // ---------------------------------------------------------------- once a frame
   step(dt) {
-    const a = this.app; if (!this.on || !a.playing || a.titleMode || a.paused) return;
+    const a = this.app; if (!this.on || !a.playing || a.titleMode || a.paused) return; for (let k = 0; k < 120 && this.first.length; k++) { const i = this.look = (this.look + 1) % this.first.length, p = this.first[i][0]; if (p.dead || p.st === 1 || p.st === 2) this.moved.add(i); }          /* and a slow look round, in case one moved without a word */
     if ((this.stepT -= dt) <= 0) { this.stepT = STEP; const L = this.steps, id = L.length >= STEPS ? L[L.length - 1].id : 's' + [0, 1, 2, 3, 4, 5, 6, 7].find(i => !L.some(s => s.id === 's' + i)); this._later(() => this.save(id, '', 'step')); }
     const R = a.rival, now = { duel: !!R?.fighting, cond: !!a.conductor?.busy, plane: !!(a.airliners?.ev && a.airliners.ev.state !== 'over'), army: (a.escalation?.level || 0) >= 3, bowl: !!a.stadium?.foe, silo: !!a.silo?.live, siege: !!a.siege?.on }, why = { duel: 'Before the fight', cond: 'Before the Conductor', plane: 'A plane in trouble', army: 'The army is coming', bowl: 'Attack at the Bowl', silo: 'The missile', siege: 'The Fortress is attacked' };
     for (const k in now) { if (now[k] && !this.was[k] && this.autoT < EVERY - 25) this._later(() => this.auto(why[k])); this.was[k] = now[k]; }

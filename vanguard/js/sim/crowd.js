@@ -427,7 +427,7 @@ export class Crowd {
   // the street forgets: nobody runs, hides or films any more
   calm() { this._alarms.length = 0; for (const ag of this.list) { ag.seen = 0; ag.fleeAfter = false; if (ag.kind || (ag.state !== S.FLEE && ag.state !== S.COWER && ag.state !== S.WATCH && ag.state !== S.FROZEN)) continue; ag.filming = false; if (ag.b) { ag.state = S.WALK; ag.t = 8 + this.rng() * 10; this._gait(ag); } } }
 
-  alarm(x, z, radius, level = 1) { if (this.app.mine?.hush(x, z)) return; this._alarms.push({ x, z, radius, level }); this.app.traffic?.alarm(x, z, radius, level); }
+  alarm(x, z, radius, level = 1) { if (this.app.mine?.hush(x, z)) return; this._alarms.push({ x, z, radius, level, k: 0, of: radius > 80 ? 10 : 1 });          /* a big one reaches hundreds of people: a tenth of them in each step, everybody within a sixth of a second */ this.app.traffic?.alarm(x, z, radius, level); }
 
   _nextTarget(ag) {
     // reached corner ag.to: go on round the block, or cross to the neighbouring block
@@ -484,9 +484,12 @@ export class Crowd {
     const hero = app.player, hx = hero.pos.x, hy = hero.pos.y, hz = hero.pos.z;
     // spatial grid for keeping apart
     const grid = this.grid, cell = this.cell;
-    grid.clear();
+    /* only who has stepped into another square is moved: all the lists anew sixty times a second had to be swept up again */
+    const was = this._was || (this._was = []); let same = was.length === list.length; for (let i = 0; same && i < was.length; i++) same = was[i] === list[i];
+    if (!same || grid.size > 4000) { grid.clear(); was.length = 0; for (const ag of list) { ag.gk = undefined; was.push(ag); } }
     for (const ag of list) {
-      const key = Math.floor(ag.x / cell) * 4096 + Math.floor(ag.z / cell);
+      const key = Math.floor(ag.x / cell) * 4096 + Math.floor(ag.z / cell); if (ag.gk === key) continue;
+      if (ag.gk !== undefined) { const o = grid.get(ag.gk), n = o ? o.indexOf(ag) : -1; if (n >= 0) { o[n] = o[o.length - 1]; o.pop(); } } ag.gk = key;
       let c = grid.get(key); if (!c) grid.set(key, c = []);
       c.push(ag);
     }
@@ -501,7 +504,7 @@ export class Crowd {
       // ---- alarms ----
       for (const al of alarms) {
         const d = Math.hypot(ag.x - al.x, ag.z - al.z);
-        if (d > al.radius) continue;
+        if (d > al.radius || al.of > 1 && (ag.id + al.k) % al.of) continue;
         ag.fx = al.x; ag.fz = al.z; ag.alarm = Math.max(ag.alarm, al.level);
         if (ag.shop && ag.state === S.INDOOR) { this._bolt(ag, al.level, d < al.radius * 0.3); continue; }
         if (ag.shop && ag.state === S.COWER) { ag.t = Math.max(ag.t, 5); continue; }
@@ -579,7 +582,7 @@ export class Crowd {
       if (ag.kit) P.indoor[ag.id] = ag.kit + 1; else if (ag.shop || P.indoor[ag.id] > 0) { const v = ag.shop && this.app.shops._inside(ag.shop, ag.x, ag.y, ag.z) ? 1 : 0; P.indoor[ag.id] += Math.sign(v - P.indoor[ag.id]) * Math.min(Math.abs(v - P.indoor[ag.id]), dt * 5); }
       P.place(ag.id, ag.x, ag.y, ag.z, ag.yaw);
     }
-    alarms.length = 0;
+    { let n = 0; for (const al of alarms) if (++al.k < al.of) alarms[n++] = al; alarms.length = n; }
     if (this._gone.length) { for (const ag of this._gone) this.remove(ag); this._gone.length = 0; }
   }
 

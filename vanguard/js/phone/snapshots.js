@@ -99,6 +99,13 @@ export class Snapshots {
     this.warmMs = this.lastMs; this.taken = 0; this.worstMs = 0;
   }
 
+  /* what is only there once the first pictures are done: the shops of the street he starts in, the police, his gear */
+  async warmLate() {
+    const app = this.app, B = app.background, c = app.gfx.camera, frames = n => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); }), t0 = performance.now(); if (this._stop) return;
+    while (performance.now() - t0 < 2500 && app.shops?.stream?.(app.player.pos.x, app.player.pos.z, 12, 60)) await frames(1);
+    app.warming = true; await frames(3); app.warming = false; await B?.settled(8000); if (this._stop) return; const undo = this.openAll(); let shot; try { shot = this._take({ camera: { position: c.position, quaternion: c.quaternion }, fov: 50, shake: 0.5, kind: 'warm' }); } finally { undo(); } await shot; await B?.settled(8000); this.taken = 0;
+  }
+
   // half-float channel -> display byte, with exposure and the film curve the game itself uses
   _lut() {
     const exp = this.app.gfx.exposure.value;
@@ -117,8 +124,10 @@ export class Snapshots {
   frame() {
     const app = this.app;
     if (this.selfieOn) this._selfieFrame();
-    if (this.busy || !this.queue.length || this.queue[0].at > app.time) return;
-    const job = this.queue.shift();
+    if (this.busy || !this.queue.length) return; const C = app.collapse, falling = C && (C.jobs.length > 0 || C.falls.some(F => !F.done) || [...C.weak].some(b => b.fall?.s > 0.2 && b.fall.quiet < 4));          /* a picture is the whole street drawn once more: not while a building comes down. It is taken when the dust has settled, or after 25 seconds */
+    const n = this.queue.findIndex(q => q.at <= app.time && !(falling && app.time < q.at + 25)); if (n < 0) return;
+    /* and not in a frame that is late already: two seconds is long enough to find a better one */ const now = performance.now(), dt = now - (this._at || now); this._at = now; this._mean = (this._mean || dt) + (dt - (this._mean || dt)) * 0.1; if (app.time < this.queue[n].at + 2 + (falling ? 25 : 0) && (dt > this._mean * 1.1 || dt > 40)) return;
+    const job = this.queue.splice(n, 1)[0];
     this.busy = true;
     this._take(job).catch(e => console.error(e)).finally(() => { this.busy = false; });
   }
@@ -140,9 +149,10 @@ export class Snapshots {
     const prev = r.getRenderTarget();
     // the shadow maps belong to the game's own camera and are fresh: a photo uses them as they are
     const sh = (app.gfx.csm?.lights || []).map(l => { const s = l.shadow, k = [s, s.autoUpdate, s.needsUpdate]; s.autoUpdate = s.needsUpdate = false; return k; });
-    r.setRenderTarget(this.rt); r.render(app.gfx.scene, cam); r.setRenderTarget(prev);
+    const BG = app.background, m0 = BG?.missed; r.setRenderTarget(this.rt); if (BG) BG.photo = true; try { r.render(app.gfx.scene, cam); } finally { if (BG) BG.photo = false; } r.setRenderTarget(prev);
     for (const [s, a, n] of sh) { s.autoUpdate = a; s.needsUpdate = n; }
     app.hero.root.visible = hv;
+    if (BG && BG.missed > m0 && job.kind !== 'warm' && (job.tries = (job.tries || 0) + 1) < 60) { this.queue.push({ ...job, camera: { position: cam.position.clone(), quaternion: cam.quaternion.clone() }, fov: cam.fov, at: app.time + 0.15 + 0.03 * BG.later.length }); return; }          /* something in it was not ready to be drawn: once more in a moment, from the same place */
     this.lastMs = this.renderMs = performance.now() - t0;
     const buf = await r.readRenderTargetPixelsAsync(this.rt, 0, 0, W, H);
     const t1 = performance.now(); this.readMs = t1 - t0 - this.renderMs;

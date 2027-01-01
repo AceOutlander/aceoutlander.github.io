@@ -18,7 +18,7 @@ export class Broadcast {
   skip() { if (this.live) return false; const n = this.cards[1] ? 1 : this.cards[0] ? 0 : -1; if (n < 0) return false; const now = this.cutT > 0 ? this.cutTo : -1; this.cutTo = this.cards[1] && now === 1 ? 0 : this.cards[1] && now === 0 ? 1 : n; this.cutT = 20; this.arm = 0; this.scr.cut.value = this.cutTo; return true; }
   story(item) {
     if (this.live && this.live.on) { this.tickDirty = true; return; }
-    const big = !!item.ev, slot = this.next; if (!big && this.cutT > 0) return; this.next ^= 1; this.cards[slot] = { item, img: item.ev?.snapshot || null, big }; this._card(slot); this._ticker(); this.dirty = true; if (big) { this.cutTo = slot; this.cutT = 26; this.arm = 0.4; }
+    const big = !!item.ev, slot = this.next; if (!big && this.cutT > 0) return; this.next ^= 1; this.cards[slot] = { item, img: item.ev?.snapshot || null, big }; this.todo = [() => this._card(slot), () => this._ticker()]; if (big) { this.cutTo = slot; this.cutT = 26; this.arm = 0.4; }
   }
   // the picture arrives a moment after the words
   attach(ev, img) { this.app.progress?.picture(ev, img); for (let i = 0; i < 2; i++) { const c = this.cards[i]; if (c && c.item.ev === ev) { c.img = img; this._card(i); this.dirty = true; } } }
@@ -53,6 +53,7 @@ export class Broadcast {
     for (let row = 0; row < ROWS; row++) { g.save(); g.beginPath(); g.rect(0, y0 + row * TH, W, TH); g.clip(); for (const [t, X] of parts) { g.fillStyle = '#d62828'; g.fillRect(X - row * W - 30, y0 + row * TH + TH / 2 - 6, 12, 12); g.fillStyle = '#e8eaee'; g.fillText(t, X - row * W, y0 + row * TH + TH / 2 + 2); } g.restore(); }
   }
   update(dt) {
+    if (this.todo?.length && !(this.app.collapse?.fresh > 0)) { this.todo.shift()(); this.dirty = true; }          /* one drawing in a step, never in the same one the thing happened in */
     this.wait -= dt; if (this.arm > 0 && (this.arm -= dt) <= 0) this.scr.cut.value = this.cutTo; if (this.live && this.cutTo !== undefined) this.scr.cut.value = this.cutTo;
     if (this.cutT > 0 && (this.cutT -= dt) <= 0 && !this.live) this.scr.cut.value = -1;
     if (this.dirty && this.wait <= 0) { this.dirty = false; this.wait = 0.5; this.scr.count.value = this.cards[1] ? 2 : this.cards[0] ? 1 : 0; this.scr.tex.needsUpdate = true; }

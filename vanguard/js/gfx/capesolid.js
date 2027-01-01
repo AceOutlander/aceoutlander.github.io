@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu';
 
 const PARTS = ['head', 'neck', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r', 'forearm_l', 'forearm_r', 'hand_l', 'hand_r', 'thumb2_l', 'thumb2_r', 'middle1_l', 'middle1_r', 'middle2_l', 'middle2_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r', 'pelvis', 'spine', 'spine1', 'spine2'], M = new THREE.Matrix4();
-let gx = 0, gy = 0, gz = 0, X = 0, Y = 0, Z = 0;
+const V = new Float64Array(8), O = new Float64Array(6);          /* the way out (0..2) and the place (3..5) of the last question asked: in one block, or every answer leaves a few numbers behind to be swept up */
 
 /* one block: where it lies in its own frame, how it stands now (M), the way back (I), and the way back as it was a step ago (J) */
 class Solid {
@@ -29,7 +29,7 @@ class Carried {
 function samp(S, x, y, z) {
   const fx = (x - S.ox) * S.qx, fy = (y - S.oy) * S.qy, fz = (z - S.oz) * S.qz; if (!(fx >= 0 && fy >= 0 && fz >= 0 && fx < S.nx - 1 && fy < S.ny - 1 && fz < S.nz - 1)) return 9;
   const ix = fx | 0, iy = fy | 0, iz = fz | 0, u = fx - ix, v = fy - iy, w = fz - iz, D = S.D, nx = S.nx, n2 = nx * S.ny, o = iz * n2 + iy * nx + ix, a = D[o], b = D[o + 1], c = D[o + nx], d = D[o + nx + 1], e = D[o + n2], f = D[o + n2 + 1], g = D[o + n2 + nx], h = D[o + n2 + nx + 1];
-  const ab = a + (b - a) * u, cd = c + (d - c) * u, ef = e + (f - e) * u, gh = g + (h - g) * u, p = ab + (cd - ab) * v, q = ef + (gh - ef) * v; gz = (q - p) * S.qz; gy = ((cd - ab) * (1 - w) + (gh - ef) * w) * S.qy; gx = (((b - a) * (1 - v) + (d - c) * v) * (1 - w) + ((f - e) * (1 - v) + (h - g) * v) * w) * S.qx; const l = 1 / (Math.sqrt(gx * gx + gy * gy + gz * gz) || 1); gx *= l; gy *= l; gz *= l; return (p + (q - p) * w) * 0.001;
+  const ab = a + (b - a) * u, cd = c + (d - c) * u, ef = e + (f - e) * u, gh = g + (h - g) * u, p = ab + (cd - ab) * v, q = ef + (gh - ef) * v; O[2] = (q - p) * S.qz; O[1] = ((cd - ab) * (1 - w) + (gh - ef) * w) * S.qy; O[0] = (((b - a) * (1 - v) + (d - c) * v) * (1 - w) + ((f - e) * (1 - v) + (h - g) * v) * w) * S.qx; const l = 1 / (Math.sqrt(O[0] * O[0] + O[1] * O[1] + O[2] * O[2]) || 1); O[0] *= l; O[1] *= l; O[2] *= l; return (p + (q - p) * w) * 0.001;
 }
 
 /* the same without the way out */
@@ -74,10 +74,11 @@ export class CapeSolids {
   settle() { for (const c of this.act) { c.J.set(c.I); c.isNew = false; const B = c.b; for (let r = 0; r < 3; r++) { B[r] += c.grow; B[r + 3] -= c.grow; } c.grow = 0; } }
 
   /* one point against one thing. (x, y, z) where it is, (a, b, c) where it was: true if it had to be moved, then (X, Y, Z) is the place. this.d: how far off it is */
-  _one(C, i, x, y, z, a, b, c, off, path) {
+  _one(C, i, path) {          /* V: x, y, z, a, b, c, off */
+    const x = V[0], y = V[1], z = V[2], a = V[3], b = V[4], c = V[5], off = V[6];
     const S = C.S, I = C.I, J = C.J, k = C.k; let lx = I[0] * x + I[1] * y + I[2] * z + I[3], ly = I[4] * x + I[5] * y + I[6] * z + I[7], lz = I[8] * x + I[9] * y + I[10] * z + I[11], d = dist(S, lx, ly, lz) * k; this.d = d;
     if (C.rim && d < 8) {          /* round the rim of the shield: the cloth comes out from under it, it does not climb over the edge */
-      const q = Math.abs(lx), top = 0.128 - 0.2 * q - 0.45 * q * q + Math.max(0, d) / k * 0.9 - 0.004; if (lz > top) { lz = top; d = samp(S, lx, ly, lz) * k; if (d >= off) { const m = C.M; X = m[0] * lx + m[1] * ly + m[2] * lz + m[3]; Y = m[4] * lx + m[5] * ly + m[6] * lz + m[7]; Z = m[8] * lx + m[9] * ly + m[10] * lz + m[11]; this.d = d; return true; } }
+      const q = Math.abs(lx), top = 0.128 - 0.2 * q - 0.45 * q * q + Math.max(0, d) / k * 0.9 - 0.004; if (lz > top) { lz = top; d = samp(S, lx, ly, lz) * k; if (d >= off) { const m = C.M; O[3] = m[0] * lx + m[1] * ly + m[2] * lz + m[3]; O[4] = m[4] * lx + m[5] * ly + m[6] * lz + m[7]; O[5] = m[8] * lx + m[9] * ly + m[10] * lz + m[11]; this.d = d; return true; } }
     }
     if (!path) { if (d >= off) return false; samp(S, lx, ly, lz); } else { if (C.soft && d >= off && d > this.far + C.grow && !this.tang[i]) return false;          /* it cannot have come through it */
       let ax, ay, az; const T = !C.soft || C.arm && this.ground || this.tang[i] ? 1 : 0;
@@ -91,16 +92,16 @@ export class CapeSolids {
           if (d0 > 8) { const f = (p, v, lo, e) => { if (Math.abs(v) < 1e-9) { if (p < lo || p > lo + e) t = 2; return; } let q = (lo - p) / v, r = (lo + e - p) / v; if (q > r) { const s = q; q = r; r = s; } if (q > t) t = q; if (r < t1) t1 = r; }; f(ax, vx, S.ox, S.ex); f(ay, vy, S.oy, S.ey); f(az, vz, S.oz, S.ez); if (t > t1) return false; t += 1e-6; }
           let hit = false, n = 0, e = 0; while (t <= t1 && n++ < 60) { e = dist(S, ax + vx * t, ay + vy * t, az + vz * t) * k; if (e < 0.002) { samp(S, ax + vx * t, ay + vy * t, az + vz * t); hit = true; break; } if (e > 8) e = 0.004; t += Math.max(e, C.rim ? 0.007 : 0.003) / (len || 1); }
           if (hit) {          /* it stops there, and slides on along the surface */
-            const nx = gx, ny = gy, nz = gz, hx = ax + vx * t, hy = ay + vy * t, hz = az + vz * t; let rx = lx - hx, ry = ly - hy, rz = lz - hz; const q = rx * nx + ry * ny + rz * nz; if (q < 0) { rx -= nx * q; ry -= ny * q; rz -= nz * q; } if (!T) { const m = this.mem, o = i * 3; m[o] = hx + nx * 0.004; m[o + 1] = hy + ny * 0.004; m[o + 2] = hz + nz * 0.004; this.memk[i] = C.id; }
-            const rl = Math.sqrt(rx * rx + ry * ry + rz * rz) * k, cut = rl > 0.05 ? 0.05 / rl : 1; lx = hx + rx * cut; ly = hy + ry * cut; lz = hz + rz * cut; for (let r = 0; r < 3; r++) { d = samp(S, lx, ly, lz) * k; if (d >= off - 0.0005) break; const s = (off - d) / k; lx += gx * s; ly += gy * s; lz += gz * s; } if (d < 0) { const s = off / k; lx = hx + nx * s; ly = hy + ny * s; lz = hz + nz * s; }
-            const m = C.M; X = m[0] * lx + m[1] * ly + m[2] * lz + m[3]; Y = m[4] * lx + m[5] * ly + m[6] * lz + m[7]; Z = m[8] * lx + m[9] * ly + m[10] * lz + m[11]; this.d = off; return true;
+            const nx = O[0], ny = O[1], nz = O[2], hx = ax + vx * t, hy = ay + vy * t, hz = az + vz * t; let rx = lx - hx, ry = ly - hy, rz = lz - hz; const q = rx * nx + ry * ny + rz * nz; if (q < 0) { rx -= nx * q; ry -= ny * q; rz -= nz * q; } if (!T) { const m = this.mem, o = i * 3; m[o] = hx + nx * 0.004; m[o + 1] = hy + ny * 0.004; m[o + 2] = hz + nz * 0.004; this.memk[i] = C.id; }
+            const rl = Math.sqrt(rx * rx + ry * ry + rz * rz) * k, cut = rl > 0.05 ? 0.05 / rl : 1; lx = hx + rx * cut; ly = hy + ry * cut; lz = hz + rz * cut; for (let r = 0; r < 3; r++) { d = samp(S, lx, ly, lz) * k; if (d >= off - 0.0005) break; const s = (off - d) / k; lx += O[0] * s; ly += O[1] * s; lz += O[2] * s; } if (d < 0) { const s = off / k; lx = hx + nx * s; ly = hy + ny * s; lz = hz + nz * s; }
+            const m = C.M; O[3] = m[0] * lx + m[1] * ly + m[2] * lz + m[3]; O[4] = m[4] * lx + m[5] * ly + m[6] * lz + m[7]; O[5] = m[8] * lx + m[9] * ly + m[10] * lz + m[11]; this.d = off; return true;
           }
         }
         if (d >= off) return false; d = samp(S, lx, ly, lz) * k;
       } else if (d >= off) return false; else samp(S, lx, ly, lz);
     }
-    for (let r = 0; r < 9; r++) { const s = (off - d) / k * (r > 2 ? 1.5 : 1); lx += gx * s; ly += gy * s; lz += gz * s; d = samp(S, lx, ly, lz) * k; if (d >= off - 0.0005) break; }
-    const m = C.M; X = m[0] * lx + m[1] * ly + m[2] * lz + m[3]; Y = m[4] * lx + m[5] * ly + m[6] * lz + m[7]; Z = m[8] * lx + m[9] * ly + m[10] * lz + m[11]; this.d = off; return true;
+    for (let r = 0; r < 9; r++) { const s = (off - d) / k * (r > 2 ? 1.5 : 1); lx += O[0] * s; ly += O[1] * s; lz += O[2] * s; d = samp(S, lx, ly, lz) * k; if (d >= off - 0.0005) break; }
+    const m = C.M; O[3] = m[0] * lx + m[1] * ly + m[2] * lz + m[3]; O[4] = m[4] * lx + m[5] * ly + m[6] * lz + m[7]; O[5] = m[8] * lx + m[9] * ly + m[10] * lz + m[11]; this.d = off; return true;
   }
 
   /** which things are near which points a..b of p: (or were on their way there from `from`): only those are looked at in the step */
@@ -120,7 +121,7 @@ export class CapeSolids {
       const off = rise ? off0 + rise[i % W] : off0, o = i * 3; let x = p[o], y = p[o + 1], z = p[o + 2], best = 9, soft = 9, any = 0, n0 = 0, n1 = 0; if (path) { const q = this.car, u = x - q[o], v = y - q[o + 1], w = z - q[o + 2]; this.far = Math.sqrt(u * u + v * v + w * w) + 0.002; } const ax = path ? from[o] : x, ay = path ? from[o + 1] : y, az = path ? from[o + 2] : z;
       for (let round = 0; round < 3; round++) {
         let hits = 0; const N0 = round ? n0 : M0, N1 = round ? n1 : M1;          /* the second time round only what is close by */ for (let h = 0; h < 2; h++) for (let m = h ? N1 : N0; m; m &= m - 1) {
-          const q = 31 - Math.clz32(m & -m), C = L[h ? q + 32 : q]; if (tuck && C.collar || first && !C.soft) continue; if (this._one(C, i, x, y, z, ax, ay, az, off, path)) { x = X; y = Y; z = Z; hits++; } const d = this.d; if (d < best) best = d; if (C.soft && d < soft) soft = d; if (d < 0.028) { if (h) n1 |= 1 << q; else n0 |= 1 << q; }
+          const q = 31 - Math.clz32(m & -m), C = L[h ? q + 32 : q]; if (tuck && C.collar || first && !C.soft) continue; V[0] = x; V[1] = y; V[2] = z; V[3] = ax; V[4] = ay; V[5] = az; V[6] = off; if (this._one(C, i, path)) { x = O[3]; y = O[4]; z = O[5]; hits++; } const d = this.d; if (d < best) best = d; if (C.soft && d < soft) soft = d; if (d < 0.028) { if (h) n1 |= 1 << q; else n0 |= 1 << q; }
         }
         if (hits) any = 1; if (hits < 2) break;
       }
@@ -128,17 +129,17 @@ export class CapeSolids {
     }
   }
   /* how far one place is from the things in a mask, and what pushes it out the most (K, X, Y, Z) */
-  _deep(M0, M1, x, y, z, off, tuck) { const L = this.act; let bd = 9; this.K = null; for (let h = 0; h < 2; h++) for (let m = h ? M1 : M0; m; m &= m - 1) { const q = 31 - Math.clz32(m & -m), C = L[h ? q + 32 : q]; if (tuck && C.collar) continue; const I = C.I, d = dist(C.S, I[0] * x + I[1] * y + I[2] * z + I[3], I[4] * x + I[5] * y + I[6] * z + I[7], I[8] * x + I[9] * y + I[10] * z + I[11]) * C.k; if (d < bd) { bd = d; if (d < off) this.K = C; } } return bd; }
+  _deep(M0, M1, tuck) { const x = V[0], y = V[1], z = V[2], off = V[6]; const L = this.act; let bd = 9; this.K = null; for (let h = 0; h < 2; h++) for (let m = h ? M1 : M0; m; m &= m - 1) { const q = 31 - Math.clz32(m & -m), C = L[h ? q + 32 : q]; if (tuck && C.collar) continue; const I = C.I, d = dist(C.S, I[0] * x + I[1] * y + I[2] * z + I[3], I[4] * x + I[5] * y + I[6] * z + I[7], I[8] * x + I[9] * y + I[10] * z + I[11]) * C.k; if (d < bd) { bd = d; if (d < off) this.K = C; } } return bd; }
   /** the cloth between its points: the middle of every little square, and where that is tight the middle of its edges and halves. What of him sticks through there pushes the corners out. dist: how far off the points themselves are; ga, gb, gr: the slit, where there is no cloth */
   between(p, W, H, m0, m1, dist, off, S, tuck, ga, gb, gr) {
     const G = this.tang, NW = this.W, W3 = W * 3;
     for (let j = 0; j < H - 1; j++) { const tk = j < tuck; for (let i = 0; i < W - 1; i++) {
       const v = j * W + i, a = dist[v], b = dist[v + 1], c = dist[v + W], d = dist[v + W + 1]; if ((a < b ? a : b) > 0.014 && (c < d ? c : d) > 0.014 || j >= gr && i >= ga && i < gb) continue;
       const A = v * 3, B = A + 3, C = A + W3, D = C + 3, M0 = m0[v] | m0[v + 1] | m0[v + W] | m0[v + W + 1], M1 = m1[v] | m1[v + 1] | m1[v + W] | m1[v + W + 1];
-      const mx = (p[B] + p[C]) / 2, my = (p[B + 1] + p[C + 1]) / 2, mz = (p[B + 2] + p[C + 2]) / 2, dm = this._deep(M0, M1, mx, my, mz, off, tk); if (dm > off + 0.006) continue;
+      const mx = (p[B] + p[C]) / 2, my = (p[B + 1] + p[C + 1]) / 2, mz = (p[B + 2] + p[C + 2]) / 2, dm = (V[0] = mx, V[1] = my, V[2] = mz, V[6] = off, this._deep(M0, M1, tk)); if (dm > off + 0.006) continue;
       for (let e = dm < off ? 0 : 1; e < 5; e++) {          /* the diagonal, the top edge, the left edge, and the middle of both halves */
         const P = e === 0 ? B : e === 4 ? C : A, Q = e === 1 || e === 4 ? B : C, R = e === 3 ? B : e === 4 ? D : -1; let x, y, z; if (R < 0) { x = (p[P] + p[Q]) / 2; y = (p[P + 1] + p[Q + 1]) / 2; z = (p[P + 2] + p[Q + 2]) / 2; } else { x = (p[P] + p[Q] + p[R]) / 3; y = (p[P + 1] + p[Q + 1] + p[R + 1]) / 3; z = (p[P + 2] + p[Q + 2] + p[R + 2]) / 3; }
-        if (this._deep(M0, M1, x, y, z, off, tk) >= off) continue; const K = this.K; if (!K || !this._one(K, 0, x, y, z, x, y, z, off, false)) continue; const dx = X - x, dy = Y - y, dz = Z - z; p[P] += dx; p[P + 1] += dy; p[P + 2] += dz; p[Q] += dx; p[Q + 1] += dy; p[Q + 2] += dz; if (R >= 0) { p[R] += dx; p[R + 1] += dy; p[R + 2] += dz; }
+        if ((V[0] = x, V[1] = y, V[2] = z, V[6] = off, this._deep(M0, M1, tk)) >= off) continue; const K = this.K; if (!K || !(V[0] = V[3] = x, V[1] = V[4] = y, V[2] = V[5] = z, V[6] = off, this._one(K, 0, false))) continue; const dx = O[3] - x, dy = O[4] - y, dz = O[5] - z; p[P] += dx; p[P + 1] += dy; p[P + 2] += dz; p[Q] += dx; p[Q + 1] += dy; p[Q + 2] += dz; if (R >= 0) { p[R] += dx; p[R + 1] += dy; p[R + 2] += dz; }
         if (K.soft && dx * dx + dy * dy + dz * dz > 0.0004) { const u = (j / S | 0) * NW + (i / S | 0); G[u] = G[u + 1] = 9; if (u + NW < G.length) G[u + NW] = G[u + NW + 1] = 9; }          /* a limb right through it: these points are caught on two sides of it */
       }
     } }

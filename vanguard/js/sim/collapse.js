@@ -20,7 +20,7 @@ const turnBy = (v, q) => { const t = cross(q.xyz, v).mul(2); return v.add(t.mul(
 
 export class Collapse {
   constructor(app) {
-    this.app = app; this.weak = new Set(); this.falls = []; this.next = 0; this.dirty = false; this.count = 0;
+    this.app = app; this.weak = new Set(); this.falls = []; this.next = 0; this.dirty = false; this.count = 0; this.jobs = []; this.crushed = 0;
     this.data = new Float32Array(ROW * TX * (MAX / ROW) * 4); for (let i = 0; i < MAX; i++) this.data[i * TX * 4 + 5] = -900;
     this.tex = new THREE.DataTexture(this.data, ROW * TX, MAX / ROW, THREE.RGBAFormat, THREE.FloatType); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.tex.generateMipmaps = false; this.tex.needsUpdate = true;
     const pc = int(attribute('pc', 'float').add(0.5)), at = k => textureLoad(this.tex, ivec2(pc.mod(ROW).mul(TX).add(k), pc.div(ROW))), q = at(0), p = at(1);
@@ -44,6 +44,11 @@ export class Collapse {
     const h = new THREE.PlaneGeometry(0.01, 0.01); f(h, 'color', 3); h.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12), 3)); g.add(new THREE.Mesh(h.toNonIndexed(), this.hill));
     const c = new THREE.InstancedMesh(this.chunkGeo, this.chunkMat, CHUNKS); c.setColorAt(0, new THREE.Color(1, 1, 1)); c.setMatrixAt(0, M.makeScale(0.001, 0.001, 0.001)); c.count = 1; g.add(c); g.traverse(o => { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; }); this.app.gfx.scene.add(g); return () => { this.app.gfx.scene.remove(g); g.traverse(o => { if (o.geometry !== this.chunkGeo) o.geometry?.dispose(); }); }; }
   _wallMesh() { const g = new THREE.BufferGeometry(), f = (n, k, v) => g.setAttribute(n, new THREE.Float32BufferAttribute(new Float32Array(3 * k).fill(v), k)); f('position', 3, 0); f('normal', 3, 1); f('fuv', 4, 1); f('fid', 4, 0); f('pc', 1, 0); f('pe', 2, 0); g.setIndex([0, 1, 2]); const m = new THREE.Mesh(g, this.walls[arguments[1]]); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; return m; }
+
+  // Work that need not be done in the very picture in which a building lets go: a few thousandths of a second of it in each picture, in the order it came.
+  // job: a function, or a generator (every yield is a place to stop)
+  _later(job) { this.jobs.push(typeof job === 'function' ? (function* () { job(); })() : job); }
+  _work(ms = 2.2) { const J = this.jobs, t0 = performance.now(); while (J.length) { const j = J[0]; let r; try { r = j.next(); } catch (e) { console.error('collapse', e); r = { done: true }; } if (r.done) J.splice(J.indexOf(j), 1); if (performance.now() - t0 > ms) return; } }
 
   // ---------------------------------------------------------------- before the fall
 
@@ -80,21 +85,23 @@ export class Collapse {
     if (this.next + n > MAX) this.next = 0; const a = this.next; this.next += n;
     // whatever lay in this range is cleared away (the oldest rubble; its hill stays)
     for (const f of this.falls) if (f.a < a + n && f.a + f.n > a) { f.done = true; for (const m of f.meshes) { this.app.gfx.scene.remove(m); m.geometry.dispose(); } f.meshes = []; f.n = 0; }
+    /* and what was prepared for another one that has not fallen yet is made again */ for (const b of this.weak) { const q = b.fall?.pre, B1 = q?.built; if (B1 && B1.a < a + n && B1.a + B1.n > a) { for (const m of B1.meshes) m.geometry.dispose(); if (q.F.group) this._drop(q.F); b.fall.pre = null; } }
     return a;
   }
+  _drop(F) { const g = F.group; if (!g) return; this.app.gfx.scene.remove(g); for (const m of g.children) { if (m.isInstancedMesh) m.dispose(); else m.geometry.dispose(); } F.group = null; }
 
   _build(b, from) { const g = this._pieces(b, from); let r; do r = g.next(); while (!r.done); return r.value; }
   // The same work in small bites while the building groans, so no single frame has to do it all: the pieces, their shapes on the graphics card,
   // then the hill. True when everything is ready.
   _ready(b, f) {
     // the world may take several steps in one picture: one bite each picture
-    let q = f.pre; const pic = this.app.gfx.renderer.info.frame; if (q && q.pic === pic) return false;
+    let q = f.pre; const pic = this.app.gfx.renderer.info.frame; if (q && q.pic === pic || this.bite === pic) return false; this.bite = pic;          /* one building's bite in each picture, also when three go at once */
     if (!q) {
       const c = this._cutOf(b, f), F = { b, all: c.all, cut: b.base + c.cut, lx: c.lx, lz: c.lz }, self = this;
       q = f.pre = { y: f.y, nx: f.nx, nz: f.nz, from: c.from, F, cut: F.cut, gen: (function* () {
         const built = yield* self._pieces(b, c.from), A = self.app.gfx.renderer._attributes; let n = 0; yield 1;
         if (A) for (const m of built.meshes) { const g = m.geometry; for (const a of [...Object.values(g.attributes), g.index]) { A.update(a, a === g.index ? 2 : 1); if ((n += a.array.byteLength) > 260000) { n = 0; yield 1; } } }
-        yield 1; self._hill(F); yield 1; return built;
+        yield 1; yield* self._hillSteps(F); yield 1; return built;
       })() };
     }
     const t0 = performance.now(); this._cut = q.cut; q.pic = pic;
@@ -137,9 +144,13 @@ export class Collapse {
     // columns and beams
     for (let i = 0, n = Math.min(70, 14 + H * 0.7 | 0); i < n; i++) { const L = 1.6 + Math.random() * 2.6, r = 0.12 + Math.random() * 0.16, p = piece(b.x + (Math.random() - 0.5) * (b.w - 4), b.base + from + 2 + Math.random() * (H - 4), b.z + (Math.random() - 0.5) * (b.d - 4), r, L, r, 2); box(p, [1, 0], [0, 0, 1], -r, r, -L, L, -r * 0.7, r * 0.7, Math.random() < 0.5 ? [0.2, 0.09, 0.06] : [0.5, 0.48, 0.44], false); }
     const n = list.length, a = this._alloc(Math.min(n, MAX)); for (const G of [F, K]) for (let i = 0; i < G.pc.length; i++) G.pc[i] += a;
-    const mesh = (G, mat, names) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(G.nor, 3)); g.setAttribute('pc', new THREE.Float32BufferAttribute(G.pc, 1)); for (const [k, s] of names) g.setAttribute(k, new THREE.Float32BufferAttribute(G[k], s)); g.setIndex(G.idx); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.name = 'falling'; return m; };
-    K.lp = K.pos; return { list, a, n, meshes: [mesh(F, this.walls[b.st.wall], [['fuv', 4], ['fid', 4], ['pe', 2]]), mesh(K, this.inner, [['lp', 3], ['kc', 4]])] };
+    const pack = function* (L, T) { const o = new T(L.length); for (let i = 0; i < L.length;) { const e = Math.min(L.length, i + 30000); for (; i < e; i++) o[i] = L[i]; yield 0; } return o; };
+    const mesh = function* (G, mat, names) { const g = new THREE.BufferGeometry(); for (const [n1, k, s] of [['position', 'pos', 3], ['normal', 'nor', 3], ['pc', 'pc', 1], ...names.map(([k, s]) => [k, k, s])]) g.setAttribute(n1, new THREE.BufferAttribute(yield* pack(G[k], Float32Array), s)); g.setIndex(new THREE.BufferAttribute(yield* pack(G.idx, G.pc.length > 65535 ? Uint32Array : Uint16Array), 1)); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.name = 'falling'; return m; };
+    K.lp = K.pos; return { list, a, n, meshes: [yield* mesh(F, this.walls[b.st.wall], [['fuv', 4], ['fid', 4], ['pe', 2]]), yield* mesh(K, this.inner, [['lp', 3], ['kc', 4]])] };
   }
+
+  // Somebody else brings it down: it goes as soon as its pieces are ready, a fraction of a second later. Never all in one picture.
+  bring(b, f = this._state(b)) { f.s = 1; f.hold = 0; f.quiet = 0; this.weak.add(b); }
 
   // ---------------------------------------------------------------- the fall
 
@@ -154,32 +165,35 @@ export class Collapse {
     if (!all) for (const p of F.list) if (p.cy < F.stump + 0.2) { p.st = 4; p.loose = 1; if (p.type === 1 && p.cy > F.stump - 1) p.loose = 0.3; }
     F.kept = F.list.filter(p => p.st === 4).length; for (let i = 0; i < F.n; i++) this._write(F, i, true);
     // what stood on it and in it
-    for (const q of b.boxes || []) { if (all || q.minY >= F.stump - 0.5) { q.off = true; app.physics.refresh(q); } else if (q.maxY > F.stump) { q.maxY = F.stump; app.physics.refresh(q); } }
+    const gone = []; for (const q of b.boxes || []) { if (all || q.minY >= F.stump - 0.5) q.off = true; else if (q.maxY > F.stump) q.maxY = F.stump; else continue; gone.push(q); }          /* nothing stops at them from now on; the physics engine lets go of them a few at a time */
+    this._later((function* () { for (const q of gone) { app.physics.refresh(q); yield 0; } })());
     const inside = (x, z, r) => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r, props = app.props; let n = 0;
-    for (const p of props.list.filter(p => (Math.abs(p.x - b.x) < b.w / 2 + 3 && Math.abs(p.z - b.z) < b.d / 2 + 3) || p.on === b)) { if (!(inside(p.x, p.z, 0.6) || (p.wall && p.on === b && p.st === 0)) || p.y < F.from + 1 || p.st === 3) continue;      /* p.wall: hung on this building's wall, and a pot on its balcony stands a metre out from it */ if (n++ < 10 && !p.sp.flat) { props.free(p, (Math.random() - 0.5) * 3 + lx * 3, 1, (Math.random() - 0.5) * 3 + lz * 3, 2); } else props.remove(p); }
-    if (all) app.shops.demolish(b);
+    const near = props.list.filter(p => (Math.abs(p.x - b.x) < b.w / 2 + 3 && Math.abs(p.z - b.z) < b.d / 2 + 3) || p.on === b); this._later((function* () { for (const p of near) { yield 0; if (p.dead || !(inside(p.x, p.z, 0.6) || (p.wall && p.on === b && p.st === 0)) || p.y < F.from + 1 || p.st === 3) continue;      /* p.wall: hung on this building's wall, and a pot on its balcony stands a metre out from it */ if (n++ < 10 && !p.sp.flat) { props.free(p, (Math.random() - 0.5) * 3 + lx * 3, 1, (Math.random() - 0.5) * 3 + lz * 3, 2); } else props.remove(p); } })());
+    if (all) this._later(app.shops.demolish(b));
     // everyone still inside
     const warned = f.warnT ? app.time - f.warnT : 0, live = b.floors * b.w * b.d * (b.homes ? 0.0032 : 0.0055) * (all ? 1 : Math.max(0.15, (b.height - stump) / b.height)); F.people = f.people ?? Math.max(1, Math.round(live * (0.25 + 0.75 * Math.exp(-warned / 14))));
     // Everyone sees that it fell; what counts is who saw that it was him: at the cut, or hanging in the air in front of it
-    const hp = app.player.pos, w1 = app.rep.witnessesOf(f.x + f.nx * 2, f.y, f.z + f.nz * 2, 170), w2 = app.rep.witnessesOf(hp.x, hp.y, hp.z, 120), ids = [...new Set([...w1.ids, ...w2.ids])], w = { count: ids.length, filmed: Math.max(w1.filmed, w2.filmed), ids }, where = app.placeName?.(b.x, b.z) || 'downtown';
-    if (!w.count) app.news?.push(`Building collapses on ${where}. ${F.people} feared dead. Cause unknown`, 'bad');
-    F.by = f.by; F.cause = { t0: app.time, t: app.time, x: b.x, z: b.z, w, dl: 0, df: 0, k: 0, h: 0 }; app.rep.report({ type: EV.BUILDING_DOWN, x: b.x, y: Math.min(12, b.height * 0.4), z: b.z, witnesses: w, cause: F.cause, killed: F.people, hurt: Math.round(F.people * 0.8), method: f.by || 'laser', detail: { what: 'building', floors: b.floors, all } });
+    const hp = app.player.pos.clone(), w = { count: 0, filmed: 0, ids: [] }, at = [f.x + f.nx * 2, f.y, f.z + f.nz * 2], where = app.placeName?.(b.x, b.z) || 'downtown', R = app.rep;
+    F.by = f.by; F.cause = { t0: app.time, t: app.time, x: b.x, z: b.z, w, dl: 0, df: 0, k: 0, h: 0 }; const said = { type: EV.BUILDING_DOWN, x: b.x, y: Math.min(12, b.height * 0.4), z: b.z, witnesses: w, cause: F.cause, killed: F.people, hurt: Math.round(F.people * 0.8), method: f.by || 'laser', detail: { what: 'building', floors: b.floors, all } };
+    // who looks at what is a line of sight for each of hundreds of people: first the cut, then him, then the news, in three steps and ahead of everything else that waits
+    this.jobs.unshift((function* () { const w1 = R.witnessesOf(...at, 170); yield 0; const w2 = R.witnessesOf(hp.x, hp.y, hp.z, 120); yield 0; w.ids = [...new Set([...w1.ids, ...w2.ids])]; w.count = w.ids.length; w.filmed = Math.max(w1.filmed, w2.filmed); if (!w.count) app.news?.push(`Building collapses on ${where}. ${F.people} feared dead. Cause unknown`, 'bad'); yield 0; R.report(said); })());
     app.crowd.alarm(b.x, b.z, 190, 2); app.audio?.collapse(b.x, F.cut, b.z, Math.min(2, 0.6 + H / 70)); app.stats2 = app.stats2 || {}; app.stats2.buildings = (app.stats2.buildings || 0) + 1;
     return F;
   }
 
   // The hill of rubble it will leave: heights are worked out now, and it rises as the pieces come down.
-  _hill(F) {
+  _hill(F) { for (const s of this._hillSteps(F)) void s; }
+  *_hillSteps(F) {
     const { b, all, lx, lz } = F, hf = b.height - (F.cut - b.base), peak = all ? Math.min(15, 2.2 + b.height * 0.085) : Math.min(9, 1.2 + hf * 0.09), cx = all ? b.x + lx * Math.min(5, hf * 0.05) : b.x + lx * (b.w / 2 * Math.abs(lx) + 4), cz = all ? b.z + lz * Math.min(5, hf * 0.05) : b.z + lz * (b.d / 2 * Math.abs(lz) + 4);
     const ax = all ? b.w / 2 : Math.abs(lx) > 0.5 ? 5.5 : b.w * 0.32, az = all ? b.d / 2 : Math.abs(lz) > 0.5 ? 5.5 : b.d * 0.32, run = all ? 5 + peak * 0.55 : 5.5, X = ax + run, Z = az + run, N = 40, s1 = Math.random() * 9, s2 = Math.random() * 9;
     const h = F.h = (x, z) => { const dx = Math.max(0, Math.abs(x - cx) - ax * 0.42), dz = Math.max(0, Math.abs(z - cz) - az * 0.42), d = Math.hypot(dx / (ax * 0.58 + run), dz / (az * 0.58 + run)); if (d >= 1) return 0; if (!all && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2) return 0; const n = 0.78 + 0.22 * Math.sin(x * 0.42 + s1) * Math.cos(z * 0.37 + s2) + 0.14 * Math.sin(x * 0.93 + z * 0.71 + s2) + 0.09 * Math.sin(z * 1.9 - x * 1.3 + s1); return peak * Math.pow(1 - d, 1.25) * n; };
     Object.assign(F, { hx: cx, hz: cz, X, Z, peak, grow: 0 });
     const g = new THREE.PlaneGeometry(X * 2, Z * 2, N, N).rotateX(-Math.PI / 2), P = g.attributes.position, col = new Float32Array(P.count * 3), base = COLOR[b.st.wall] || COLOR.concrete;
-    for (let i = 0; i < P.count; i++) { const x = P.getX(i) + (Math.random() - 0.5) * X / N, z = P.getZ(i) + (Math.random() - 0.5) * Z / N, y = h(cx + x, cz + z); P.setXYZ(i, x, y > 0.02 ? y * (0.86 + Math.random() * 0.28) : -0.6, z); const k = 0.75 + Math.random() * 0.5; for (let c = 0; c < 3; c++) col[i * 3 + c] = (base[c] * 0.5 + [0.48, 0.45, 0.4][c] * 0.5) * k * 1.5; }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); const flat = g.toNonIndexed(); flat.computeVertexNormals(); g.dispose();
+    for (let i = 0; i < P.count; i++) { if (i % 200 === 199) yield 0; const x = P.getX(i) + (Math.random() - 0.5) * X / N, z = P.getZ(i) + (Math.random() - 0.5) * Z / N, y = h(cx + x, cz + z); P.setXYZ(i, x, y > 0.02 ? y * (0.86 + Math.random() * 0.28) : -0.6, z); const k = 0.75 + Math.random() * 0.5; for (let c = 0; c < 3; c++) col[i * 3 + c] = (base[c] * 0.5 + [0.48, 0.45, 0.4][c] * 0.5) * k * 1.5; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); yield 0; const flat = g.toNonIndexed(); yield 0; flat.computeVertexNormals(); g.dispose(); yield 0;
     const mesh = new THREE.Mesh(flat, this.hill); mesh.castShadow = mesh.receiveShadow = true;
     const cn = Math.min(CHUNKS, Math.round(300 + X * Z * 1.7)), ch = new THREE.InstancedMesh(this.chunkGeo, this.chunkMat, CHUNKS), C = new THREE.Color(); let k = 0;
-    for (let i = 0; i < cn * 3 && k < cn; i++) { const x = (Math.random() * 2 - 1) * X * 1.04, z = (Math.random() * 2 - 1) * Z * 1.04, y = h(cx + x, cz + z); if (y < 0.05 && Math.random() < 0.75) continue; if (!all && Math.abs(cx + x - b.x) < b.w / 2 && Math.abs(cz + z - b.z) < b.d / 2) continue; const s = 0.16 + Math.pow(Math.random(), 3.4) * 2.1, fl = Math.random(); Q.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+    for (let i = 0; i < cn * 3 && k < cn; i++) { if (i % 150 === 149) yield 0; const x = (Math.random() * 2 - 1) * X * 1.04, z = (Math.random() * 2 - 1) * Z * 1.04, y = h(cx + x, cz + z); if (y < 0.05 && Math.random() < 0.75) continue; if (!all && Math.abs(cx + x - b.x) < b.w / 2 && Math.abs(cz + z - b.z) < b.d / 2) continue; const s = 0.16 + Math.pow(Math.random(), 3.4) * 2.1, fl = Math.random(); Q.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
       ch.setMatrixAt(k, M.compose(A.set(x, y + s * 0.12, z), Q, S1.set(s * (0.6 + Math.random() * 0.8), s * (fl < 0.4 ? 0.28 : 0.7), s * (fl > 0.8 ? 2 : 0.8)))); const t = 0.4 + Math.random() * 0.62, own = Math.random() < 0.35; const odd = Math.random(); C.setRGB(...(odd < 0.05 ? [0.13, 0.12, 0.12] : odd < 0.09 ? [0.8, 0.78, 0.74] : odd < 0.12 ? [0.3, 0.15, 0.09] : own ? base : [0.52, 0.5, 0.46]).map(v => v * t * 1.5)); ch.setColorAt(k++, C); }
     ch.count = k; ch.castShadow = ch.receiveShadow = true; const G = F.group = new THREE.Group(); G.add(mesh, ch); G.position.set(cx, 0.08, cz); G.scale.y = 0.001; G.visible = false; G.name = 'rubble_hill'; this.app.gfx.scene.add(G); mesh.name = ch.name = 'rubble_hill';
   }
@@ -242,7 +256,7 @@ export class Collapse {
     const app = this.app, P = app.particles, sp = Math.hypot(p.vx, p.vy, p.vz), R = Math.random;
     if (!p.hit) { p.hit = 1; F.landed++; F.hitT = app.time; F.late = F.t + 2.5;
       if (F.landed % 3 === 0) P.dustBurst(p.x, gy + 0.4, p.z, p.vx * 0.06, 0.4, p.vz * 0.06, 1.3, [0.6, 0.56, 0.5], 3); if (F.landed % 6 === 0) { const n = 2; for (let k = 0; k < n; k++) app.debris.spawn(p.x + (R() - 0.5) * 2, gy + 0.6, p.z + (R() - 0.5) * 2, p.vx * 0.5 + (R() - 0.5) * 12, 3 + R() * 7, p.vz * 0.5 + (R() - 0.5) * 12, 0.3 + R() * 0.9, app.destruction._c.setRGB(0.6, 0.57, 0.52)); }
-      if (F.landed % 9 === 0) app.audio?.debris(p.x, gy, p.z, 1.4); if (!onStump && sp > 5) this._crush(F, p);
+      if (F.landed % 9 === 0) app.audio?.debris(p.x, gy, p.z, 1.4); if (!onStump && sp > 5) { const q = { x: p.x, y: p.y, z: p.z, r: p.r, vx: p.vx, vz: p.vz }; if (this.crushed++ < 2) this._crush(F, q); else this._later(() => this._crush(F, q)); }
     }
     if (sp > 9 && R() < 0.5 && !p.b) { p.b = 1; p.y = gy + Math.min(p.r * 0.45, 1.4); p.vy = Math.abs(p.vy) * 0.14; p.vx *= 0.45; p.vz *= 0.45; p.wx *= 1.5; p.wz *= 1.5; return; }
     p.st = 2; p.t = 0; p.onStump = onStump; const steep = R() < 0.28; E.set((R() - 0.5) * (steep ? 1.9 : 0.55), R() * 6.283, (R() - 0.5) * (steep ? 1.9 : 0.55)); Q2.setFromEuler(E); p.q1 = new THREE.Quaternion();
@@ -258,15 +272,16 @@ export class Collapse {
     app.props.blast(p.x, gyOf(p), p.z, r + 1, 1.1, { by }); });
   }
 
-  _end(F) {
+  _end(F, now = false) { F.done = true; const g = this._endSteps(F); if (now) for (const s of g) void s; else this._later(g); }
+  *_endSteps(F) {
     const app = this.app, S = app.solids, b = F.b; F.done = true; F.grow = 1; F.group.scale.y = 1; F.group.visible = true;
-    for (let i = 0; i < F.n; i++) { const p = F.list[i]; if (p.st === 4 || p.st === 3) { this._write(F, i, true); continue; } if (p.st === 2) { p.qx = p.q1.x; p.qy = p.q1.y; p.qz = p.q1.z; p.qw = p.q1.w; } p.y = (p.onStump ? F.stump : this.ground(F, p.x, p.z)) + (p.lie || 0.1); p.st = 3; this._write(F, i, true); }
+    for (let i = 0; i < F.n; i++) { const p = F.list[i]; if (p.st === 4 || p.st === 3) { this._write(F, i, true); continue; } if (p.st === 2) { p.qx = p.q1.x; p.qy = p.q1.y; p.qz = p.q1.z; p.qw = p.q1.w; } p.y = (p.onStump ? F.stump : this.ground(F, p.x, p.z)) + (p.lie || 0.1); p.st = 3; this._write(F, i, true); } yield 0;
     // something to stand on and to be stopped by
-    const c = 0.8, x0 = F.hx - F.X - 3, z0 = F.hz - F.Z - 3, n = Math.ceil((F.X + 3) * 2 / c) + 1, m = Math.ceil((F.Z + 3) * 2 / c) + 1, H = new Float32Array(n * m); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) H[j * n + i] = F.h(x0 + i * c, z0 + j * c);
+    const c = 0.8, x0 = F.hx - F.X - 3, z0 = F.hz - F.Z - 3, n = Math.ceil((F.X + 3) * 2 / c) + 1, m = Math.ceil((F.Z + 3) * 2 / c) + 1, H = new Float32Array(n * m); for (let j = 0; j < m; j++) { for (let i = 0; i < n; i++) H[j * n + i] = F.h(x0 + i * c, z0 + j * c); if (j % 4 === 3) yield 0; }
     // the tops of the slabs lying on it, as far as they are flat enough to walk on
-    const T3 = new THREE.Vector3(); for (let i = 0; i < F.n; i++) { const p = F.list[i]; if (p.st !== 3 || p.onStump || Math.min(p.hx, p.hy, p.hz) * 4 > p.r) continue; const ax = p.hx <= p.hy && p.hx <= p.hz ? 0 : p.hy <= p.hz ? 1 : 2, th = [p.hx, p.hy, p.hz][ax]; Q.set(p.qx, p.qy, p.qz, p.qw); T3.set(+(ax === 0), +(ax === 1), +(ax === 2)).applyQuaternion(Q); if (T3.y < 0) T3.negate(); if (T3.y < 0.45) continue; const R1 = p.r * 1.42; Q2.copy(Q).invert();
+    const T3 = new THREE.Vector3(); for (let i = 0; i < F.n; i++) { if (i % 12 === 11) yield 0; const p = F.list[i]; if (p.st !== 3 || p.onStump || Math.min(p.hx, p.hy, p.hz) * 4 > p.r) continue; const ax = p.hx <= p.hy && p.hx <= p.hz ? 0 : p.hy <= p.hz ? 1 : 2, th = [p.hx, p.hy, p.hz][ax]; Q.set(p.qx, p.qy, p.qz, p.qw); T3.set(+(ax === 0), +(ax === 1), +(ax === 2)).applyQuaternion(Q); if (T3.y < 0) T3.negate(); if (T3.y < 0.45) continue; const R1 = p.r * 1.42; Q2.copy(Q).invert();
       for (let j = Math.max(1, Math.ceil((p.z - R1 - z0) / c)); j < Math.min(m - 1, (p.z + R1 - z0) / c); j++) for (let k = Math.max(1, Math.ceil((p.x - R1 - x0) / c)); k < Math.min(n - 1, (p.x + R1 - x0) / c); k++) { const dx = x0 + k * c - p.x, dz = z0 + j * c - p.z, dy = -(T3.x * dx + T3.z * dz) / T3.y; A.set(dx, dy, dz).applyQuaternion(Q2); if (Math.abs(A.x) > p.hx + 0.1 || Math.abs(A.y) > p.hy + 0.1 || Math.abs(A.z) > p.hz + 0.1) continue; const y = p.y + dy + th / T3.y - S.groundY, o = j * n + k; if (y > H[o] && y < H[o] + 4) H[o] = y; } }
-    F.mound = S.addMound(x0, z0, c, n, m, H, { type: 'rubble', fall: F }); F.colliders = []; const w = 4; for (let j = 0; j + w < m; j += w) for (let i = 0; i + w < n; i += w) { let s = 0; for (let v = 0; v <= w; v++) for (let u = 0; u <= w; u++) s += H[(j + v) * n + i + u]; s /= (w + 1) * (w + 1); if (s > 0.35) F.colliders.push(app.physics.addStaticBox(x0 + i * c, -1, z0 + j * c, x0 + (i + w) * c, s, z0 + (j + w) * c)); }
+    yield 0; F.mound = S.addMound(x0, z0, c, n, m, H, { type: 'rubble', fall: F }); yield 0; F.colliders = []; const w = 4; for (let j = 0; j + w < m; j += w) for (let i = 0; i + w < n; i += w) { yield 0; let s = 0; for (let v = 0; v <= w; v++) for (let u = 0; u <= w; u++) s += H[(j + v) * n + i + u]; s /= (w + 1) * (w + 1); if (s > 0.35) F.colliders.push(app.physics.addStaticBox(x0 + i * c, -1, z0 + j * c, x0 + (i + w) * c, s, z0 + (j + w) * c)); }
     if (F.street) app.rep.report({ type: EV.CIVILIAN_HURT, x: F.hx, y: 4, z: F.hz, killed: F.street, method: F.by === 'rival' || F.by === 'conductor' ? F.by : 'rubble', cause: F.cause, detail: { tower: true } });          /* seen by whoever saw him bring it down, and nobody else */
     for (let i = 0; i < 4; i++) app.destruction.startFire(F.hx + (Math.random() - 0.5) * F.X, 0.6 + F.peak * 0.4, F.hz + (Math.random() - 0.5) * F.Z, 1 + Math.random(), 50 + Math.random() * 60);
     F.smoke = 40; app.crowd.alarm(b.x, b.z, 80, 2); F.list = F.list.map(p => ({ x: p.x, y: p.y, z: p.z }));
@@ -276,9 +291,9 @@ export class Collapse {
   blocked(x, z) { for (const F of this.falls) if (Math.abs(x - F.hx) < F.X && Math.abs(z - F.hz) < F.Z && F.h(x, z) > 0.3 && F.t > 1) return true; return false; }
 
   step(dt) {
-    for (const b of this.weak) this._weaken(b, dt);
+    this.crushed = 0; for (const b of this.weak) this._weaken(b, dt);
     for (const F of this.falls) { if (F.heat > 0) { F.heat = Math.max(0, F.heat - dt / 26); this.app.buildings.hurt(F.b, { heat: F.heat }); } if (!F.done) this._fall(F, dt); else if (F.smoke > 0) { F.smoke -= dt; F.st = (F.st || 0) - dt; if (F.st <= 0) { F.st = 0.35; const R = Math.random; this.app.particles.spawn(PART.DUST, F.hx + (R() - 0.5) * F.X * 1.6, 1 + F.peak * 0.4, F.hz + (R() - 0.5) * F.Z * 1.6, { vx: (R() - 0.5) * 2, vy: 0.7, vz: (R() - 0.5) * 2, size: 4 + R() * 4, grow: 1.1, life: 9 + R() * 6, color: [0.6, 0.57, 0.52], alpha: 0.3 * Math.min(1, F.smoke / 15), drag: 0.3, gravity: -0.03 }); } } }
   }
-  frame() { if (this.dirty) { this.tex.needsUpdate = true; this.dirty = false; } }
+  frame() { this._work(); if (this.dirty) { this.tex.needsUpdate = true; this.dirty = false; } }
 }
 const B4 = new THREE.Quaternion(), gyOf = p => Math.max(0, Math.min(3, p.y));

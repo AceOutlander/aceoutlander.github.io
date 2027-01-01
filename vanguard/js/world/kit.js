@@ -10,7 +10,7 @@ export class Kit {
   at(x = 0, y = 0, z = 0, yaw = 0, s = 1) { this.m.makeRotationY(yaw).setPosition(x, y, z); if (s !== 1) this.m.scale(new THREE.Vector3(s, s, s)); this.nm.getNormalMatrix(this.m); return this; }
   paint(c, kind = 0, rough = 0.7, metal = 0) { this.c = typeof c === 'number' || typeof c === 'string' ? lin(c) : c; this.k = [kind, rough, metal]; return this; }
   get n() { return this.pos.length / 3; }
-  vert(x, y, z, nx, ny, nz, u = 0, v = 0) { const p = this._v.set(x, y, z).applyMatrix4(this.m), n = this._n.set(nx, ny, nz).applyMatrix3(this.nm).normalize(); this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.col.push(...this.c); this.kd.push(...this.k); this.uv.push(u, v); return this.n - 1; }
+  vert(x, y, z, nx, ny, nz, u = 0, v = 0) { if (this.packed) this._unpack(); const p = this._v.set(x, y, z).applyMatrix4(this.m), n = this._n.set(nx, ny, nz).applyMatrix3(this.nm).normalize(); this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.col.push(...this.c); this.kd.push(...this.k); this.uv.push(u, v); return this.n - 1; }
   // four corners, counter-clockwise seen from the front; u along the first edge, v along the last, in metres
   quad(a, b, c, d) {
     const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], L = Math.hypot(...e), M = Math.hypot(...f);
@@ -38,8 +38,11 @@ export class Kit {
   }
   cyl(x, z, r, y0, y1, seg = 16, r1 = r) { this.lathe(x, z, [[r, y0], [r1, y1]], seg); if (r1 > 0.01) this.lathe(x, z, [[r1, y1], [0, y1]], seg); return this; }
   tube(pts, r, seg = 6) { for (let i = 0; i < pts.length - 1; i++) this.beam(pts[i], pts[i + 1], r * 1.8); void seg; return this; }
+  _unpack() { for (const k of ['pos', 'nor', 'col', 'kd', 'uv', 'idx']) this[k] = Array.from(this[k]); this.packed = false; }
   mesh(mat, name) {
-    if (!this.idx.length) return null; const g = new THREE.BufferGeometry(), S = (n, a, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); S('position', this.pos, 3); S('normal', this.nor, 3); S('kc', this.col, 3); S('kd', this.kd, 3); S('uv', this.uv, 2); g.setIndex(this.idx);
+    if (!this.idx.length) return null; if (this.packed) this._unpack(); const g = new THREE.BufferGeometry(), S = (n, a, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); S('position', this.pos, 3); S('normal', this.nor, 3); S('kc', this.col, 3); S('kd', this.kd, 3); S('uv', this.uv, 2); g.setIndex(this.idx);
+    /* the lists it was built from are ten times as big as what the graphics card needs, and half a gigabyte of them for the whole city: from here on the kit looks at the finished numbers instead */
+    const A = g.attributes; this.pos = A.position.array; this.nor = A.normal.array; this.col = A.kc.array; this.kd = A.kd.array; this.uv = A.uv.array; this.idx = Uint32Array.from(this.idx); this.packed = true;
     const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = m.receiveShadow = true; return m;
   }
 }

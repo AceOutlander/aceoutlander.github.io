@@ -113,17 +113,28 @@ export function carveGround(b, vol, add, ref) {
 
 // ---------------------------------------------------------------- building meshes
 
+/* A list of numbers in one block that is kept and used again. A block of shops is a million numbers: as ordinary lists they were thrown away by the hundred megabytes, and sweeping that up stopped the picture for 30 ms. */
+const SPARE = [];
+class Nums {
+  constructor() { this.a = SPARE.pop() || new Float32Array(1 << 15); this.length = 0; }
+  room(k) { if (this.length + k > this.a.length) { const b = new Float32Array(this.a.length * 2); b.set(this.a); this.a = b; } }
+  put(v) { const k = v.length; this.room(k); const a = this.a; let n = this.length; for (let i = 0; i < k; i++) a[n++] = v[i]; this.length = n; }
+  two(u, v) { this.room(2); this.a[this.length++] = u; this.a[this.length++] = v; }
+  take(k) { return new THREE.BufferAttribute(this.a.slice(0, this.length), k); }
+  free() { if (this.a && SPARE.length < 24) SPARE.push(this.a); this.a = null; this.length = 0; }
+}
 class Mesher {
-  constructor(extra = {}) { this.pos = []; this.nor = []; this.uv = []; this.idx = []; this.x = Object.fromEntries(Object.keys(extra).map(k => [k, []])); this.sizes = extra; this.st = {}; }
+  constructor(extra = {}) { this.pos = new Nums(); this.nor = new Nums(); this.uv = new Nums(); this.ids = new Uint32Array(1 << 13); this.idx = { length: 0, push: (...v) => { for (let i = 0; i < v.length; i += 3) this.tri3(v[i], v[i + 1], v[i + 2]); } }; this.x = Object.fromEntries(Object.keys(extra).map(k => [k, new Nums()])); this.ks = Object.keys(extra); this.sizes = extra; this.st = {}; }
+  tri3(a, b, c) { const I = this.idx; if (I.length + 3 > this.ids.length) { const b2 = new Uint32Array(this.ids.length * 2); b2.set(this.ids); this.ids = b2; } this.ids[I.length++] = a; this.ids[I.length++] = b; this.ids[I.length++] = c; }
   frame(U) { this.U = U; return this; }
   set(o) { Object.assign(this.st, o); return this; }
   P(x, y, o) { const U = this.U; return [U.ox + U.tx * x + U.nx * o, y, U.oz + U.tz * x + U.nz * o]; }
   N(x, y, o) { const U = this.U; return [U.tx * x + U.nx * o, y, U.tz * x + U.nz * o]; }
-  vert(p, n, uv, own) { this.pos.push(...p); this.nor.push(...n); this.uv.push(uv[0], uv[1]); for (const k in this.x) { const v = own && own[k] !== undefined ? own[k] : this.st[k]; this.x[k].push(...v); } return this.pos.length / 3 - 1; }
+  vert(p, n, uv, own) { this.pos.put(p); this.nor.put(n); this.uv.two(uv[0], uv[1]); for (const k of this.ks) this.x[k].put(own && own[k] !== undefined ? own[k] : this.st[k]); return this.pos.length / 3 - 1; }
   // four corners in unit space, counter-clockwise seen from the front
   quad(a, b, c, d, uvs, own) {
     const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], l = Math.hypot(...n) || 1, N = this.N(n[0] / l, n[1] / l, n[2] / l);
-    const L = Math.hypot(...e1), M = Math.hypot(...e2), q = uvs || [[0, 0], [L, 0], [L, M], [0, M]], i = [a, b, c, d].map((p, k) => this.vert(this.P(...p), N, q[k], own && own[k])); this.idx.push(i[0], i[1], i[2], i[0], i[2], i[3]);
+    const L = Math.hypot(...e1), M = Math.hypot(...e2), q = uvs || [[0, 0], [L, 0], [L, M], [0, M]], i = [a, b, c, d].map((p, k) => this.vert(this.P(...p), N, q[k], own && own[k])); this.tri3(i[0], i[1], i[2]); this.tri3(i[0], i[2], i[3]);
   }
   // skip: letters of the faces not needed (f front, b back, l left, r right, t top, u underside)
   box(x0, x1, y0, y1, z0, z1, skip = '') {
@@ -137,12 +148,12 @@ class Mesher {
     pts.forEach((p, i) => {
       const a = new V(...pts[Math.max(0, i - 1)]), b = new V(...pts[Math.min(pts.length - 1, i + 1)]), d = b.sub(a).normalize(), s = new V().crossVectors(Math.abs(d.y) > 0.9 ? new V(1, 0, 0) : up, d).normalize(), t = new V().crossVectors(d, s), rr = Array.isArray(r) ? r[i] : r, ring = [];
       for (let k = 0; k <= seg; k++) { const w = k / seg * 2 * PI, n = s.clone().multiplyScalar(Math.cos(w)).addScaledVector(t, Math.sin(w)); ring.push(this.vert(this.P(p[0] + n.x * rr, p[1] + n.y * rr, p[2] + n.z * rr), this.N(n.x, n.y, n.z), [k / seg, i])); }
-      if (prev) for (let k = 0; k < seg; k++) this.idx.push(prev[k], prev[k + 1], ring[k + 1], prev[k], ring[k + 1], ring[k]); prev = ring;
+      if (prev) for (let k = 0; k < seg; k++) { this.tri3(prev[k], prev[k + 1], ring[k + 1]); this.tri3(prev[k], ring[k + 1], ring[k]); } prev = ring;
     });
   }
   geometry() {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    for (const k in this.x) g.setAttribute(k, new THREE.Float32BufferAttribute(this.x[k], this.sizes[k])); g.setIndex(this.idx); g.computeBoundingSphere(); return g;
+    const g = new THREE.BufferGeometry(); const n = this.pos.length / 3; g.setAttribute('position', this.pos.take(3)); g.setAttribute('normal', this.nor.take(3)); g.setAttribute('uv', this.uv.take(2));
+    for (const k of this.ks) g.setAttribute(k, this.x[k].take(this.sizes[k])); const I = this.ids.subarray(0, this.idx.length); g.setIndex(new THREE.BufferAttribute(n > 65534 ? I.slice() : Uint16Array.from(I), 1)); g.computeBoundingSphere(); for (const l of [this.pos, this.nor, this.uv, ...this.ks.map(k => this.x[k])]) l.free(); this.ids = null; this.idx.length = 0; return g;
   }
 }
 // takes everything and keeps nothing: for finding out where the panes and doors of a front are without building it

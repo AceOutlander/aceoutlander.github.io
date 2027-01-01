@@ -91,10 +91,11 @@ export class Shops {
   }
 
   // the building over these shops has come down
-  demolish(b) {
-    const gone = new Set(); for (const u of b.units || []) { if (u.state) { const folk = u.folk; this.unfurnish(u); void folk; } u.items = []; u.open = false; u.gone = true; u.wrecked = true; gone.add(u.id); if (u.cols) for (const c of u.cols) { c.off = true; this.app.physics.refresh(c); } }
-    if (!gone.size) return; const cut = (m, r) => { if (!m || !r || r[1] <= r[0]) return; const p = m.geometry.attributes.position; for (let i = r[0]; i < r[1]; i++) p.setXYZ(i, b.x, -40, b.z); p.needsUpdate = true; };
-    for (const s of this.sets) for (const u of s.list) if (gone.has(u.id)) { if (u.vr) { cut(s.front, u.vr[0]); cut(s.glass, u.vr[1]); cut(s.room, u.vr[2]); } if (s.job) s.job = null; const [F, a, e] = u.farV; if (F.geo) cut({ geometry: F.geo }, [a, e]); }
+  // in small steps: a generator, run by sim/collapse.js
+  *demolish(b) {
+    const gone = new Set(); for (const u of b.units || []) { u.open = false; u.gone = true; }          /* closed at once */ for (const u of b.units || []) { yield 0; if (u.state) { const folk = u.folk; this.unfurnish(u); void folk; } u.items = []; u.open = false; u.gone = true; u.wrecked = true; gone.add(u.id); if (u.cols) for (const c of u.cols) { c.off = true; this.app.physics.refresh(c); } }
+    if (!gone.size) return; const cut = (m, r) => { if (!m || !r || r[1] <= r[0]) return; const p = m.geometry.attributes.position; for (let i = r[0]; i < r[1]; i++) p.setXYZ(i, b.x, -40, b.z); p.addUpdateRange(r[0] * 3, (r[1] - r[0]) * 3); p.needsUpdate = true; };          /* only these corners are sent: the rest of the city's shop fronts have not moved */
+    for (const s of this.sets) for (const u of s.list) if (gone.has(u.id)) { yield 0; if (u.vr) { cut(s.front, u.vr[0]); cut(s.glass, u.vr[1]); cut(s.room, u.vr[2]); } if (s.job) s.job = null; const [F, a, e] = u.farV; if (F.geo) cut({ geometry: F.geo }, [a, e]); }
   }
 
   _people(u, rng) {

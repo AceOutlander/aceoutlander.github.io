@@ -48,6 +48,8 @@ import { Amends } from './sim/amends.js'; import { Calm } from './sim/calm.js'; 
 import { Cameras } from './sim/cameras.js';
 import { AdQuads } from './gfx/adquads.js';
 import { Helmets } from './gfx/helmets.js';
+import { Keeper } from './core/keeper.js';
+import { Background } from './gfx/background.js';
 import { Statue } from './gfx/statue.js';
 import { SlamRing } from './gfx/slamring.js';
 import { Decor } from './sim/decor.js';
@@ -336,7 +338,7 @@ class App {
       if (this.slowT > 0) this.slowT -= dtMs / 1000;          /* a moment stretched: something he hit is about to land on somebody */
       this._acc += dtMs / 1000 * (this.slowT > 0 ? 0.3 : this.skills.slowOn > 0 ? 0.33 : 1);
       let n = 0;
-      while (this._acc >= 1 / 60 && n < 4) { this.step(1 / 60); this._acc -= 1 / 60; n++; this.input.clearEdges(); }
+      while (this._acc >= 1 / 60 && n < 4) { try { this.step(1 / 60); } catch (e) { this.keeper.note('step', e); } this._acc -= 1 / 60; n++; this.input.clearEdges(); }
       if (n === 4) this._acc = 0;
     }
     this.player.interpolate(this.frozen || this.paused ? 1 : Math.min(1, this._acc * 60));
@@ -387,7 +389,7 @@ class App {
     this._air(fdt); this.gfx.render(dtMs);
     undo?.();
     this.photo.after(); this.slots.after(); this.hitView.frame();
-    this.snaps.frame();                     // after the main picture: before it, the engine rebuilds its shadow shaders
+    this.background?.step(dtMs / 1000); this.snaps.frame();                     // after the main picture: before it, the engine rebuilds its shadow shaders
     this.vehicles.endFrame(); this.propGfx.endFrame();
     this._fpsN++; this._fpsT += dtMs;
     this._fpsW = Math.max(this._fpsW || 0, dtMs);
@@ -397,7 +399,9 @@ class App {
   fpsBox(on) { if (on && !this._fpsEl) { this._fpsEl = Object.assign(document.createElement('div'), { className: 'fps-box' }); document.body.append(this._fpsEl); } else if (!on && this._fpsEl) { this._fpsEl.remove(); this._fpsEl = null; } }
 
   start() {
-    this.gfx.renderer.setAnimationLoop(t => this.loop(t));
+    this.background = new Background(this); const G = this.keeper = new Keeper(this), R = this.gfx.renderer, lost = R.onDeviceLost; G.all(); vg.faults = G.faults;
+    R.onDeviceLost = i => { try { lost?.call(R, i); } finally { if (i?.reason !== 'destroyed') G.back('the graphics card: ' + (i?.message || '')); } };
+    R.setAnimationLoop(t => { try { this.loop(t); } catch (e) { G.note('loop', e); } });
   }
 }
 
@@ -413,8 +417,9 @@ class App {
     await frames2(); bar(0.62);
     // the warm-up only prevents later hitches, so it may not keep him out of the game: seconds count while the page is visible
     let tick; const limit = new Promise(r => { let n = 0; tick = setInterval(() => { if (!document.hidden && ++n >= WARM_LIMIT) { console.warn('warm-up cut short'); r(); } }, 1000); });
-    await Promise.race([Promise.all([app.gear.set.warm().catch(e => console.warn('gear warm-up failed', e)), app.snaps.warm(k => bar(0.62 + 0.38 * k)).catch(e => console.warn('snapshot warm-up failed', e))]), limit]);
-    clearInterval(tick); app.snaps.stopWarm(); unwarm(); bar(1, 'Ready');
+    const police = app.people.force?.();
+    await Promise.race([app.snaps.warm(k => bar(0.62 + 0.34 * k)).catch(e => console.warn('snapshot warm-up failed', e)).then(() => { app.background.on = true; return police; }).then(() => app.gear.set.warm(() => app.snaps.warmLate())).catch(e => console.warn('gear warm-up failed', e)), limit]);
+    clearInterval(tick); app.snaps.stopWarm(); app.background.on = false; unwarm(); bar(1, 'Ready');
     app.playing = true; el('loading').classList.add('done');
     vg.ready = true;
   } catch (e) { fail(e); }
