@@ -177,6 +177,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 #photo kbd { font: 600 11.5px "Segoe UI", sans-serif; background: rgba(255,255,255,.13); border-radius: 3px; padding: 2px 6px; justify-self: start; } #photo p { margin: 9px 0 0; font-size: 12px; line-height: 1.5; color: #aaa598; }
 #photo .dn { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); background: rgba(13,14,17,.82); padding: 9px 20px; font-size: 14px; border-radius: 3px; opacity: 0; transition: opacity .2s; } #photo .dn.on { opacity: 1; }
 .load-note { margin-top: 14px; font-size: 13px; color: #a8a498; }
+.load-tip { margin-top: 16px; min-height: 18px; font-size: 14px; color: #d8d3c4; }
 #loading.busy .load-bar { animation: load-breathe 1.6s ease-in-out infinite; }   /* runs without the page's own thread, so it keeps moving during long steps */
 @keyframes load-breathe { 50% { opacity: .45; } }
 

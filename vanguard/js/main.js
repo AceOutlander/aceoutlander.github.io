@@ -115,11 +115,14 @@ import { placeName, setRegions } from './world/names.js';
 import { settings } from './core/settings.js';
 import { uniform, texture, uv } from 'three/tsl';
 
-const vg = window.__vg = { ready: false, progress: 0, error: null, version: VERSION };
+const vg = window.__vg = { ready: false, progress: 0, error: null, version: VERSION, t: [] };
+const mark = n => vg.t.push([n, Math.round(performance.now())]);          /* how long each part of loading took */
 
 const el = id => document.getElementById(id);
 // Loading files is the first part of the bar, building the shaders on the graphics card the rest: that part is the longer one.
-const FILES = 0.4, WARM_LIMIT = 75;
+const FILES = 0.58, WARM_LIMIT = 75;
+const TIPS = ['Hold Shift while flying to go much faster.', 'Press J to take out your gear. Hold it for the gear wheel.', 'The city remembers what you do: people cheer a hero and run from a tyrant.', 'Buildings can be brought down, and the city does not forget it.', 'Your game is saved by itself every few minutes.', 'Look at your phone to see what the city says about you.'];
+{ const tip = document.getElementById('load-tip'); if (tip) { let i = Math.floor(Math.random() * TIPS.length); const next = () => { tip.textContent = 'Tip: ' + TIPS[i++ % TIPS.length]; }; next(); const iv = setInterval(() => { if (window.__vg?.ready) clearInterval(iv); else next(); }, 4500); } }
 function progress(p, what) { bar(p * FILES, what); }
 function bar(p, what) {
   vg.progress = p;
@@ -151,12 +154,12 @@ class App {
     progress(0.02, 'Starting the renderer');
     const gfx = this.gfx = new Gfx(el('view'));
     await gfx.init(params.preset || settings.quality || 'high');
-    progress(0.1, 'Loading the sky');
+    mark('renderer'); progress(0.1, 'Loading the sky');
     this.sky = new Sky(gfx);
     await this.sky.load(null, gfx.presetName);
     this.sky.build();
-    progress(0.2, 'Building the test scene');
-    await this._testScene();
+    mark('sky'); progress(0.2, 'Building the test scene');
+    await this._testScene(); mark('city built');
     this.log = new EventLog();
     this.log.clock = () => this.time;
     this.input = new Input(el('view'));
@@ -169,7 +172,7 @@ class App {
     // outside the street grid the ground is the terrain; over the bay it is the water surface (he can stand ankle-deep)
     this.solids.terrain = (x, z) => x > SITE.dig.x0 && x < SITE.dig.x1 && under(x, z) ? SITE.floor : this.solids.sub ? Math.min(this.land.meshAt(x, z), this.land.heightAt(x, z)) : Math.max(WATER_Y - 0.15, this.land.meshAt(x, z));          /* sub: whoever asks is in the water and wants the bed (sim/water.js) */
     this.outland.addSolids(this.solids); this.railway.addSolids(this.solids); { const b = this.city.bounds; this.solids.flat = [b.x0, b.z0, b.x1, b.z1]; } this.districtMix = (x, z) => this.outland.mix(x, z); this.landUse = (x, z) => this.outland.use(x, z);
-    progress(0.56, 'Starting physics');
+    mark('solids'); progress(0.56, 'Starting physics');
     this.env.solids = this.solids;
     this.physics = await new Physics().init(this);
     parkedSolids(this); { const b = this.city.bounds, P = this.outland.park; this.physics.addCity(this.solids, (x, z, r) => x + r > b.x1 || x - r < b.x0 - 1500 || z + r > b.z1 || z - r < b.z0 || (x + r > P.x0 && x - r < P.x1 && z + r > P.z0 && z - r < P.z1)); }
@@ -181,16 +184,16 @@ class App {
     this.player = new Player(this);
     this.cam = new ChaseCamera(this);
     this.cam.target.copy(this.player.pos);
-    progress(0.58, 'Waking Vanguard');
+    mark('physics'); progress(0.58, 'Waking Vanguard');
     this.hero = new Hero(this);
     await this.hero.load({ model: 'hero/vanguard.glb', anims: ['hero/anims_hero.glb', 'people/anims_male.glb'] });
-    this.vehicles = new Vehicles(this.env, gfx.preset.traffic + 40 + ({ low: 140, medium: 300, high: 560, ultra: 800 }[gfx.presetName] || 400));
+    mark('hero'); this.vehicles = new Vehicles(this.env, gfx.preset.traffic + 40 + ({ low: 140, medium: 300, high: 560, ultra: 800 }[gfx.presetName] || 400));
     await this.vehicles.load(p => progress(0.58 + p * 0.04, 'Filling the garages'));
-    this.propGfx = new Props(this.env); this.propGfx.renderer = this.gfx.renderer;
+    mark('vehicles'); this.propGfx = new Props(this.env); this.propGfx.renderer = this.gfx.renderer;
     await this.propGfx.load(p => progress(0.62 + p * 0.08, 'Planting the trees'));
-    this.people = new People(this.env, gfx.preset.crowd + 80);
+    mark('props'); this.people = new People(this.env, gfx.preset.crowd + 80);
     await this.people.load(p => progress(0.70 + p * 0.28, 'Gathering the crowd'));
-    this.crowd = new Crowd(this, this.people, makeRng(params.seed + 7)); this.locals = new Locals(this);
+    mark('people'); this.crowd = new Crowd(this, this.people, makeRng(params.seed + 7)); this.locals = new Locals(this);
     this.crowd.populate(gfx.preset.crowd);
     this.ragdolls = new Ragdolls(this, this.people, this.physics, gfx.presetName === 'low' ? 8 : 14);
     this.ragdolls.onRest = id => { const ag = this.crowd.byPerson.get(id); if (ag && ag.dead && !ag.burned) this.decals.add(DECAL.BLOOD, this.people.px[id] + (Math.random() - 0.5) * 0.3, this.people.pz[id] + (Math.random() - 0.5) * 0.3, 0.55 + Math.random() * 0.35, 0.9); };
@@ -250,14 +253,14 @@ class App {
     vg.cam = (...a) => this.debug.cam(...a);
     if (params.spot) this.debug.spot(params.spot);
     addEventListener('resize', () => gfx.resize());
-    progress(1, 'Preparing the graphics');
+    mark('game set up'); progress(1, 'Preparing the graphics');
   }
 
   async _testScene() {
     const { scene, camera, sun } = this.gfx;
     const tex = this.tex = new Textures(this.gfx);
-    await tex.loadSets(['asphalt', 'asphalt_aerial', 'concrete', 'concrete_panel', 'cladding', 'brick', 'granite', 'roof', 'sidewalk', 'grass', 'terrain', 'plaza', 'metal'], p => progress(0.2 + p * 0.35, 'Loading surfaces'));
-    const sunIrradiance = uniform(new THREE.Color().copy(sun.color).multiplyScalar(sun.intensity));
+    mark('start of city'); await tex.loadSets(['asphalt', 'asphalt_aerial', 'concrete', 'concrete_panel', 'cladding', 'brick', 'granite', 'roof', 'sidewalk', 'grass', 'terrain', 'plaza', 'metal'], p => progress(0.2 + p * 0.35, 'Loading surfaces'));
+    mark('surfaces'); const sunIrradiance = uniform(new THREE.Color().copy(sun.color).multiplyScalar(sun.intensity));
     const skyAmbient = uniform(new THREE.Color().setRGB(...this.sky.meta.skyAverage));
     const env = this.env = { gfx: this.gfx, sky: this.sky, tex, sunIrradiance, skyAmbient, ...Daytime.uniforms(), ...wetUniforms() };
     const rng = makeRng(params.seed);
@@ -384,9 +387,9 @@ class App {
     this.siloSite.frame(Math.min(0.1, dtMs / 1000)); this.cameras.frame(); this.hud.markers(this.gfx.camera, onPhone || this.titleMode); this.hud._stareMark(this.gfx.camera);
     this.worstMs = Math.max(this.worstMs || 0, dtMs);
     this.weather.frame(fdt); this.daytime.frame(fdt); this.silo?.lights(); this.sky.update(); this.nightlights.frame();
-    const undo = this.warming ? this.snaps.openAll() : null;
+    const undo = this.warming ? this.snaps.openAll() : null, unseen = undo ? null : this.snaps.trickle(dtMs);
     this.cape.frame(this.menu.screen === 'suits' || this.photo.on ? dtMs / 1000 : mine);          /* last of all: the cape is sewn to the pose that is about to be drawn */
-    this._air(fdt); this.gfx.render(dtMs);
+    this._air(fdt); unseen?.(); this.gfx.render(dtMs);
     undo?.();
     this.photo.after(); this.slots.after(); this.hitView.frame();
     this.background?.step(dtMs / 1000); this.snaps.frame();                     // after the main picture: before it, the engine rebuilds its shadow shaders
@@ -410,16 +413,25 @@ class App {
     const app = vg.app = new App();
     await app.init();
     const frames2 = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-    el('load-note').hidden = false; el('loading').classList.add('busy');
-    await frames2();                       // the text is on screen before the first, long frame
-    const unwarm = app.collapse.warm(); app.start();
+    el('load-note').hidden = new URLSearchParams(location.search).has('fullwarm') ? false : true; el('loading').classList.add('busy');
+    await frames2(); mark('init done');                       // the text is on screen before the first, long frame
+    const quick = !new URLSearchParams(location.search).has('fullwarm'), many = quick && !new URLSearchParams(location.search).has('oneby');
+    /* the programs for what is around him are made side by side on the graphics card's own threads instead of one after the other */
+    const unwarm = app.collapse.warm(); mark('collapse warm'); app.start(); if (many) app.background.on = true;
     // two frames so the first shaders are compiled before the loading screen goes
-    await frames2(); bar(0.62);
+    await frames2(); mark('first two frames'); bar(quick ? 0.86 : 0.62, quick ? 'Finishing the picture' : undefined);
     // the warm-up only prevents later hitches, so it may not keep him out of the game: seconds count while the page is visible
     let tick; const limit = new Promise(r => { let n = 0; tick = setInterval(() => { if (!document.hidden && ++n >= WARM_LIMIT) { console.warn('warm-up cut short'); r(); } }, 1000); });
+    if (many) { await app.background.quiet(60000, 250); app.background.on = false; mark('programs'); }
+    if (quick) {
+      /* he plays as soon as what is around him is drawn; the rest gets its programs in small steps while he plays (phone/snapshots.js trickle) */
+      await frames2(); mark('two more frames'); clearInterval(tick); bar(1, 'Ready'); app.playing = true; el('loading').classList.add('done'); vg.ready = true;
+      (async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); try { await wait(6000); await app.background.quiet(30000, 1500); unwarm(); await app.gear.set.warmQuietly(); await wait(2000); await app.people.force?.(); } catch (e) { console.warn('quiet warm-up failed', e); } vg.warmed = Math.round(performance.now()); })();
+      return;
+    }
     const police = app.people.force?.();
     await Promise.race([app.snaps.warm(k => bar(0.62 + 0.34 * k)).catch(e => console.warn('snapshot warm-up failed', e)).then(() => { app.background.on = true; return police; }).then(() => app.gear.set.warm(() => app.snaps.warmLate())).catch(e => console.warn('gear warm-up failed', e)), limit]);
-    clearInterval(tick); app.snaps.stopWarm(); app.background.on = false; unwarm(); bar(1, 'Ready');
+    mark('warm-up'); clearInterval(tick); app.snaps.stopWarm(); app.background.on = false; unwarm(); bar(1, 'Ready');
     app.playing = true; el('loading').classList.add('done');
     vg.ready = true;
   } catch (e) { fail(e); }

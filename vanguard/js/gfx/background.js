@@ -20,6 +20,8 @@ export class Background {
   }
   /* once a frame: a text that a photo asked for, by itself, in a frame that is not late */
   step(dt) { if (this.later.length && (dt < 0.03 || ++this.held > 30)) { this.held = 0; this.frame = this.app.frame; try { this.later.shift()(); } catch (e) { console.warn('text', e); } } }
+  /* until nothing has been left out of a picture for a while */
+  async quiet(ms = 20000, still = 400) { const t = performance.now(); let m = this.missed, since = t; while (performance.now() - t < ms) { await new Promise(r => setTimeout(r, 60)); if (this.missed !== m || this.waiting || this.later.length) { m = this.missed; since = performance.now(); } else if (performance.now() - since > still) return; } }
   // until everything that was asked for is there
   async settled(ms = 15000) { const t = performance.now(); while (this.waiting && performance.now() - t < ms) await new Promise(r => setTimeout(r, 30)); }
 }

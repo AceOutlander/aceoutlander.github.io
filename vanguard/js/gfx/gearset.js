@@ -24,6 +24,11 @@ export class GearSet {
     } catch (e) { console.warn('gear model', id, e); }
   }
   // Each of them is drawn once, far below the ground, while the game is loading: without this the first thing he took out held everything up for a second.
+  /* the same while he plays: one after the other, each stays below the ground until nothing of it is missing */
+  async warmQuietly(keys = Object.keys(REAL)) {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), B = this.app.background, has = G => G.tiers.every(t => t.every(o => { let n = 0; o.traverse(q => { if (q.isMesh) n++; }); return n > 1; }));
+    for (const k of keys) { const G = this.make(k); G.position.set(this.app.player.pos.x, -300, this.app.player.pos.z); this.app.gfx.scene.add(G); for (let i = 0; i < 80 && !has(G); i++) await wait(50); G.traverse(o => { o.visible = true; o.frustumCulled = false; }); await wait(200); if (B) await B.quiet(8000, 250); G.removeFromParent(); await wait(120); }
+  }
   async warm(then = null, keys = Object.keys(REAL)) {
     const wait = ms => new Promise(r => setTimeout(r, ms)), B = this.app.background, list = keys.map(k => { const G = this.make(k); G.position.set(this.app.player.pos.x, -300, this.app.player.pos.z); this.app.gfx.scene.add(G); return G; }), has = G => G.tiers.every(t => t.every(o => { let n = 0; o.traverse(q => { if (q.isMesh) n++; }); return n > 1; }));
     for (let i = 0; i < 80 && !list.every(has); i++) await wait(50); for (const G of list) G.traverse(o => { o.visible = true; o.frustumCulled = false; }); await wait(250); if (B) { await B.settled(); await wait(120); } if (then) await then().catch(e => console.warn('late warm-up failed', e)); for (const G of list) G.removeFromParent();
