@@ -28,7 +28,7 @@ export class Hero {
   async load(files, onProgress) {
     const base = new URL('../../assets/', import.meta.url).href;
     const loader = new GLTFLoader();
-    const [model, ...anims] = await Promise.all([files.model, ...files.anims].map(f => loader.loadAsync(base + f)));
+    const [model, ...anims] = files.gltf ? [files.gltf] : await Promise.all([files.model, ...files.anims].map(f => loader.loadAsync(base + f)));          /* files.gltf: a model that is already loaded (his guards are copies of one) */
     onProgress?.(1);
     const scene = model.scene;
     scene.position.y = -HIP;

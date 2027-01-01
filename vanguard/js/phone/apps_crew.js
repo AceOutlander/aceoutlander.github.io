@@ -4,6 +4,7 @@
 import { C, SW, BOT, PAD, W, card, head, para, btn, chips, row, end, start, money, vis } from './osui.js';
 import { ROLES, PEOPLE, TRAITS, STOPS, FACES, RARE, PAYDAY, role, person } from '../sim/staff.js';
 import { CONTRACTS, BONUSES, brand, PERIOD } from './sponsors.js';
+import { RANKS, RECRUIT } from '../sim/guardroll.js';
 
 // their faces: one picture with everybody, in the order of FACES (sim/staff.js); initials until it has arrived
 const FIMG = new Image(); FIMG.src = new URL('../../assets/people/staff/faces.webp', import.meta.url).href;
@@ -17,7 +18,7 @@ const SHORT = ['Home', 'Fortress', 'On patrol', 'With you'], flies = p => ['pilo
 const perDay = os => { const r = os.app.daytime?.rate || 0.02; return (7.5 / (r * 1.6) + 16.5 / r) / PAYDAY; };
 const crew = {
   name: 'Crew', col: '#4f7bd0',
-  title: os => os.view === 'role' ? role(os.arg)?.name || 'Crew' : os.view === 'who' ? person(os.arg)?.name || 'Crew' : os.view === 'fly' ? 'Where to?' : os.view === 'hire' ? 'Hire people' : 'Crew',
+  title: os => os.view === 'role' ? role(os.arg)?.name || 'Crew' : os.view === 'who' ? person(os.arg)?.name || 'Crew' : os.view === 'fly' ? 'Where to?' : os.view === 'hire' ? 'Hire people' : os.view === 'guards' ? 'The Guard' : os.view === 'guard' ? (g => g ? os.app.guardroll.title(g) : 'The Guard')(os.app.guardroll?.s.on.find(o => o.n === os.arg)) : 'Crew',
   step(os, dt) { if ((os.crT = (os.crT || 0) - dt) > 0) return false; os.crT = 1; return true; },
   closed(os) { os.fireAsk = null; },
   draw(os, H) {
@@ -35,6 +36,7 @@ const crew = {
       if (!A.length && !r.soon) y = para(H, 'New people apply twice a day. Some only come when the city loves you, some only when it fears you.', PAD + 8, y, 22, 400, C.dim) + 10;
       return end(H, os, y, y0);
     }
+    if (os.view === 'guards' || os.view === 'guard') { const R = os.app.guardroll; if (!R) return end(H, os, y, y0); if (os.view === 'guard') { const q = R.s.on.find(o => o.n === os.arg); if (!q) { y = para(H, 'He does not serve you any more.', PAD + 8, y, 24, 400, C.dim); return end(H, os, y, y0); } return guardPage(os, H, R, q, y, y0); } return guardList(os, H, R, y, y0); }
     if (os.view === 'hire') {
       y = para(H, `${S.s.on.length} of ${S.cap} places taken.${S.cap < 60 ? ' Every tier of the Fortress holds nine more.' : ''} New people apply twice a day.`, PAD + 8, y, 22, 400, C.dim) + 12;
       if (S.s.pool.length) { y = head(H, 'Applying now', y); for (const o of S.s.pool.slice().sort((a, b) => b.rare - a.rare)) y += applicant(os, H, S, o, y); y += 6; }
@@ -44,6 +46,7 @@ const crew = {
     }
     const n = S.s.on.length, ap = S.s.pool.length; card(H, y, 150); H.font(22, 600); g.fillStyle = C.dim; g.fillText(`WAGES · ${n} OF ${S.cap} PEOPLE`, PAD + 24, y + 42); H.font(38, 800); g.fillStyle = C.text; g.fillText(n ? `${money(S.wages * perDay(os))} a day` : 'Nobody works for you yet', PAD + 24, y + 92, W - 48); H.font(21, 400); g.fillStyle = C.dim; g.fillText(n ? `${money(S.wages)} every payday · next in ${Math.max(1, Math.ceil(S.s.pay / 60))} min` : 'Wages leave your account every payday', PAD + 24, y + 126, W - 48); y += 164;
     btn(H, PAD, y, W, 62, ap ? `Hire people: ${ap} applying now` : 'Hire people', C.teal, '#04211d', () => os.push('hire'), 25); y += 78;
+    { const R = os.app.guardroll; if (R && os.app.fort?.owned) { card(H, y, 100, '#221c10'); H.font(27, 800); g.fillStyle = C.gold; g.fillText('The Guard', PAD + 24, y + 42); H.font(21, 400); g.fillStyle = R.waiting ? C.teal : C.dim; g.fillText(`${R.s.on.length} of ${R.max} · ${money(R.wages)} every payday${R.waiting ? ' · a recruit is waiting' : ''}`, PAD + 24, y + 76, W - 48); H.hit(PAD, y, W, 100, () => os.push('guards')); y += 114; } }
     if (n) {
       y = chips(H, y, [['job', 'Job'], ['place', 'Place'], ['level', 'Level'], ['mood', 'Mood'], ['wage', 'Wage']], os.crSort || 'job', id => { os.crSort = id; H.dirty = true; }); const k = os.crSort || 'job', ri = q => ROLES.indexOf(role(person(q.id).role));
       const L = S.s.on.slice().sort((a, b) => k === 'mood' ? a.mood - b.mood : k === 'wage' ? b.wage - a.wage : k === 'level' ? (b.lvl || 1) - (a.lvl || 1) || (b.lead || 0) - (a.lead || 0) : k === 'place' ? b.at - a.at || ri(a) - ri(b) : ri(a) - ri(b) || S.eff(b) - S.eff(a)); for (const q of L) y += who(os, H, S, q, y);
@@ -81,6 +84,25 @@ function worker(os, H, S, r, q, y, y0) {
   btn(H, PAD, y, (W - 14) / 2, 60, lv >= 5 ? 'Level 5: the top' : `Promote: ${money(S.promoCost(q))}`, C.card2, lv >= 5 ? C.dim : C.gold, () => { if (lv < 5 && S.promote(q)) os.say(`${p.name}: level ${q.lvl}.`); }, 23); btn(H, PAD + (W + 14) / 2, y, (W - 14) / 2, 60, q.lead ? 'Team leader ★' : 'Make team leader', C.card2, q.lead ? C.gold : C.text, () => { S.lead(q); H.dirty = true; }, 23); y += 74;
   if (os.fireAsk !== q.id) { btn(H, PAD, y, W, 56, 'Let them go', C.card2, C.red, () => { os.fireAsk = q.id; H.dirty = true; }, 23); y += 70; }
   else { y = para(H, `Give ${p.name} three wages and they leave quietly. Without it they will talk to the Ledger.`, PAD + 8, y, 23, 400, C.dim) + 10; btn(H, PAD, y, W, 56, `Part as friends: ${money(q.wage * 3)}`, C.card2, C.text, () => { if (S.fire(q, true)) { os.fireAsk = null; os.back(); } }, 23); y += 68; btn(H, PAD, y, W, 56, 'Fire them now', C.red, '#fff', () => { if (S.fire(q, false)) { os.fireAsk = null; os.back(); } }, 23); y += 68; btn(H, PAD, y, W, 56, 'Keep them', C.card2, C.text, () => { os.fireAsk = null; H.dirty = true; }, 23); y += 70; }
+  end(H, os, y, y0);
+}
+// ---- the Guard: the few who carry the spear (rules in sim/guardroll.js)
+const GCOL = ['#9aa3ad', '#c98f5a', '#cfd8e6', '#ffc94a'];
+function guardList(os, H, R, y, y0) {
+  const g = H.g, L = R.s.on.slice().sort((a, b) => b.rank - a.rank || a.n - b.n), w = R.why();
+  y = para(H, 'They are not staff. They wear your colours and carry the spear. They stand at the gate, the throne, the lift, the stair and the cells, the highest rank nearest to you, and salute when you pass. Soon they fly with you and fight for you.', PAD + 8, y, 22, 400, C.dim) + 12;
+  card(H, y, 118); H.font(22, 600); g.fillStyle = C.dim; g.fillText(`${L.length} OF ${R.max} GUARDS`, PAD + 24, y + 42); H.font(34, 800); g.fillStyle = C.text; g.fillText(L.length ? `${money(R.wages)} every payday` : 'Nobody holds your gate', PAD + 24, y + 88, W - 48); y += 132;
+  btn(H, PAD, y, W, 62, w ? (R.s.on.length >= R.max ? 'The Fortress is full' : 'No recruit at the gate') : `Swear in a recruit: ${money(RECRUIT)}`, w ? C.card2 : C.gold, w ? C.dim : '#221a05', () => { if (R.hire()) H.dirty = true; }, 25); y += 74; if (w) y = para(H, w, PAD + 8, y, 21, 400, C.dim) + 8;
+  if (L.length) { y = head(H, 'Serving you', y + 4); for (const q of L) { const h = 92; if (vis(y, h)) { const r = RANKS[q.rank]; card(H, y, h); g.fillStyle = GCOL[q.rank]; g.beginPath(); g.moveTo(PAD + 44, y + 20); g.lineTo(PAD + 66, y + 32); g.lineTo(PAD + 62, y + 60); g.lineTo(PAD + 44, y + 74); g.lineTo(PAD + 26, y + 60); g.lineTo(PAD + 22, y + 32); g.closePath(); g.fill(); H.font(26, 700); g.fillStyle = q.rank === 3 ? C.gold : C.text; g.fillText(R.title(q), PAD + 86, y + 42, W - 270); H.font(20, 400); g.fillStyle = C.dim; g.fillText(q.late ? `Not paid ${q.late} ${q.late === 1 ? 'time' : 'times'}` : 'At the Fortress', PAD + 86, y + 70, W - 270); g.textAlign = 'right'; H.font(22, 700); g.fillStyle = C.dim; g.fillText(money(r.wage), SW - PAD - 22, y + 42); g.textAlign = 'left'; H.hit(PAD, y, W, h, () => os.push('guard', q.n)); } y += h + 10; } }
+  y = para(H, 'A recruit comes to the gate every few minutes, one at a time. Service and fighting raise a guard by themselves; you can also raise him now.', PAD + 8, y + 4, 21, 400, C.dim); end(H, os, y, y0);
+}
+function guardPage(os, H, R, q, y, y0) {
+  const g = H.g, r = RANKS[q.rank], nx = RANKS[q.rank + 1], no = R.cannot(q); card(H, y, 176, '#221c10'); H.font(31, 800); g.fillStyle = GCOL[q.rank]; g.fillText(R.title(q), PAD + 24, y + 52, W - 48); H.font(22, 600); g.fillStyle = C.green; g.fillText(`${money(r.wage)} a payday · ${money(q.got)} so far`, PAD + 24, y + 88, W - 48);
+  H.font(21, 400); g.fillStyle = C.dim; g.fillText(nx ? `Service towards ${nx.name}` : 'The highest rank', PAD + 24, y + 124, W - 48); bar(H, PAD + 24, y + 142, W - 48, nx ? Math.min(1, (q.xp - r.xp) / Math.max(1, nx.xp - r.xp)) : 1, GCOL[Math.min(3, q.rank + 1)]); y += 192;
+  y = head(H, r.name, y); y = para(H, r.text, PAD + 8, y, 23, 400, C.text) + 14;
+  btn(H, PAD, y, W, 60, !nx ? 'Captain: the top' : no ? no : `Raise to ${nx.name}: ${money(R.promoCost(q))}`, C.card2, !nx || no ? C.dim : C.gold, () => { if (nx && !no && R.promote(q)) { os.say(`${R.title(q)}.`); H.dirty = true; } }, 23); y += 74; if (nx) y = para(H, nx.text + ` ${money(nx.wage)} a payday.`, PAD + 8, y, 21, 400, C.dim) + 12;
+  const k = 'g' + q.n; if (os.fireAsk !== k) { btn(H, PAD, y, W, 56, 'Release him from service', C.card2, C.red, () => { os.fireAsk = k; H.dirty = true; }, 23); y += 70; }
+  else { y = para(H, `${R.title(q)} hands back the spear and goes. What you paid to swear him in is not returned.`, PAD + 8, y, 23, 400, C.dim) + 10; btn(H, PAD, y, W, 56, 'Release him', C.red, '#fff', () => { if (R.dismiss(q)) { os.fireAsk = null; os.back(); } }, 23); y += 68; btn(H, PAD, y, W, 56, 'Keep him', C.card2, C.text, () => { os.fireAsk = null; H.dirty = true; }, 23); y += 70; }
   end(H, os, y, y0);
 }
 // Endorse: which contract, and what he is paid extra for

@@ -30,7 +30,7 @@ export class PhoneOS {
   get quiet() { const a = this.app; return !a.playing || a.titleMode || a.paused || a.saga?.busy || a.home?.asleep; }
 
   // ---- what is kept
-  data() { const s = this.s; return { ...s, money: Math.round(s.money), tx: s.tx.slice(0, 24), pics: this.pics.slice(0, 8).map(p => ({ u: p.u, cap: p.cap, k: p.clip ? 1 : 0 })).filter(p => p.u), sp: this.sponsors.data(), crew: this.app.staff?.data(), ask: {} }; }
+  data() { const s = this.s; return { ...s, money: Math.round(s.money), tx: s.tx.slice(0, 24), pics: this.pics.slice(0, 8).map(p => ({ u: p.u, cap: p.cap, k: p.clip ? 1 : 0 })).filter(p => p.u), sp: this.sponsors.data(), crew: this.app.staff?.data(), gd: this.app.guardroll?.data(), ask: {} }; }
   load(d) {
     if (!d || typeof d !== 'object') return; const s = this.s = fresh(), str = (x, n) => String(x ?? '').slice(0, n);
     s.money = cl(d.money, -1e9, 9e15, 0); s.seized = cl(d.seized, 0, 99, 0); s.tx = (Array.isArray(d.tx) ? d.tx : []).slice(0, 24).map(t => ({ n: cl(t?.n, -1e12, 1e12, 0), w: str(t?.w, 60), c: str(t?.c, 8) }));
@@ -40,7 +40,7 @@ export class PhoneOS {
     s.notes = (Array.isArray(d.notes) ? d.notes : []).slice(0, 20).map(n => ({ t: str(n?.t, 300), d: str(n?.d, 12) })); s.marks = (Array.isArray(d.marks) ? d.marks : []).slice(0, 5).map(m => ({ x: cl(m?.x, -1e5, 1e5, 0), z: cl(m?.z, -1e5, 1e5, 0), label: str(m?.label, 40) }));
     s.hi.stack = cl(d.hi?.stack, 0, 1e6, 0); s.hi.dodge = cl(d.hi?.dodge, 0, 1e6, 0); s.best = cl(d.best, 0, 1e10, 0); s.given = cl(d.given, 0, 1e12, 0); s.asked = cl(d.asked, 0, 1e6, 0); s.dirty = cl(d.dirty, 0, 99, 0);
     if (Array.isArray(d.bonds)) s.bonds = d.bonds.slice(0, 20).map(q => cl(q, 0, 600, 600)); if (d.bowl && typeof d.bowl === 'object') s.bowl = { last: cl(d.bowl.last, 0, 1e6, 0), n: cl(d.bowl.n, 0, 1e6, 0), fights: cl(d.bowl.fights, 0, 1e6, 0), fightAt: cl(d.bowl.fightAt, 0, 1e6, 0), won: cl(d.bowl.won, 0, 1e6, 0), goals: cl(d.bowl.goals, 0, 1e6, 0), name: str(d.bowl.name, 20) };
-    this.sponsors.load(d.sp); this.app.staff?.load(d.crew); this.pics = [];
+    this.sponsors.load(d.sp); this.app.staff?.load(d.crew); this.app.guardroll?.load(d.gd); this.pics = [];
     for (const p of (Array.isArray(d.pics) ? d.pics : []).slice(0, 8)) if (typeof p?.u === 'string' && p.u.startsWith('data:image/jpeg')) { const c = document.createElement('canvas'); c.width = 448; c.height = 336; const im = new Image(); im.onload = () => { c.getContext('2d').drawImage(im, 0, 0, 448, 336); this.H.dirty = true; }; im.src = p.u; this.pics.push({ c, u: p.u, cap: str(p.cap, 120), clip: null, was: !!p.k }); }
     this.applyCase();
   }
