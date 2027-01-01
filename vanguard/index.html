@@ -33,6 +33,8 @@
     <div class="load-note" id="load-note" hidden>Your graphics card is getting ready. This can take up to a minute.</div>
   </div>
 </div>
+<script>/* every file of the loading is asked for at once, on a thread of its own (js/core/preload.js), while the game's code is still arriving. Only where the browser keeps files: otherwise each would come twice. */
+(function () { try { if (/[?&]nopre\b/.test(location.search)) return; fetch('assets/preload.json').then(function (r) { if (!r.ok || /no-store/.test(r.headers.get('cache-control') || '')) return; return r.json().then(function (list) { var w = new Worker('js/core/preload.js'); w.postMessage({ base: new URL('.', location.href).href, list: list, many: 20 }); w.onmessage = function () { w.terminate(); }; }); }).catch(function () {}); } catch (e) {} })();</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

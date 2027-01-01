@@ -186,13 +186,16 @@ class App {
     this.cam.target.copy(this.player.pos);
     mark('physics'); progress(0.58, 'Waking Vanguard');
     this.hero = new Hero(this);
-    await this.hero.load({ model: 'hero/vanguard.glb', anims: ['hero/anims_hero.glb', 'people/anims_male.glb'] });
-    mark('hero'); this.vehicles = new Vehicles(this.env, gfx.preset.traffic + 40 + ({ low: 140, medium: 300, high: 560, ultra: 800 }[gfx.presetName] || 400));
-    await this.vehicles.load(p => progress(0.58 + p * 0.04, 'Filling the garages'));
-    mark('vehicles'); this.propGfx = new Props(this.env); this.propGfx.renderer = this.gfx.renderer;
-    await this.propGfx.load(p => progress(0.62 + p * 0.08, 'Planting the trees'));
-    mark('props'); this.people = new People(this.env, gfx.preset.crowd + 80);
-    await this.people.load(p => progress(0.70 + p * 0.28, 'Gathering the crowd'));
+    /* him, the cars, the trees and the people come at the same time: each waits for its own files only */
+    const part = [0, 0, 0, 0], tell = (i, p) => { part[i] = p; progress(0.58 + 0.4 * (part[0] + part[1] + part[2] + part[3]) / 4, 'Gathering the people, the cars and the trees'); };
+    const heroReady = this.hero.load({ model: 'hero/vanguard.glb', anims: ['hero/anims_hero.glb', 'people/anims_male.glb'] }).then(() => tell(0, 1));
+    this.vehicles = new Vehicles(this.env, gfx.preset.traffic + 40 + ({ low: 140, medium: 300, high: 560, ultra: 800 }[gfx.presetName] || 400));
+    const carsReady = this.vehicles.load(p => tell(1, p));
+    this.propGfx = new Props(this.env); this.propGfx.renderer = this.gfx.renderer;
+    const treesReady = this.propGfx.load(p => tell(2, p));
+    this.people = new People(this.env, gfx.preset.crowd + 80);
+    const crowdReady = this.people.load(p => tell(3, p));
+    await Promise.all([heroReady, carsReady, treesReady, crowdReady]);
     mark('people'); this.crowd = new Crowd(this, this.people, makeRng(params.seed + 7)); this.locals = new Locals(this);
     this.crowd.populate(gfx.preset.crowd);
     this.ragdolls = new Ragdolls(this, this.people, this.physics, gfx.presetName === 'low' ? 8 : 14);
@@ -422,7 +425,7 @@ class App {
     await frames2(); mark('first two frames'); bar(quick ? 0.86 : 0.62, quick ? 'Finishing the picture' : undefined);
     // the warm-up only prevents later hitches, so it may not keep him out of the game: seconds count while the page is visible
     let tick; const limit = new Promise(r => { let n = 0; tick = setInterval(() => { if (!document.hidden && ++n >= WARM_LIMIT) { console.warn('warm-up cut short'); r(); } }, 1000); });
-    if (many) { await app.background.quiet(60000, 250); app.background.on = false; mark('programs'); }
+    if (many) { await app.background.quiet(60000, 150); app.background.on = false; mark('programs'); }
     if (quick) {
       /* he plays as soon as what is around him is drawn; the rest gets its programs in small steps while he plays (phone/snapshots.js trickle) */
       await frames2(); mark('two more frames'); clearInterval(tick); bar(1, 'Ready'); app.playing = true; el('loading').classList.add('done'); vg.ready = true;
