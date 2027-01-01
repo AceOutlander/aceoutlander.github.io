@@ -290,6 +290,7 @@ export class Traffic {
     hull(c.hw, y1, hl, zc, c.mass * 0.86); if (!tall) col(c.hw * 0.78, h * 0.2, hl * 0.46, 0, h * 0.8, zc - hl * 0.08, c.mass * 0.14);
     c.body = b; return b;
   }
+  still(c) { const b = c.body; if (!b || c.mode !== M.DYN) return; b.setLinvel({ x: 0, y: 0, z: 0 }, false); b.setAngvel({ x: 0, y: 0, z: 0 }, false); b.sleep(); c.v = 0; }
   _dropBody(c) { if (c.body) { this.app.physics.world.removeRigidBody(c.body); c.body = null; } }
 
   // From now on this one obeys only physics.
@@ -343,6 +344,7 @@ export class Traffic {
   }
 
   _physics(c, dt) {
+    if (c.rest > 4 && c.body.isSleeping()) { c.v = 0; return; }          /* a wreck that lies still is left alone until something wakes it */
     const b = c.body, app = this.app, t = b.translation(), q = b.rotation(), v = b.linvel(); c.x = t.x; c.y = t.y; c.z = t.z; c.q.set(q.x, q.y, q.z, q.w);
     A.set(0, 0, 1).applyQuaternion(c.q); if (Math.hypot(A.x, A.z) > 0.1) c.yaw = Math.atan2(A.x, A.z); c.v = Math.hypot(v.x, v.y, v.z); c.spin = (c.spin + (v.x * A.x + v.z * A.z) * dt / c.R) % 6.28318;
     const dx = v.x - c.pv.x, dy = v.y - c.pv.y + 9.81 * dt, dz = v.z - c.pv.z, sev = Math.hypot(dx, dy, dz); c.pv.x = v.x; c.pv.y = v.y; c.pv.z = v.z;
@@ -367,6 +369,8 @@ export class Traffic {
     // the cars it runs into come loose too
     if (c.v > 1.5) for (const o of this.near) { if (o === c || o.mode === M.DYN || o.mode === M.HELD || Math.abs(o.x - c.x) > c.rad + o.rad || Math.abs(o.z - c.z) > c.rad + o.rad || c.y > o.h + 1 || (o.unit && o.mode === M.SCRIPT && (c.v * c.mass < 24 * o.mass || (c.by !== 'hero' && c.v < 8)))) continue; if (this._touch(c, o, 0.12 + c.v * dt * 1.6)) { if (!o.by) { o.by = c.by; o.cause = c.cause; } this.free(o); o.grace = 0; } }
     c.rest = c.v < 0.25 && b.isSleeping() || c.v < 0.12 ? c.rest + dt : 0;
+    /* wedged in rubble or under a slab it would shake for ever, and every such wreck costs each picture: one that gets nowhere for three seconds is laid to rest */
+    { const P = c.stuck || (c.stuck = { x: t.x, y: t.y, z: t.z, t: 0 }); if ((P.t += dt) > 3) { const moved = Math.hypot(t.x - P.x, t.y - P.y, t.z - P.z); P.x = t.x; P.y = t.y; P.z = t.z; P.t = 0; if (moved < 0.9 && !b.isSleeping() && this._t - (c.since || 0) > 6) this.still(c); } }
     if (c.rest > 1.3 && c.occ && c.occ.alive && c.burnt < 1 && !c.daze) { c.daze = 1; this.bail(c); }
     if (t.y < -15) c.gone = true;
   }

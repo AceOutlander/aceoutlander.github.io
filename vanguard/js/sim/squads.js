@@ -59,7 +59,7 @@ export class Squads {
 
   // one person. o: { hostile, cover, hold }
   fight(u, dt, o) {
-    const app = this.app, ag = u.ag, hp = app.player.pos, q = SQUAD[u.k], dx = hp.x - ag.x, dz = hp.z - ag.z, d = Math.hypot(dx, dz), up = hp.y - ag.y, face = Math.atan2(dx, dz), h = ag.holds; if (h) h.pitch = Math.atan2(up + (u.k === 'super' ? -0.3 : 0), Math.max(2, d));
+    const app = this.app, ag = u.ag, hp = app.player.pos, q = SQUAD[u.k], dx = hp.x - ag.x, dz = hp.z - ag.z, d = Math.hypot(dx, dz), up = hp.y - ag.y, face = Math.atan2(dx, dz); if (!ag.holds && app.arsenal) { const t = ag.tough; this.arm(u); ag.tough = t; } const h = ag.holds; if (h) h.pitch = Math.atan2(up + (u.k === 'super' ? -0.3 : 0), Math.max(2, d));
     if (ag.stunT > 0) { ag.stunT -= dt; const nx = ag.x + ag.bx * dt, nz = ag.z + ag.bz * dt; if (!app.solids.boxAt(nx, ag.y + 1, nz)) { ag.x = nx; ag.z = nz; } ag.bx *= Math.exp(-dt * 6); ag.bz *= Math.exp(-dt * 6); return; }
     this['_' + this.key(u.k)](u, dt, o, d, up, face, q);
   }

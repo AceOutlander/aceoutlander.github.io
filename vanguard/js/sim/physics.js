@@ -36,6 +36,8 @@ export class Physics {
 
   // The fixed things of the city, by 60 m squares. Only the squares round him, and round whatever flies about, are in
   // the simulation: twenty thousand boxes would cost milliseconds in every step.
+  /* the surface of a ruin in one piece: heights on a grid, x across and z along; below -20 means nothing there */
+  addRuin(x0, z0, w, d, nx, nz, H) { return this.world.createCollider(RAPIER.ColliderDesc.heightfield(nz, nx, H, { x: w, y: 1, z: d }).setTranslation(x0 + w / 2, 0, z0 + d / 2).setFriction(0.9).setRestitution(0.05).setCollisionGroups(groups(GROUP_STATIC, 0xffff))); }
   addCity(solids, uneven) {
     this.solids = solids; this.tiles = new Map(); const key = (x, z) => Math.floor(x / TILE) * 65536 + Math.floor(z / TILE);
     const tile = (x, z) => { const k = key(x, z); let t = this.tiles.get(k); if (!t) { const i = Math.floor(x / TILE), j = Math.floor(z / TILE); this.tiles.set(k, t = { i, j, x: (i + 0.5) * TILE, z: (j + 0.5) * TILE, boxes: [], on: false, reach: TILE * 0.7, land: null, own: [], uneven: uneven((i + 0.5) * TILE, (j + 0.5) * TILE, TILE / 2) }); } return t; };
