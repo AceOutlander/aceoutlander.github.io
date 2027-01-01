@@ -166,6 +166,9 @@ export class Sky {
 
   // Image-based lighting from the same photograph: decoded on the CPU into a small float equirect map,
   // with the lower hemisphere filled by an estimate of light bounced off the city's ground.
+  /* the light is made from the picture again at the next frame. It is made once and kept, so after anything that may have spoilt it (the first frames, a graphics card that went away) it is asked for anew */
+  relight() { if (this.envTexture) { this.envTexture.needsUpdate = true; this.envTexture.needsPMREMUpdate = true; } }
+
   _buildEnvironment() {
     const W = 512, H = 256, data = this._env = new Float32Array(W * H * 4); this.ambient = [1, 1, 1]; this.fillEnvironment();
     const env = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.FloatType);

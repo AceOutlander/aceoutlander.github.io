@@ -429,13 +429,13 @@ class App {
     if (many) { await app.background.quiet(60000, 150); app.background.on = false; mark('programs'); }
     if (quick) {
       /* he plays as soon as what is around him is drawn; the rest gets its programs in small steps while he plays (phone/snapshots.js trickle) */
-      await frames2(); mark('two more frames'); clearInterval(tick); bar(1, 'Ready'); app.playing = true; el('loading').classList.add('done'); vg.ready = true;
-      (async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); try { await wait(6000); await app.background.quiet(30000, 1500); unwarm(); await app.gear.set.warmQuietly(); await wait(2000); await app.people.force?.(); } catch (e) { console.warn('quiet warm-up failed', e); } vg.warmed = Math.round(performance.now()); })();
+      app.sky.relight(); await frames2(); mark('two more frames'); clearInterval(tick); bar(1, 'Ready'); app.playing = true; el('loading').classList.add('done'); vg.ready = true;
+      (async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); try { await wait(6000); await app.background.quiet(30000, 1500); unwarm(); await app.gear.set.warmQuietly(); await wait(2000); await app.people.force?.(); } catch (e) { console.warn('quiet warm-up failed', e); } app.sky.relight(); vg.warmed = Math.round(performance.now()); })();
       return;
     }
     const police = app.people.force?.();
     await Promise.race([app.snaps.warm(k => bar(0.62 + 0.34 * k)).catch(e => console.warn('snapshot warm-up failed', e)).then(() => { app.background.on = true; return police; }).then(() => app.gear.set.warm(() => app.snaps.warmLate())).catch(e => console.warn('gear warm-up failed', e)), limit]);
-    mark('warm-up'); clearInterval(tick); app.snaps.stopWarm(); app.background.on = false; unwarm(); bar(1, 'Ready');
+    mark('warm-up'); clearInterval(tick); app.snaps.stopWarm(); app.background.on = false; unwarm(); bar(1, 'Ready'); app.sky.relight(); await frames2();
     app.playing = true; el('loading').classList.add('done');
     vg.ready = true;
   } catch (e) { fail(e); }
