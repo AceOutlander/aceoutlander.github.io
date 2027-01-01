@@ -12,6 +12,7 @@ const SAY = {
   raise: ['That is the fourth time this week, sir. I would like to talk about my wage. Open Crew to answer.', 'I have counted the bruises, sir. They add up to a raise. Open Crew to answer.'],
 };
 
+const STAND = ['idle_a', 'idle_b', 'idle_look', 'idle_look_b', 'at_ease', 'talk_a', 'talk_b', 'listen'], SALUTE = ['guard', 'security', 'pilot', 'trainer', 'armorer'];
 export class Loyal {
   constructor(app) { this.app = app; this.busy = []; this.out = []; this.t = 0; }
   is(ag) { return !!ag && ag.kind === 'staff'; }
@@ -60,6 +61,16 @@ export class Loyal {
     if (o.why === 'sun') ag.smoke = 12; app.talk?.say(ag, pick(SAY[o.why] || SAY.far), { first: true, far: 40 }); if (app.people.hasClip(ag.id, 'shrug')) { app.people.play(ag.id, 'shrug', 0.2, { restart: true }); ag.loy = { t: 0, ph: 'tidy', his: true }; this.busy.push(ag); }
   }
 
+  /** they know who pays them: when he comes by on foot, who guards or flies salutes, the rest nod; then back to what they did */
+  _greet(ag, p) {
+    const app = this.app, P = app.people, S = app.crowd.S; if (ag.hail > 0) ag.hail -= 0.5;
+    if (ag.greet > 0) { if ((ag.greet -= 0.5) <= 0 && ag.state === S.SCRIPT && !ag.loy) this._post(ag)?.back(); return; }
+    if (ag.hail > 0 || ag.state !== S.SCRIPT || ag.loy || app.fort?.alert || app.player.speed > 9) return;
+    const dx = p.x - ag.x, dz = p.z - ag.z, d = Math.hypot(dx, dz); if (d > 5 || Math.abs(p.y - ag.y) > 1.6 || Math.sin(ag.yaw) * dx + Math.cos(ag.yaw) * dz < d * 0.2) return;
+    const b = ag.fort ? null : app.staff?.bodies.find(b => b.ag === ag), act = ag.fort ? ag.fort.act : b?.act, role = ag.fort ? ag.fort.who : b?.p.role; if (act && !STAND.includes(act)) return;
+    const sal = SALUTE.includes(role); P.play(ag.id, sal ? 'salute' : 'nod', 0.22); ag.greet = sal ? 2 : 1.5; ag.hail = 45;
+  }
+
   step(dt) {
     const app = this.app, C = app.crowd, P = app.people, S = C.S;
     for (let i = this.out.length - 1; i >= 0; i--) { const o = this.out[i]; if ((o.t -= dt) <= 0) { this.out.splice(i, 1); this._return(o); } }
@@ -67,6 +78,7 @@ export class Loyal {
       this.t = 0.5; const p = app.player.pos;
       for (const ag of this._all()) {
         if (ag.dead) { ag.dead = false; if (ag.state === S.DOWN) ag.lie = Math.min(ag.lie || 2, 2.5); }
+        this._greet(ag, p);
         if (ag.smoke > 0) { ag.smoke -= 0.5; for (let k = 0; k < 2; k++) app.particles?.spawn(1, ag.x + (Math.random() - 0.5) * 0.3, ag.y + 1.25 + Math.random() * 0.3, ag.z + (Math.random() - 0.5) * 0.3, { vy: 0.7 + Math.random() * 0.4, size: 0.22, grow: 0.5, life: 1.8, alpha: 0.32, color: [0.2, 0.2, 0.2], drag: 0.5, gravity: -0.25 }); }
         if (ag.state !== S.DOWN) continue; const post = this._post(ag); if (!post) continue;
         if (ag.afloat) { if ((ag.wet = (ag.wet || 0) + 0.5) > 3) this.away(ag, 'sea'); continue; }
