@@ -17,6 +17,8 @@ export const RANKS = [
 export const ORDERS = [
   { id: 'follow', icon: '\u25B2', name: 'Follow me', text: 'Up to eight, in a V' },
   { id: 'hold', icon: '\u25C6', name: 'Guard here', text: 'They hold this place' },
+  { id: 'attack', icon: '\u2726', name: 'Attack', text: 'Every enemy near you' },
+  { id: 'rescue', icon: '\u271A', name: 'Rescue people', text: 'They catch whoever falls' },
   { id: 'home', icon: '\u2302', name: 'Go home', text: 'Back to the Fortress' },
 ];
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -47,9 +49,11 @@ export class GuardRoll {
   command(id) {
     const s = this.s, app = this.app, p = app.player.pos, T = (a, b) => app.hud?.toast?.(a, b);
     if (!s.on.length) { T('The Guard', app.fort?.owned ? 'Nobody is on the roll yet. Open Crew on your phone.' : 'Guards serve at the Fortress. Build it first.'); return false; }
-    if (id === 'follow') { let n = this.outside.length; if (!n || s.order === 'home') for (const g of s.on.filter(g => !g.out).sort((a, b) => b.rank - a.rank || a.n - b.n)) { if (n >= OUT) break; g.out = 1; n++; } s.order = 'follow'; s.at = null; T('The Guard', n === 1 ? 'One guard flies with you.' : `${n} guards fly with you.`); }
+    if (id === 'follow') { let n = this.outside.length; if (!n || s.order === 'home') for (const g of s.on.filter(g => !g.out && !g.spent).sort((a, b) => b.rank - a.rank || a.n - b.n)) { if (n >= OUT) break; g.out = 1; n++; }          /* spent: dazed three times, he sits this fight out */ s.order = 'follow'; s.at = null; T('The Guard', n === 1 ? 'One guard flies with you.' : `${n} guards fly with you.`); }
     else if (!this.outside.length) { T('The Guard', 'None of them is with you. Call them first.'); return false; }
     else if (id === 'hold') { s.order = 'hold'; s.at = [p.x, p.y, p.z, app.player.mode === 'ground' ? 0 : 1]; T('The Guard', 'They hold this place until you call them.'); }
+    else if (id === 'attack') { s.order = 'attack'; s.at = null; T('The Guard', 'They go for every enemy near you.'); }
+    else if (id === 'rescue') { s.order = 'rescue'; s.at = null; T('The Guard', 'They look out for people in danger.'); }
     else if (id === 'home') { s.order = 'home'; s.at = null; T('The Guard', 'They fly home to the Fortress.'); }
     else return false;
     this.v++; app.audio?.ui?.('tap'); return true;

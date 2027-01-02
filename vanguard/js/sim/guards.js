@@ -11,6 +11,7 @@ import { UNIFORM } from '../gfx/suits.js';
 import { RANKS } from './guardroll.js';
 import { attribute, uniform, select, vec3, float, positionLocal, userData, time, sin } from 'three/tsl';
 import { P as PART } from '../gfx/particles.js';
+import { GuardFight } from './guardfight.js';
 
 const GATE = [5.6, 8, 58], ROUND = [80, 33, 13];          /* the pair over the gate: to the side, up, out in front; the patrol: how far out, how high, how fast */
 const M = new THREE.Matrix4(), LIGHT = { sovereign: [1, 0.6, 0.12], saint: [1, 0.76, 0.4], monarch: [1, 0.33, 0.08], thunderhead: [0.4, 0.57, 1], baresteel: [1, 0.93, 0.8], standard: [1, 0.6, 0.12] };
@@ -55,8 +56,18 @@ class Body extends Hero {
   }
 }
 
+/* the spear alone, for when it is thrown: standing on its middle, point up */
+const spearOf = (pos, nrm, kd, sp, idx) => {
+  const map = new Int32Array(sp.length).fill(-1), P = [], N = [], K = [], I = []; let n = 0, cx = 0, cz = 0, lo = 1e9, hi = -1e9; for (let j = 0; j < sp.length; j++) if (sp[j]) { map[j] = n++; cx += pos[j * 3]; cz += pos[j * 3 + 2]; lo = Math.min(lo, pos[j * 3 + 1]); hi = Math.max(hi, pos[j * 3 + 1]); } if (!n) return null; cx /= n; cz /= n; const my = (lo + hi) / 2;
+  for (let j = 0; j < sp.length; j++) if (sp[j]) { P.push(pos[j * 3] - cx, pos[j * 3 + 1] - my, pos[j * 3 + 2] - cz); N.push(nrm[j * 3], nrm[j * 3 + 1], nrm[j * 3 + 2]); K.push(kd[j]); } for (let j = 0; j < idx.length; j += 3) if (map[idx[j]] >= 0 && map[idx[j + 1]] >= 0 && map[idx[j + 2]] >= 0) I.push(map[idx[j]], map[idx[j + 1]], map[idx[j + 2]]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('kind', new THREE.Float32BufferAttribute(K, 1)); g.setAttribute('sway', new THREE.Float32BufferAttribute(new Float32Array(n), 1)); g.setAttribute('sp', new THREE.Float32BufferAttribute(new Float32Array(n), 1)); g.setIndex(I); return g;
+};
 export class Guards {
-  constructor(app) { this.app = app; this.list = []; this.kits = null; this.suit = ''; }
+  constructor(app) { this.app = app; this.list = []; this.kits = null; this.suit = ''; this.fight = new GuardFight(app, this); }
+  /* he turns his fist or his eyes on them (sim/powers.js asks): see sim/guardfight.js */
+  struck(ox, oy, oz, dx, dy, dz) { return this.fight.struck(ox, oy, oz, dx, dy, dz); }
+  ray(ox, oy, oz, dx, dy, dz, t) { return this.fight.ray(ox, oy, oz, dx, dy, dz, t); }
+  burned(hot, h) { this.fight.burned(hot, h); }
   async _kit() {
     if (this.kits) return this.kits; const base = new URL('../../assets/guards/', import.meta.url).href, L = new GLTFLoader(), K = this.kits = {};
     /* ONE material for everything a guard wears: each corner knows what it is made of (0 plate, 1 gold, 2 light, 3 cloth, 4 dark, 5 shaft), so a guard's kit is one draw. */
@@ -64,16 +75,16 @@ export class Guards {
     m.colorNode = select(is(0), U.plate, select(is(1), vec3(1, 0.74, 0.3), select(is(2), vec3(0, 0, 0), select(is(3), U.cloth, select(is(4), vec3(0.004, 0.004, 0.005), vec3(0.012, 0.01, 0.009))))));
     m.metalnessNode = select(is(0), float(0.9), select(is(1), float(1), select(is(5), float(0.6), float(0)))); m.roughnessNode = select(is(0), float(0.3), select(is(1), float(0.25), select(is(3), float(0.9), float(0.5)))); m.emissiveNode = select(is(2), U.light.mul(6), vec3(0, 0, 0));
     /* the cape moves: a wave runs down it, and it lifts off his back the faster he flies (wind: which way and how much, and each guard's own beat) */
-    const sway = attribute('sway', 'float'), wind = userData('wind', 'vec4'); m.positionNode = positionLocal.add(wind.xyz.mul(sway.mul(sin(time.mul(8).add(wind.w).sub(sway.mul(6)))).add(sway.mul(sway).mul(1.2))));
+    const sway = attribute('sway', 'float'), wind = userData('wind', 'vec4'); m.positionNode = positionLocal.add(wind.xyz.mul(sway.mul(sin(time.mul(8).add(wind.w).sub(sway.mul(6)))).add(sway.mul(sway).mul(1.2)))).mul(float(1).sub(attribute('sp', 'float').mul(userData('hide', 'float'))));          /* sp: the spear; hidden in the hand while it is in the air */
     const KIND = { plate: 0, gold: 1, light: 2, cloth: 3, dark: 4, shaft: 5 };
     /* One guard must cost little: the pieces of one material become ONE skinned mesh on his skeleton, every corner held by the one bone it rides on. */
     const names = this.app.hero.meshes[0].skeleton.bones.map(b => b.name);
     for (const r of ['guard', 'veteran', 'elite', 'captain', 'guard_lo', 'veteran_lo', 'elite_lo', 'captain_lo']) {          /* _lo: the simple version, for more than a few steps away */
       const g = await L.loadAsync(base + 'kit_' + r + '.glb'), list = []; g.scene.traverse(o => { if (o.isMesh) { const [bone, c0] = o.name.split('__'), c = c0.replace(/[._]\d+$/, ''), i = names.indexOf(bone); if (i >= 0) list.push({ i, kind: KIND[c] ?? 0, geo: o.geometry }); } });
-      let nv = 0, ni = 0; for (const p of list) { nv += p.geo.attributes.position.count; ni += p.geo.index.count; } const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), kd = new Float32Array(nv), sy = new Float32Array(nv), idx = new Uint32Array(ni); let v = 0, q = 0;
-      for (const p of list) { const a = p.geo.attributes, n = a.position.count; pos.set(a.position.array.subarray(0, n * 3), v * 3); nrm.set(a.normal.array.subarray(0, n * 3), v * 3); for (let j = 0; j < n; j++) { si[(v + j) * 4] = p.i; sw[(v + j) * 4] = 1; kd[v + j] = p.kind; } const ix = p.geo.index.array; for (let j = 0; j < ix.length; j++) idx[q++] = ix[j] + v; v += n; }
+      let nv = 0, ni = 0; for (const p of list) { nv += p.geo.attributes.position.count; ni += p.geo.index.count; } const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), kd = new Float32Array(nv), sy = new Float32Array(nv), spA = new Float32Array(nv), sb = (list.find(p => p.kind === 5) || {}).i, idx = new Uint32Array(ni); let v = 0, q = 0;          /* sb: the bone the shaft rides on, so everything on it is the spear */
+      for (const p of list) { const a = p.geo.attributes, n = a.position.count; pos.set(a.position.array.subarray(0, n * 3), v * 3); nrm.set(a.normal.array.subarray(0, n * 3), v * 3); for (let j = 0; j < n; j++) { si[(v + j) * 4] = p.i; sw[(v + j) * 4] = 1; kd[v + j] = p.kind; spA[v + j] = p.i === sb ? 1 : 0; } const ix = p.geo.index.array; for (let j = 0; j < ix.length; j++) idx[q++] = ix[j] + v; v += n; }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); { let lo = 1e9, hi = -1e9; for (let j = 0; j < nv; j++) if (kd[j] === 3) { lo = Math.min(lo, pos[j * 3 + 1]); hi = Math.max(hi, pos[j * 3 + 1]); } for (let j = 0; j < nv; j++) if (kd[j] === 3) sy[j] = Math.max(0, Math.min(1, (hi - 0.06 - pos[j * 3 + 1]) / Math.max(0.05, hi - 0.06 - lo))); }          /* 0 at the shoulders, 1 at the hem */
-      geo.setAttribute('kind', new THREE.BufferAttribute(kd, 1)); geo.setAttribute('sway', new THREE.BufferAttribute(sy, 1)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); K[r] = geo;
+      geo.setAttribute('kind', new THREE.BufferAttribute(kd, 1)); geo.setAttribute('sway', new THREE.BufferAttribute(sy, 1)); geo.setAttribute('sp', new THREE.BufferAttribute(spA, 1)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); K[r] = geo; if (r === 'guard') this.spearGeo = spearOf(pos, nrm, kd, spA, idx);
     }
     return K;
   }
@@ -86,7 +97,7 @@ export class Guards {
     if (!this.gltf) this.gltf = new GLTFLoader().loadAsync(new URL('../../assets/hero/vanguard.glb', import.meta.url).href); const src0 = await this.gltf;          /* his model is read once; every guard is a copy of it with its own skeleton */
     await b.load({ gltf: { scene: copy(src0.scene), animations: [] }, anims: [] }); b.clips = this.app.hero.clips; g.own = [...new Set(b.meshes.map(x => x.material).filter(x => x.name === 'body'))];
     for (const m of b.meshes) if (m.isEyes) m.visible = false; b.lods = b.lods.map(l => l.filter(m => !m.isEyes));          /* the face is behind a closed helm */
-    const sk = b.meshes[0].skeleton, kind = K[rank] ? rank : 'guard'; for (const lo of [false, true]) { const me = new THREE.SkinnedMesh(K[kind + (lo ? '_lo' : '')], this.mat); me.bind(sk, new THREE.Matrix4()); me.frustumCulled = false; me.visible = !lo; me.userData.wind = g.wind; this.app.gfx.scene.add(me); g.parts.push({ me, lo }); }
+    const sk = b.meshes[0].skeleton, kind = K[rank] ? rank : 'guard'; for (const lo of [false, true]) { const me = new THREE.SkinnedMesh(K[kind + (lo ? '_lo' : '')], this.mat); me.bind(sk, new THREE.Matrix4()); me.frustumCulled = false; me.visible = !lo; me.userData.wind = g.wind; me.userData.hide = 0; this.app.gfx.scene.add(me); g.parts.push({ me, lo }); }
     this.list.push(g); return g;
   }
   /* At the fortress: everyone on his roll (sim/guardroll.js) on a post, the highest ranks nearest to him: the gate, the throne, the lift, the stair,
@@ -112,8 +123,8 @@ export class Guards {
     const app = this.app, p = app.player.pos, S = app.solids; g.who = q; g.post = false; g.vel = new THREE.Vector3(); g.air = !!g.fly; g.fly = null; g.pitch = g.roll = 0; g.sal = undefined; g.clip = 'at_ease'; g.tn = null; g.lost = 0; g.roof = false;
     if (keep) { if (S.boxAt(g.pos.x, g.pos.y + 1, g.pos.z)) this._late(g); return g; }          /* a post inside the lift or a stair: he comes by the way round */
     if (q._at) { g.pos.copy(q._at); q._at = null; g.air = true; return g; }
-    const F = app.fort?.F?.at, k = this.list.filter(x => !x.post).length, late = q._late, free = () => { for (let t = 0; t < 12 && this.list.some(o => o !== g && o.pos.distanceToSquared(g.pos) < 3); t++) g.pos.y += 1.2; return g; }; q._late = 0;
-    if (F && app.fort.here) { g.pos.set(F.x + (k % 2 ? GATE[0] : -GATE[0]) + (k >> 1) * (k % 2 ? 1.6 : -1.6), F.y + GATE[1] + (k >> 1) * 0.8, F.z + GATE[2] + 2); g.air = true; g.yaw = 0; return free(); }          /* at the fortress: they come down from over the gate */
+    const F = app.fort?.F?.at, k = this.list.filter(x => !x.post).length, late = q._late, free = () => { for (let t = 0; t < 8 && (S.raycast(g.pos.x, g.pos.y + 1, g.pos.z, 0, 1, 0, 60, this._ray || (this._ray = {})) || S.boxAt(g.pos.x, g.pos.y + 1, g.pos.z)); t++) { g.pos.z += F && app.fort.here ? 5 : 0; g.pos.y += 4; } for (let t = 0; t < 12 && this.list.some(o => o !== g && o.pos.distanceToSquared(g.pos) < 3); t++) g.pos.y += 1.2; return g; };          /* under the open sky, and not on top of another */ q._late = 0;
+    if (F && app.fort.here) { g.pos.set(F.x + (k % 2 ? 1 : -1) * (2 + (k >> 1) * 1.7), F.y + 24 + (k >> 1) * 0.9, F.z + 47); g.air = true; g.yaw = 0; return free(); }          /* at the fortress: they come down from over the gate, higher than its towers */
     if (late) { const hd = this.hd ?? app.player.yaw; g.pos.set(p.x + Math.sin(hd) * 55 + (k % 3 - 1) * 4, p.y + 24 + k, p.z + Math.cos(hd) * 55); g.air = true; g.yaw = hd; return free(); }          /* by the way round: he comes in from behind, a little way off */
     /* called from far away: they come from the side of the fortress, high up */
     const dx = F ? F.x - p.x : 1, dz = F ? F.z - p.z : 0, d = Math.hypot(dx, dz) || 1, far = Math.min(d, 240), x = p.x + dx / d * far + (k % 3 - 1) * 5, z = p.z + dz / d * far + ((k >> 1) % 3 - 1) * 5;
@@ -143,25 +154,28 @@ export class Guards {
     { const L = E.filter(g => g.tn && T.includes(g.tn)).map(g => { g.left = T[T.length - 1].s - g.tn.s + Math.hypot(g.tn.x - g.pos.x, g.tn.y - g.pos.y, g.tn.z - g.pos.z); return g; }).sort((a, b) => a.left - b.left); let n = 0; for (const g of E) if (!L.includes(g)) { g.fi = L.length + n++; g.ahead = -1e9; } L.forEach((g, j) => { g.fi = j; g.ahead = j ? L[j - 1].left : -1e9; }); }          /* the file: who is nearest to him goes first, nobody passes the one in front */
     /* which way the V points: the way he goes, turned smoothly */
     const wantHd = sp > 3 ? Math.atan2(-pl.vel.x, -pl.vel.z) : pl.yaw; this.hd = this.hd === undefined ? wantHd : turnTo(this.hd, wantHd, 2.4, dt); const hd = this.hd, fx = -Math.sin(hd), fz = -Math.cos(hd), rx = Math.cos(hd), rz = -Math.sin(hd);
-    const order = R.s.order || 'follow', at = R.s.at, F = app.fort?.F?.at, wide = 1 + Math.min(1, sp / 90) * 0.9, away = !!app.home?.asleep || !!app.saga?.scene; this.tick = (this.tick || 0) + 1;
+    const order = R.s.order || 'follow', at = R.s.at, F = app.fort?.F?.at, wide = 1 + Math.min(1, sp / 90) * 0.9, away = !!app.home?.asleep || !!app.saga?.scene; this.tick = (this.tick || 0) + 1; this.fight.begin(dt, E, order, at, away);
     for (let i = 0; i < E.length; i++) {
-      const g = E[i], P = W3[0]; let ground = false, face = hd, lead = null; if ((this.tick + i * 3) % 18 === 0) g.roof = !!S.raycast(g.pos.x, g.pos.y + 1, g.pos.z, 0, 1, 0, 40, ray);
-      if (order === 'hold' && at) { const a = i / E.length * 6.2832, r = 2.2 + E.length * 0.35; P.set(at[0] + Math.sin(a) * r, at[1], at[2] + Math.cos(a) * r); if (this._hat !== at) { this._hat = at; this._hroof = !!S.raycast(at[0], at[1] + 1, at[2], 0, 1, 0, 40, ray); } ground = !at[3] && this._floor(P, W3[3].set(at[0], at[1], at[2]), !this._hroof); face = Math.atan2(-Math.sin(a), -Math.cos(a)); }          /* in a ring, looking outwards */
-      else if (order === 'home') {
+      const g = E[i], P = W3[0]; let ground = false, face = hd, lead = null; if ((this.tick + i * 3) % 18 === 0) g.roof = !!S.raycast(g.pos.x, g.pos.y + 1, g.pos.z, 0, 1, 0, g.air && !g.tn ? 9 : 40, ray);          /* in the air only what is close over him counts: a tower's overhang far above is no roof */
+      if (!g.quit && this.fight.busy(g, dt)) continue;          /* dazed, fighting, or catching somebody: sim/guardfight.js moves him */
+      g.inW = S.boxAt(g.pos.x, g.pos.y + 1, g.pos.z) ? (g.inW || 0) + dt : 0; if (g.inW > 0.8) { g.inW = 0; this._late(g); continue; }          /* he got into a wall all the same: out, and in again by the way round */
+      if (order === 'hold' && at && !g.quit) { const a = i / E.length * 6.2832, r = 2.2 + E.length * 0.35; P.set(at[0] + Math.sin(a) * r, at[1], at[2] + Math.cos(a) * r); if (this._hat !== at) { this._hat = at; this._hroof = !!S.raycast(at[0], at[1] + 1, at[2], 0, 1, 0, 40, ray); } ground = !at[3] && this._floor(P, W3[3].set(at[0], at[1], at[2]), !this._hroof); if (!ground && !at[3]) P.set(at[0], at[1] + 2.4 + i * 0.7, at[2]);          /* his place in the ring is inside a wall: he hovers over the middle */ face = Math.atan2(-Math.sin(a), -Math.cos(a)); }          /* in a ring, looking outwards */
+      else if (order === 'home' || g.quit) {
         if (F) P.set(F.x + (i % 2 ? 3 : -3), F.y + 7 + (i >> 1) * 1.5, F.z + 54 + (i >> 1) * 2.5); else P.copy(g.pos).addScaledVector(W3[1].set(fx, 0.3, fz), 300);
         g.homeT = g.roof ? (g.homeT || 0) + dt : 0; if (P.distanceToSquared(g.pos) < 144 || p.distanceToSquared(g.pos) > 420 * 420 || g.homeT > 3) { R.home(g.who); this.remove(g); continue; }          /* there, or out of sight; one who stands under a roof walks out by the way round */
       } else if (away) { const w = g.wait2 || (g.wait2 = g.pos.clone()); P.set(w.x, w.y, w.z); ground = this._floor(P, w, false); }          /* he sleeps, or a scene plays: they wait where they were */
       else {
         g.wait2 = null; if (g.pos.distanceToSquared(p) > 1500 * 1500) { g.pos.set(p.x - fx * 400 + rx * (i - 3.5) * 4, p.y + 30, p.z - fz * 400 + rz * (i - 3.5) * 4); g.vel.set(0, 0, 0); g.air = true; g.tn = null; }          /* left far behind by his full speed: they are a little way behind him again */
         if (this.roof > 0 || g.roof) { if (this._file(g, i, dt, sp)) { g.stuck = !(this.roof > 0) && g.roof && g.vel.lengthSq() < 0.01 ? (g.stuck || 0) + dt : 0; if (g.stuck > 1.5) this._late(g); continue; }          /* he is out, they stand under something with nowhere to go on: by the way round */ if (g.lost > 4) { this._late(g); continue; } g.clip = g.air ? 'hover_idle' : 'at_ease'; g.vel.set(0, 0, 0); continue; }          /* under a roof: in single file, the way he went */
-        g.farT = sp < 110 && g.pos.distanceToSquared(p) > 3600 ? (g.farT || 0) + dt : 0; if (g.farT > 6) { g.farT = 0; this._late(g); continue; }          /* he cannot get to him (shut in by walls): by the way round */
+        { const fd = g.pos.distanceTo(p); g.farT = sp < 110 && fd > 60 && fd > (g.fd ?? fd) - 12 * dt ? (g.farT || 0) + dt : 0; g.fd = fd; } if (g.farT > 6)          /* far off and not getting nearer */ { g.farT = 0; this._late(g); continue; }          /* he cannot get to him (shut in by walls): by the way round */
         g.tn = null; g.lost = 0; const row = (i >> 1) + 1, side = i & 1 ? 1 : -1, w = (air ? 2.5 : 1.45) * wide * row * side, b = (air ? 3.0 : 1.8) * wide * row; P.set(p.x + rx * w - fx * b, p.y + (air ? row * 0.35 : 0), p.z + rz * w - fz * b); ground = !air && this._floor(P, p); lead = pl.vel;
         if (!air && !ground) {          /* a lantern, a hedge or a plinth stands at his place: he takes the nearest free place beside it */
-          const sx = p.x + rx * w - fx * b, sz = p.z + rz * w - fz * b; if (!g.alt || (g.altT = (g.altT || 0) - dt) <= 0) { g.altT = 0.5; g.alt = null; look: for (const r of [1.1, 1.9, 2.8, 3.8]) for (let k = 0; k < 8; k++) { const a = k * 0.7854 + i; P.set(sx + Math.sin(a) * r, p.y, sz + Math.cos(a) * r); if ((P.x - p.x) ** 2 + (P.z - p.z) ** 2 > 2 && this._floor(P, p)) { g.alt = [P.x - sx, P.z - sz]; break look; } } }
-          if (g.alt) { P.set(sx + g.alt[0], p.y, sz + g.alt[1]); ground = this._floor(P, p); } if (!ground) P.set(sx, p.y, sz);
+          const sx = p.x + rx * w - fx * b, sz = p.z + rz * w - fz * b; if (!g.alt || (g.altT = (g.altT || 0) - dt) <= 0) { g.altT = 0.5; g.alt = null; look: for (const r of [1.1, 1.9, 2.8, 3.8]) for (let k = 0; k < 8; k++) { const a = k * 0.7854 + i; P.set(sx + Math.sin(a) * r, p.y, sz + Math.cos(a) * r); if ((P.x - p.x) ** 2 + (P.z - p.z) ** 2 > 2 && this._floor(P, p)) { g.alt = [P.x - sx, P.z - sz]; break look; } }
+            if (!g.alt) for (const k of [0.7, 0.45, 0.25]) { P.set(p.x + (sx - p.x) * k, p.y, p.z + (sz - p.z) * k); if ((P.x - p.x) ** 2 + (P.z - p.z) ** 2 > 2 && this._floor(P, p)) { g.alt = [P.x - sx, P.z - sz]; break; } } }          /* his place is inside a house: closer in to him then */
+          if (g.alt) { P.set(sx + g.alt[0], p.y, sz + g.alt[1]); ground = this._floor(P, p); } if (!ground) { const hy = p.y + 2.3 + row * 0.9; let okH = false; for (const [kw, kb] of [[0.45, 0.4], [-0.45, 0.4], [0.45, -0.4], [-0.45, -0.4], [0.12, 0.1]]) { P.set(p.x + rx * w * kw - fx * b * kb, hy, p.z + rz * w * kw - fz * b * kb); if (!S.boxAt(P.x, hy + 1, P.z) && !S.boxAt(P.x, hy + 0.35, P.z) && S.clear(p.x, p.y + 1.5, p.z, P.x, hy + 1, P.z)) { okH = true; break; } } if (!okH) P.set(p.x, p.y + 2.6 + i * 0.8, p.z); g.hov = 1; } else g.hov = 0;          /* nowhere to stand: he hovers near him, above head height, at a place in free air that Vanguard can see; each at his own */
         } else g.alt = null;
       }
-      if (!ground && !air && order === 'follow' && !away) P.y += 2.2;          /* nothing to stand on at his place (a hedge, a plinth, the edge of a roof): he hovers over it */
+      if (!ground && !air && !g.hov && order !== 'hold' && order !== 'home' && !g.quit && !away) P.y += 2.2;          /* nothing to stand on at his place (a hedge, a plinth, the edge of a roof): he hovers over it */
             this._fly(g, P, ground, face, dt, lead, E);
     }
     /* never inside each other, nor inside him: whoever is too close is moved apart, unless that would put him into a wall */
@@ -197,17 +211,24 @@ export class Guards {
     /* in the air: towards his place, and along with him */
     const want = W3[2].copy(to).multiplyScalar(ground && d < 12 ? 1.4 : 1.9), wl = want.length(); if (wl > FAST) want.multiplyScalar(FAST / wl);
     if (lead) { want.add(lead); const l = want.length(); if (l > FAST) want.multiplyScalar(FAST / l); }
-    if (ground && flat > 2.5 && want.y < 0) want.y *= 0.35;          /* first over the place, then down */
+    if (g.cap) { const l = want.length(); if (l > g.cap) want.multiplyScalar(g.cap / l); }          /* carrying somebody: gently */
+    if (g.dive > 0) { g.dive -= dt; if (pos.y - T.y > 4) { want.x *= 0.05; want.z *= 0.05; want.y = -Math.min(40, (pos.y - T.y) * 1.5 + 4); } }          /* something hung between him and his place (a helicopter, a lamp): down beside it first, then in under it */
+    else if (ground && flat > 2.5 && want.y < 0) want.y *= 0.35;          /* first over the place, then down */
     /* not through each other, nor through him */
     for (const o of E) if (o !== g) { const dx = pos.x - o.pos.x, dy = pos.y - o.pos.y, dz = pos.z - o.pos.z, q = dx * dx + dy * dy + dz * dz; if (q < 3.24 && q > 1e-4) { const r = Math.sqrt(q), k = (1.8 - r) * 6 / r; want.x += dx * k; want.y += dy * k; want.z += dz * k; } }
     { const pp = app.player.pos, dx = pos.x - pp.x, dy = pos.y - pp.y, dz = pos.z - pp.z, q = dx * dx + dy * dy + dz * dz; if (q < 2.56 && q > 1e-4) { const r = Math.sqrt(q), k = (1.6 - r) * 8 / r; want.x += dx * k; want.y += dy * k; want.z += dz * k; } }
     /* never through a wall: what stands in the way is flown over */
-    const s0 = v.length(), ray = this._ray || (this._ray = {}); if (s0 > 2) { const look = Math.min(90, Math.max(3, s0 * 0.7)), h = S.raycast(pos.x, pos.y + 1, pos.z, v.x / s0, v.y / s0, v.z / s0, look, ray); if (h && !(ground && flat < 6 && h.y < T.y + 0.4)) { const t = 1 - h.t / look,          /* the floor he is coming down to is not a wall */ brake = 1 - 0.75 * t; want.y = Math.max(want.y, 10 + 40 * t); want.x *= brake; want.z *= brake; } }
+    const s0 = v.length(), ray = this._ray || (this._ray = {}); if (s0 > 2) { const look = Math.min(g.lookMax || 90, Math.max(3, s0 * 0.7)), h = S.raycast(pos.x, pos.y + 1, pos.z, v.x / s0, v.y / s0, v.z / s0, look, ray); if (h && !(ground && flat < 6 && h.y < T.y + 0.4)) { const t = 1 - h.t / look,          /* the floor he is coming down to is not a wall */ brake = 1 - 0.75 * t; want.y = Math.max(want.y, 10 + 40 * t); want.x *= brake; want.z *= brake; } }
     const k = 1 - Math.exp(-dt * 3.2); v.x += (want.x - v.x) * k; v.y += (want.y - v.y) * k; v.z += (want.z - v.z) * k;
     let nx = pos.x + v.x * dt, ny = pos.y + v.y * dt, nz = pos.z + v.z * dt;
     const can = (x, y, z) => S.clear(pos.x, pos.y + 1, pos.z, x, y + 1, z) && this._free(x, y, z);
-    if (!can(nx, ny, nz)) { if (v.y < 0 && can(nx, pos.y, nz)) { ny = pos.y; v.y = 0; }          /* something under him: he stays over it */
-      else { v.x *= 0.1; v.z *= 0.1; v.y = Math.max(v.y, 12); nx = pos.x; nz = pos.z; ny = pos.y + v.y * dt; if (!can(nx, ny, nz)) { ny = pos.y; v.y = 0; } } }          /* a wall: up and over */
+    if (can(nx, ny, nz)) { g.over = 0; g.oa = undefined; }
+    else if ((v.y < 0 || want.y < 0) && flat < 14 && (g.over = (g.over || 0) + dt) > 0.5) {          /* a roof or a helicopter lies between him and his place under it: across it towards Vanguard, who stands in the open, and down there */
+      const pp = app.player.pos; if (g.oa === undefined) g.oa = Math.hypot(pp.x - pos.x, pp.z - pos.z) > 1 ? Math.atan2(pp.x - pos.x, pp.z - pos.z) : g.yaw; v.set(0, 0, 0); nx = pos.x; nz = pos.z; ny = pos.y + (S.boxAt(pos.x, pos.y + 0.35, pos.z) ? 2 * dt : 0);
+      const ox = nx + Math.sin(g.oa) * 11 * dt, oz = nz + Math.cos(g.oa) * 11 * dt; if (S.clear(pos.x, pos.y + 1, pos.z, ox, ny + 1, oz) && !S.boxAt(ox, ny + 1, oz)) { nx = ox; nz = oz; g.dive = 6; } else g.oa += 1.3;
+    }
+    else if (v.y < 0 && can(nx, pos.y, nz)) { ny = pos.y; v.y = 0; }          /* something under him: he stays over it */
+    else { v.x *= 0.1; v.z *= 0.1; v.y = Math.max(v.y, 12); nx = pos.x; nz = pos.z; ny = pos.y + v.y * dt; if (!can(nx, ny, nz)) { ny = pos.y; v.y = 0; } }          /* a wall: up and over */
     const gy = S.groundAt(nx, nz) || 0; if (ny < gy) { ny = gy; if (v.y < 0) v.y = 0; } pos.set(nx, ny, nz);
     if (ground && flat < 1.1 && pos.y - T.y > 0.3 && Math.abs(v.y) < 0.2) { if ((g.hang = (g.hang || 0) + dt) > 1.2) g.clip = 'hover_idle'; } else g.hang = 0;
     /* down: on one knee */
@@ -217,17 +238,18 @@ export class Guards {
     /* a soft trail of gold behind each */
     if (sp > 18 && (g.tr = (g.tr || 0) - dt) <= 0) { g.tr = 0.045; app.particles?.spawn?.(PART.SPARK, pos.x - v.x * 0.012, pos.y + 0.9, pos.z - v.z * 0.012, { vx: v.x * 0.15, vy: v.y * 0.15, vz: v.z * 0.15, size: 0.05 + Math.random() * 0.05, life: 0.55 + Math.random() * 0.4, color: [1, 0.78, 0.36], alpha: 0.5, drag: 2.5, gravity: 0, spin: 0 }); }
   }
-  remove(g) { const i = this.list.indexOf(g); if (i < 0) return; g.gone = true; this.list.splice(i, 1); for (const p of g.parts) this.app.gfx.scene.remove(p.me); this.app.gfx.scene.remove(g.body.root); g.body.meshes[0]?.skeleton?.dispose?.(); g.body.mixer?.stopAllAction(); }
+  remove(g) { const i = this.list.indexOf(g); if (i < 0) return; g.gone = true; this.fight.gone(g); this.list.splice(i, 1); for (const p of g.parts) this.app.gfx.scene.remove(p.me); this.app.gfx.scene.remove(g.body.root); g.body.meshes[0]?.skeleton?.dispose?.(); g.body.mixer?.stopAllAction(); }
   step(dt) {
     this._posts(); this._escort(dt); if (!this.list.length) return; const me = this.app.player.pos; this._dress(); const src = this.app.wardrobe?.mats?.[0], cam = this.app.gfx.camera; let n = 0;
     const FA = this.app.fort?.F?.at, now = this.app.time || 0;
     for (const g of this.list) {
+      if (g.post && g.daze > 0) this.fight.dazedPost(g, dt);
       if (g.fly && g.post && FA) { g.vel ||= new THREE.Vector3(); if (g.fly.hover) { g.pos.y = g.fly.y + Math.sin(now * 0.9 + g.phase) * 0.12; g.vel.set(0, 0, 0); } else { const a = g.fly.a += dt * ROUND[2] / ROUND[0], s = Math.sin(a), c = Math.cos(a); g.pos.set(FA.x + s * ROUND[0], FA.y + ROUND[1] + Math.sin(a * 3 + g.phase) * 1.5, FA.z + c * ROUND[0]); g.vel.set(c * ROUND[2], 0, -s * ROUND[2]); g.yaw = Math.atan2(-c, s); g.pitch = -0.42; g.roll = 0.1; } }
       g.at ||= g.pos.clone(); if (src) for (const m of g.own) if (m.map !== src.map) { m.map = src.map; m.normalMap = src.normalMap; m.roughnessMap = src.roughnessMap; m.metalnessMap = src.metalnessMap; if (m.aoMap) m.aoMap = src.aoMap; m.needsUpdate = true; }
       const d2 = cam.position.distanceToSquared(g.pos), far = d2 > 45 * 45, mid = d2 > 14 * 14, near = d2 < 81; g.wait = (g.wait || 0) + dt; const still = !g.body.oneShot && g.sal === undefined && g.clip === g.was && g.pos.distanceToSquared(g.at || (g.at = g.pos.clone())) < 1e-6 && g.yaw === g.wasYaw;
       if (!still || d2 < 64 || g.wait > (far ? 0.5 : 0.12) + (n % 5) * 0.01) { g.body.update(still ? g.wait : dt); g.wait = 0; g.was = g.clip; g.wasYaw = g.yaw; g.at.copy(g.pos); }          /* one who stands on a post a little way off breathes a few times a second, not on every picture */
       { const sp = g.vel && g.air ? g.vel.length() : 0, a = 0.006 + Math.min(1, sp / 60) * 0.05, cp = Math.cos(g.pitch || 0), sn = -Math.sin(g.pitch || 0); g.wind.set(Math.sin(g.yaw) * cp * a, sn * a, Math.cos(g.yaw) * cp * a, g.wind.w); }          /* the cape is blown off his back: behind him when he stands, upwards when he lies in the air */
-      g.body.setLod(cam); n++; g.hail = Math.max(0, (g.hail || 0) - dt); if (g.post && !g.fly && !g.hail && g.sal === undefined && me.distanceToSquared(g.pos) < 30) { g.hail = 40; g.sal = -((n * 0.37) % 0.3); }          /* he passes: the spear on the floor and the fist on the chest, not all on the same beat */ for (const p of g.parts) { p.me.visible = p.lo !== near; p.me.castShadow = !far; } for (const m of g.body.meshes) m.castShadow = !far;          /* far away: no trim, and no shadow of what is too small to see */
+      g.body.setLod(cam); n++; g.hail = Math.max(0, (g.hail || 0) - dt); if (g.post && !g.fly && !g.hail && g.sal === undefined && me.distanceToSquared(g.pos) < 30) { g.hail = 40; g.sal = -((n * 0.37) % 0.3); }          /* he passes: the spear on the floor and the fist on the chest, not all on the same beat */ for (const p of g.parts) { p.me.visible = p.lo !== near; p.me.castShadow = !far; p.me.userData.hide = g.noSpear ? 1 : 0; } for (const m of g.body.meshes) m.castShadow = !far;          /* far away: no trim, and no shadow of what is too small to see */
     }
   }
 }
